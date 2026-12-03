@@ -774,6 +774,7 @@ void main() {
             ChosenCardReader(:final reader) => {'readerId': reader.readerId},
             CardReadersToChoose(:final readers) => {'readerIds': [for (final l in readers) l.readerId]},
             BluetoothCardReader() => const <String, Object?>{},
+            TapToPayCardReader() => const <String, Object?>{},
             NoCardReader(:final why) => {'why': why},
           },
         };

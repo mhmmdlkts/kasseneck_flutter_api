@@ -1,3 +1,11 @@
+## 11.35.0 (2026-12-04)
+
+Twin of `@kreiseck/kasseneck-api` `1.44.0`: SumUp Tap to Pay, the reader path (backend spec 2026-11-27-sumup-paket-tap-to-pay-design). Additive; every existing call, receipt and text behaves as before. The contract is not refreshed here, so the `getCardSdkToken` call and its codes come in a later version together with the full contract refresh.
+
+- **`cardReaderTapToPay = 'tap_to_pay'`**, exported like `cardReaderBluetooth`: the `deviceReader` value for "Tap to Pay on the device itself" (`setDeviceCardReader`, `CardReaderSetup.deviceReader`). Reason: the device, not the account, carries this reader, so the register needs a stable name for it.
+- **`cardReaderFor` learns `tap_to_pay`**: a device set to `tap_to_pay` chooses `TapToPayCardReader` (`kind == 'tap_to_pay'`) first, before the connection is even checked, exactly as the Bluetooth reader does, because Tap to Pay does not depend on the cloud connection. New `CardReaderChoice` variant `TapToPayCardReader`; cases in `test/fixtures/vertrag/card-reader-choice-cases.json` (byte-equal to the npm twin). Reason: both sides (Dart and TypeScript) must choose the same reader; the browser register cannot use it and maps the kind to an external reader.
+- **Printing of a Tap to Pay payment**: the receipt prints the card payment like a reader payment (card type, last digits). `sumupCloudLines` builds its block only for `channel == 'cloud'`, so a payment through Tap to Pay (any `channel != 'cloud'`) keeps the SDK block unchanged; the `channel` does not change it. Reason: the customer sees the same receipt whichever reader took the payment.
+
 ## 11.34.1 (2026-11-23)
 
 - **`my_pos` 0.4 erlaubt** (`>=0.3.0 <0.5.0` statt `^0.3.0`). Grund: `my_pos` 0.4.0 bringt Storno, Rückerstattung und Terminal-Infos, die Apps wie karteck direkt nutzen; mit `^0.3.0` ließ sich das Paket nicht zusammen mit 0.4 auflösen. Zahlung und Druck sind in `my_pos` 0.4.0 unverändert, dieses Paket nutzt davon nur den Druck (`MyPos.printPaper`, `MyPosPaper`). Kein Code geändert, keine neuen öffentlichen Symbole.

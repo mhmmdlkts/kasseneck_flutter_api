@@ -11,6 +11,7 @@ import 'package:kasseneck_api/models/kasseneck_item.dart';
 import 'package:kasseneck_api/models/kasseneck_receipt.dart';
 import 'package:kasseneck_api/models/print_paper.dart';
 import 'package:kasseneck_api/services/rksv_service.dart';
+import 'package:kasseneck_api/src/receipt/sumup_cloud.dart';
 
 import 'helpers/test_receipts.dart';
 
@@ -325,6 +326,32 @@ void main() {
         (left: 'Transaktionscode:', right: 'TC1'),
         (left: 'Modus:', right: ''),
       ]);
+    });
+
+    // Tap to Pay (Weg `tap_to_pay`, nicht `cloud`) druckt wie eine Leser-Zahlung: der Kanal greift nicht in den
+    // SDK-Block ein (`sumupCloudLines` liefert nur fuer `cloud` Zeilen). Zwilling des npm-Prueffalls (1.44.0).
+    test('Tap to Pay druckt wie eine Leser-Zahlung: der Kanal aendert den Kartenblock nicht', () async {
+      const daten = {
+        'cardType': 'MASTERCARD',
+        'cardLastDigits': '4720',
+        'paymentType': 'CONTACTLESS',
+        'amount': 120.0,
+        'currency': 'EUR',
+        'transactionCode': 'TEZBA9K7QK',
+        'entryMode': 'contactless',
+      };
+      Future<List<({String left, String right})>> druck(String? channel) async => sumupPaare(await render(buildReceipt(
+            items: cartA().items,
+            cardProvider: CreditCardProvider.sumup,
+            cardPaymentData: {...daten, 'channel': ?channel},
+          )));
+      final leser = await druck(null);
+      final tapToPay = await druck('tap_to_pay');
+      expect(tapToPay, leser);
+      expect(tapToPay, contains((left: 'Kartentyp:', right: 'MASTERCARD')));
+      expect(tapToPay, contains((left: 'Kartennummer:', right: '**** **** **** 4720')));
+      // Der Kanal `tap_to_pay` ist nicht `cloud`: kein Cloud-Block, der SDK-/Leser-Block gilt.
+      expect(sumupCloudLines({...daten, 'channel': 'tap_to_pay'}), isNull);
     });
   });
 
