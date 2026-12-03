@@ -53,6 +53,11 @@ const List<String> cardReaderDecisions = ['receipt', 'discard'];
 /// `CardReaderSetup.deviceReader`).
 const String cardReaderBluetooth = 'bluetooth';
 
+/// Kennung fuer „Tap to Pay am Geraet selbst“ (`setDeviceCardReader`,
+/// `CardReaderSetup.deviceReader`); die Browser-Kasse kann ihn nicht und
+/// behandelt ihn wie einen externen Leser.
+const String cardReaderTapToPay = 'tap_to_pay';
+
 /// Kleinster Betrag einer Kartenzahlung am Solo in Cent (1 €).
 const int cardReaderMinCents = 100;
 
@@ -459,6 +464,15 @@ final class BluetoothCardReader extends CardReaderChoice {
   String get kind => 'bluetooth';
 }
 
+/// Tap to Pay am Geraet selbst (nicht die Cloud). Die Browser-Kasse kann ihn
+/// nicht und behandelt ihn wie einen externen Leser.
+final class TapToPayCardReader extends CardReaderChoice {
+  const TapToPayCardReader();
+
+  @override
+  String get kind => 'tap_to_pay';
+}
+
 /// Kein Leser: [why] ist `not_connected` (Konto nicht verbunden), `expired`
 /// (Verbindung abgelaufen) oder `no_reader` (kein gekoppelter Solo).
 final class NoCardReader extends CardReaderChoice {
@@ -472,12 +486,13 @@ final class NoCardReader extends CardReaderChoice {
 
 /// Welchen Leser die Kasse nimmt (gleiche Regel in Browser-Kasse und App,
 /// Prueffaelle `card-reader-choice-cases.json`). Es zaehlen nur gekoppelte
-/// Solos (`status == 'paired'`). Reihenfolge: Bluetooth am Geraet (der
-/// Air-Leser haengt nicht an der Cloud-Verbindung, gilt also auch bei nicht
-/// verbundenem oder abgelaufenem Konto), dann Konto nicht verbunden oder
-/// abgelaufen, der zugewiesene gekoppelte Solo, genau ein gekoppelter,
-/// mehrere zur Auswahl, sonst kein Leser.
+/// Solos (`status == 'paired'`). Reihenfolge: Tap to Pay am Geraet selbst und
+/// Bluetooth am Geraet (beide haengen nicht an der Cloud-Verbindung, gelten
+/// also auch bei nicht verbundenem oder abgelaufenem Konto), dann Konto nicht
+/// verbunden oder abgelaufen, der zugewiesene gekoppelte Solo, genau ein
+/// gekoppelter, mehrere zur Auswahl, sonst kein Leser.
 CardReaderChoice cardReaderFor(CardReaderSetup setup) {
+  if (setup.deviceReader == cardReaderTapToPay) return const TapToPayCardReader();
   if (setup.deviceReader == cardReaderBluetooth) return const BluetoothCardReader();
   final stand = setup.connection.state;
   if (stand == 'none') return const NoCardReader('not_connected');

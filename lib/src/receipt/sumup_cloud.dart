@@ -11,8 +11,9 @@
 /// Transaktionscode und ohne Endziffern (Handbeleg einer ungeklaerten
 /// Zahlung, Rueckbuchungszeile am Storno) gibt es nichts, was ein Kartenbeleg
 /// zeigen koennte: dann steht gar kein Block da. Der Autorisierungscode steht
-/// in den Anbieterdaten, aber nie auf dem Bon. Zahlungen ueber das SDK
-/// betrifft das nicht; ihr Block bleibt, wie er war.
+/// in den Anbieterdaten, aber nie auf dem Bon. Zahlungen ueber das SDK und
+/// ueber Tap to Pay (jeder `channel != 'cloud'`) betrifft das nicht; ihr Block
+/// bleibt, wie er war.
 library;
 
 /// Die Zeilen des Blocks unter der Ueberschrift, in Druckreihenfolge.

@@ -774,11 +774,37 @@ void main() {
             ChosenCardReader(:final reader) => {'readerId': reader.readerId},
             CardReadersToChoose(:final readers) => {'readerIds': [for (final l in readers) l.readerId]},
             BluetoothCardReader() => const <String, Object?>{},
+            TapToPayCardReader() => const <String, Object?>{},
             NoCardReader(:final why) => {'why': why},
           },
         };
         expect(ist, f['expected'], reason: f['name'] as String);
       }
+    });
+
+    // Tap to Pay am Geraet selbst wird zuerst gewaehlt, vor der Verbindungspruefung, genau wie der Bluetooth-Leser.
+    // (Die gemeinsamen tap_to_pay-Faelle der card-reader-choice-cases.json kommen mit dem npm-Zwilling 1.44.0.)
+    test('cardReaderFor: Tap to Pay am Geraet wird zuerst gewaehlt, unabhaengig von der Verbindung', () {
+      CardReaderChoice fuer(String? deviceReader, String connState) => cardReaderFor(
+            CardReaderSetup.fromJson({
+              'connection': {
+                'state': connState,
+                'method': null,
+                'merchantCode': null,
+                'refundsEnabled': true,
+                'connectAvailable': true,
+              },
+              'readers': const [],
+              'deviceReader': deviceReader,
+              'canManage': true,
+            }),
+          );
+      expect(fuer(cardReaderTapToPay, 'none'), isA<TapToPayCardReader>());
+      expect(fuer(cardReaderTapToPay, 'connected'), isA<TapToPayCardReader>());
+      expect(fuer(cardReaderTapToPay, 'expired').kind, 'tap_to_pay');
+      // Ohne Tap to Pay bleibt es beim bisherigen Weg.
+      expect(fuer(cardReaderBluetooth, 'none'), isA<BluetoothCardReader>());
+      expect(fuer(null, 'none'), isA<NoCardReader>());
     });
 
     test('Kassentext je Stand der Zahlung und Rueckbuchung (card-reader-message-cases.json)', () {
