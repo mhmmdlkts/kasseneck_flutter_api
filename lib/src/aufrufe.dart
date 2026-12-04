@@ -177,6 +177,8 @@ abstract final class Aufrufe {
   static const resolveCardReaderPayment = 'resolveCardReaderPayment';
   static const refundCardReaderPayment = 'refundCardReaderPayment';
   static const getCardReaderRefund = 'getCardReaderRefund';
+  // SumUp Tap to Pay (npm 1.45.0): OAuth-Zugriffstoken fuer das Geraet, nur ueber den Kassenweg.
+  static const getCardSdkToken = 'getCardSdkToken';
 
   /// Alle Namen, die dieses Paket kennt.
   static const Set<String> alle = {
@@ -329,5 +331,6 @@ abstract final class Aufrufe {
     resolveCardReaderPayment,
     refundCardReaderPayment,
     getCardReaderRefund,
+    getCardSdkToken,
   };
 }

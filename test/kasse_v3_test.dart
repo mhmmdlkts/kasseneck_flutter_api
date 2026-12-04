@@ -93,7 +93,7 @@ const _leergut = ['learnMyLeergutCode', 'listMyLeergutCodes'];
 const _kartenleser = [
   'getCardReaderSetup', 'startCardAccountConnection', 'disconnectCardAccount', 'pairCardReader', 'renameCardReader',
   'removeCardReader', 'setDeviceCardReader', 'startCardReaderPayment', 'getCardReaderPayment', 'cancelCardReaderPayment',
-  'resolveCardReaderPayment', 'refundCardReaderPayment', 'getCardReaderRefund',
+  'resolveCardReaderPayment', 'refundCardReaderPayment', 'getCardReaderRefund', 'getCardSdkToken',
 ];
 
 /// Fälle, die dieser Weg bewusst nicht senden kann, mit Grund.
@@ -588,6 +588,8 @@ Future<_Lauf?> _rufe(String endpunkt, Map<String, dynamic> fall) async {
         );
       case 'getCardReaderRefund':
         return belege.getCardReaderRefund(deviceId: _s(p['deviceId']), reference: _s(p['reference']));
+      case 'getCardSdkToken':
+        return belege.getCardSdkToken(deviceId: _s(p['deviceId']));
       case 'createReceipt':
         // Der Nullbeleg (seit 11.15) hat einen eigenen Aufruf ohne Positionen und Zahlungen.
         if (p['receiptType'] == 'zero') return belege.zeroReceipt();
@@ -755,14 +757,14 @@ void main() {
       }
     });
 
-    test('alle 68 Endpunkte des Vertrags sind abgedeckt (Belegwelt in receipt_v3_test)', () {
+    test('alle 69 Endpunkte des Vertrags sind abgedeckt (Belegwelt in receipt_v3_test)', () {
       final hier = {
         ..._anmeldung, ..._kassenAufrufe, ..._weitere, ..._inventur, ..._schicht, ..._gutschein, ..._ausgaben, ..._dep,
         ..._kasseninfo, ..._connect, ..._leergut, ..._kartenleser,
       };
       // 55 seit reportMyTerminalAddress und reportMyRegisterClient (npm 1.39.0), 68 seit den dreizehn
-      // Kartenleser-Aufrufen (SumUp Solo, npm 1.43.0).
-      expect((_vertrag['calls']['pos'] as List), hasLength(68));
+      // Kartenleser-Aufrufen (SumUp Solo, npm 1.43.0), 69 seit getCardSdkToken (Tap to Pay, npm 1.45.0).
+      expect((_vertrag['calls']['pos'] as List), hasLength(69));
       final belegwelt = {'listMyReceipts', 'getReceipt', 'sendReceiptEmail'};
       expect({...hier, ...belegwelt}, (_vertrag['calls']['pos'] as List).toSet());
     });
@@ -1498,6 +1500,7 @@ void main() {
         'resolveCardReaderPayment.receiptPayment': (CardReaderPayment.receiptPaymentFields, const {}),
         'refundCardReaderPayment': (CardReaderRefund.fields, const {'reason'}),
         'getCardReaderRefund': (CardReaderRefund.fields, const {'reason'}),
+        'getCardSdkToken': (CardSdkToken.fields, const {}),
       };
       // Ohne Nutzlast, die ein Modell liest: Bestätigungen (ok, id; Konto getrennt, Leser entfernt).
       const ohneModell = {'endRegisterSession', 'unpairRegisterDevice', 'disconnectCardAccount', 'removeCardReader'};

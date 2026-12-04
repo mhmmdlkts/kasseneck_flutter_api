@@ -49,6 +49,11 @@ const List<String> cardReaderReasons = [
 /// Entscheidung der Kasse bei unklarer Zahlung (`resolveCardReaderPayment`).
 const List<String> cardReaderDecisions = ['receipt', 'discard'];
 
+/// Warum `card_sdk_token_unavailable` kam: `method` (das Konto zahlt mit
+/// API-Schluessel statt per OAuth), `device` (das Geraet steht nicht auf Tap
+/// to Pay) oder `disabled` (Tap to Pay ist fuer das Konto nicht freigeschaltet).
+const List<String> cardSdkTokenReasons = ['method', 'device', 'disabled'];
+
 /// Kennung fuer „Leser am Geraet per Bluetooth“ (`setDeviceCardReader`,
 /// `CardReaderSetup.deviceReader`).
 const String cardReaderBluetooth = 'bluetooth';
@@ -356,6 +361,34 @@ class CardReaderRefund {
       };
 }
 
+/// SumUp Tap to Pay: das OAuth-Zugriffstoken fuer das Geraet (`getCardSdkToken`),
+/// dazu die Gueltigkeit und die Haendlernummer. Das Token gehoert nie in Log
+/// oder Fehler.
+class CardSdkToken {
+  const CardSdkToken({required this.accessToken, required this.expiresAt, required this.merchantCode});
+
+  /// Die Felder der Antwort, die dieses Paket liest.
+  static const Set<String> fields = {'accessToken', 'expiresAt', 'merchantCode'};
+
+  final String accessToken;
+
+  /// Gueltig bis (ISO-8601, wie der Server sie schickt).
+  final String expiresAt;
+  final String merchantCode;
+
+  factory CardSdkToken.fromJson(String name, Map<String, dynamic> json) {
+    final token = json['accessToken'];
+    if (token is! String || token.isEmpty) throw _antwort(name, 'Antwort enthaelt kein Token (data.accessToken fehlt)');
+    final gueltig = json['expiresAt'];
+    if (gueltig is! String || gueltig.isEmpty) throw _antwort(name, 'Antwort enthaelt keine Gueltigkeit (data.expiresAt fehlt)');
+    final haendler = json['merchantCode'];
+    if (haendler is! String || haendler.isEmpty) throw _antwort(name, 'Antwort enthaelt keine Haendlernummer (data.merchantCode fehlt)');
+    return CardSdkToken(accessToken: token, expiresAt: gueltig, merchantCode: haendler);
+  }
+
+  Map<String, dynamic> toJson() => {'accessToken': accessToken, 'expiresAt': expiresAt, 'merchantCode': merchantCode};
+}
+
 /// Endstand dieses Abfragens: die Kasse fragt nicht weiter. `pending` und
 /// `unclear` (und jeder unbekannte Stand) gelten nicht als Ende. Aber: auch
 /// `failed` und `cancelled` koennen spaeter noch `successful` werden
@@ -396,6 +429,13 @@ List<CardReaderChoiceOption> cardReaderChoices(Object? error) {
 String? cardReaderBusyDevice(Object? error) {
   if (error is! KasseneckApiError || error.code != 'card_reader_busy') return null;
   return _textOderNull(error.details['busyDevice']);
+}
+
+/// Warum `card_sdk_token_unavailable` kam (`details.reason`): einer aus
+/// [cardSdkTokenReasons], sonst `null`. Bei jedem anderen Fehler `null`.
+String? cardSdkTokenReason(Object? error) {
+  if (error is! KasseneckApiError || error.code != 'card_sdk_token_unavailable') return null;
+  return _imKatalog(cardSdkTokenReasons, error.details['reason']);
 }
 
 const int _kennungMax = 64;

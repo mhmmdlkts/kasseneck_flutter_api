@@ -1153,14 +1153,14 @@ void main() {
 
     test('neue Codes hinten, in der Reihenfolge des Backends', () {
       final n = invoiceErrorCodes.length;
-      expect(invoiceErrorCodes.sublist(n - 14, n - 12), ['einvoice_unavailable', 'amount_too_large']);
-      expect(invoiceErrorCodes.sublist(n - 12, n - 10), ['vat_id_invalid', 'vat_id_check_pending']);
-      expect(invoiceErrorCodes.sublist(n - 10, n - 7),
+      expect(invoiceErrorCodes.sublist(n - 21, n - 19), ['einvoice_unavailable', 'amount_too_large']);
+      expect(invoiceErrorCodes.sublist(n - 19, n - 17), ['vat_id_invalid', 'vat_id_check_pending']);
+      expect(invoiceErrorCodes.sublist(n - 17, n - 14),
           ['reservation_not_found', 'reservation_mismatch', 'reservation_not_active']);
       // 11.7 (npm 1.16.0): Rechnungsnummer schon vergeben, hinter den Reservierungen.
-      expect(invoiceErrorCodes[n - 7], 'invoice_number_taken');
+      expect(invoiceErrorCodes[n - 14], 'invoice_number_taken');
       // 11.27 (npm 1.36.0): Pfand an Positionen, hinten angehaengt.
-      expect(invoiceErrorCodes.sublist(n - 6, n - 1), [
+      expect(invoiceErrorCodes.sublist(n - 13, n - 8), [
         'deposit_not_enabled',
         'deposit_type_not_found',
         'deposit_set_by_server',
@@ -1168,7 +1168,17 @@ void main() {
         'invalid_deposit',
       ]);
       // 11.29 (npm 1.38.0): Kassenbeleg der Barzahlung noch nicht fertig, hinten angehaengt.
-      expect(invoiceErrorCodes.last, 'cash_receipt_pending');
+      expect(invoiceErrorCodes[n - 8], 'cash_receipt_pending');
+      // 11.36 (npm 1.45.0): USt anderer Laender je Position (Stufe 1a), hinten angehaengt.
+      expect(invoiceErrorCodes.sublist(n - 7), [
+        'vat_country_not_supported',
+        'vat_country_not_registered',
+        'vat_rate_date_not_covered',
+        'vat_exemption_unknown',
+        'foreign_vat_kind_not_supported',
+        'mixed_tax_scheme',
+        'customer_address_required',
+      ]);
       expect(invoiceNoticeCodes.last, 'reservation_expired');
       for (final code in invoiceNoticeCodes) {
         expect(invoiceErrorCodes, isNot(contains(code)), reason: code);
