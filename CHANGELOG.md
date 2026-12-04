@@ -1,3 +1,11 @@
+## 11.36.0 (2026-12-04)
+
+Twin of `@kreiseck/kasseneck-api` `1.45.0`: the full contract refresh (vocabulary and goldens pulled from the current backend export, provenance `backendPackage@0.42.0`; the contract's identity stays its hashes, not that number). Additive; every existing call, receipt and text behaves as before except where a new code is added. Brings the three deferred additions in one go.
+
+- **`getCardSdkToken` on `RegisterReceiptClient`** (register path only, `calls.pos` now 69): `getCardSdkToken({deviceId})` returns `CardSdkToken` (`accessToken`, `expiresAt`, `merchantCode`; the token never goes to a log or error). It is classified `repeatable` (it books nothing but ticks a daily counter on the device — `card_sdk_token_limit` once the day is full). `posErrorCodes` gains `card_sdk_token_limit` and `card_sdk_token_unavailable`; `cardSdkTokenReason(error)` reads the `method` / `device` / `disabled` reason (`cardSdkTokenReasons`) off a `card_sdk_token_unavailable`. Reason: the Tap to Pay reader (11.35.0) needs the token at runtime, and the refresh is the first version whose contract carries the call.
+- **VAT of other countries, per line**: `invoiceErrorCodes` gains the seven trailing codes `vat_country_not_supported`, `vat_country_not_registered`, `vat_rate_date_not_covered`, `vat_exemption_unknown`, `foreign_vat_kind_not_supported`, `mixed_tax_scheme`, `customer_address_required` (backend VAT-abroad stage 1a).
+- **`terms_acceptance_required`** joins the login gate of every authenticated endpoint (`registerErrorCodes`, `posErrorCodes`, `anmeldungUndRandCodes`, the invoice and inventory auth lists, and `paymentCallRejectedCodes`, now 30): the business has not yet accepted the current contract set, so the handler is refused before it runs. Reason: a universal authentication outcome, like the other login refusals on the money paths.
+
 ## 11.35.0 (2026-12-04)
 
 Twin of `@kreiseck/kasseneck-api` `1.44.0`: SumUp Tap to Pay, the reader path (backend spec 2026-11-27-sumup-paket-tap-to-pay-design). Additive; every existing call, receipt and text behaves as before. The contract is not refreshed here, so the `getCardSdkToken` call and its codes come in a later version together with the full contract refresh.

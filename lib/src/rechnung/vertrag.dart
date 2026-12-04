@@ -86,6 +86,14 @@ const List<String> invoiceErrorCodes = [
   // Seit 11.29 (Vertrag 1.38.0): Barzahlung, der Kassenbeleg der Zahlung ist noch nicht fertig; der Aufruf
   // wird kurz danach wiederholt. Hinten angehaengt.
   'cash_receipt_pending',
+  // Seit 11.36 (Vertrag 1.45.0): USt anderer Laender je Position (Stufe 1a). Hinten angehaengt.
+  'vat_country_not_supported',
+  'vat_country_not_registered',
+  'vat_rate_date_not_covered',
+  'vat_exemption_unknown',
+  'foreign_vat_kind_not_supported',
+  'mixed_tax_scheme',
+  'customer_address_required',
 ];
 
 /// Fehlercodes, die nicht die Rechnung, sondern die Anfrage betreffen:
@@ -118,6 +126,7 @@ const List<String> invoiceRequestErrorCodes = [
   'second_factor_required',
   'session_expired',
   'session_other_cashregister',
+  'terms_acceptance_required',
   'unauthorized',
   'user_disabled',
   'user_verification_failed',

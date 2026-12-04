@@ -159,6 +159,8 @@ const Set<String> _wiederholbar = {
   // dieselbe Zuweisung noch einmal aendert nichts. Die uebrigen Kartenleser-Aufrufe stehen in unknownOutcomeCalls.
   'startCardAccountConnection',
   'setDeviceCardReader',
+  // Tap to Pay (npm 1.45.0, 'repeatable'): bucht nichts, zaehlt nur am Geraet (card_sdk_token_limit).
+  'getCardSdkToken',
 };
 
 const _kennzeichen = {'kasseneck-api-version': 'v3'};

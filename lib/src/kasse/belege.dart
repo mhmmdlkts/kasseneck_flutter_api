@@ -1620,6 +1620,19 @@ class RegisterReceiptClient {
     return rueckbuchungLesen(name, daten, reference);
   }
 
+  /// SumUp Tap to Pay: das OAuth-Zugriffstoken fuer das Geraet selbst (nur der
+  /// Kassenweg). Bucht nichts, zaehlt aber je Aufruf am Geraet mit — ist die
+  /// Tagesgrenze erreicht, `card_sdk_token_limit`. Steht das Konto nicht auf
+  /// OAuth, das Geraet nicht auf Tap to Pay oder ist es nicht freigeschaltet:
+  /// `card_sdk_token_unavailable` ([cardSdkTokenReason]). Das Token nie ins Log.
+  Future<CardSdkToken> getCardSdkToken({required String deviceId}) async {
+    const name = Aufrufe.getCardSdkToken;
+    final daten = await rufeMitDaten(transport, name, {
+      'deviceId': kartenleserGeraet(name, deviceId),
+    });
+    return CardSdkToken.fromJson(name, daten);
+  }
+
   /// Die Lade eines Belegs: ein nicht leerer Text, sonst wirft der Aufruf vor
   /// dem Senden (der Beleg zaehlte sonst in der falschen Lade).
   static String _ladeKennung(String name, String wert) {

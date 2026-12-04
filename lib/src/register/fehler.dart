@@ -92,6 +92,7 @@ const Set<String> paymentCallRejectedCodes = {
   // Bestaetigung in der Kasseneck-App offen (seit 11.2, Vertrag npm 1.11.0): vor dem Handler abgewiesen.
   'second_factor_required',
   'action_confirmation_required',
+  'terms_acceptance_required',
   'mfa_required',
   'user_verification_failed',
   'admin_required',

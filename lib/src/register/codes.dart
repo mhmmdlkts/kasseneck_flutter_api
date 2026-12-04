@@ -63,6 +63,7 @@ const List<String> registerErrorCodes = [
   'session_not_running',
   'session_other_cashregister',
   'terminal_id_mismatch',
+  'terms_acceptance_required',
   'too_many_attempts',
   'too_many_changes',
   'unauthorized',
