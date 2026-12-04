@@ -338,6 +338,34 @@ void main() {
     });
   });
 
+  group('SDK-Token (Tap to Pay)', () {
+    test('cardSdkTokenReason liest method, device und disabled, sonst null', () async {
+      for (final paar in const [('api_key', 'method'), ('device_card_reader', 'device'), ('account_not_enabled', 'disabled')]) {
+        final f = _fall('getCardSdkToken', paar.$1);
+        final e = await _fehler(_kasse(f['response']).client.getCardSdkToken(deviceId: _d));
+        expect(cardSdkTokenReason(e), paar.$2, reason: paar.$1);
+      }
+      // Ein anderer Fehler (Tagesgrenze) traegt keinen Grund.
+      final voll = _fall('getCardSdkToken', 'limit_full');
+      final e = await _fehler(_kasse(voll['response']).client.getCardSdkToken(deviceId: _d));
+      expect(cardSdkTokenReason(e), isNull);
+    });
+
+    test('eine Antwort ohne Token, Gueltigkeit oder Haendlernummer ist ein Antwortfehler', () async {
+      final daten = (((_fall('getCardSdkToken', 'success_cashier')['response'] as Map)['data']) as Map).cast<String, dynamic>();
+      for (final feld in ['accessToken', 'expiresAt', 'merchantCode']) {
+        final ohne = {...daten}..remove(feld);
+        expect(await _fehler(_mit(ohne).client.getCardSdkToken(deviceId: _d)), _antwortfehler, reason: feld);
+      }
+    });
+
+    test('leeres deviceId wirft vor dem Senden, nichts geht hinaus', () async {
+      final k = _mit(const {});
+      expect(await _fehler(k.client.getCardSdkToken(deviceId: '')), _anfragefehler);
+      expect(k.anfragen, isEmpty);
+    });
+  });
+
   group('Aufrufe senden genau die Felder', () {
     test('Einrichtung: withStatus nur, wenn wahr; Leser ohne Kennung fallen weg, Unbekanntes mit Vorgabe', () async {
       var k = _mit({
