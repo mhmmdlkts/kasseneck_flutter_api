@@ -102,7 +102,7 @@ final Set<String> woerter = _liste('''
   strengths string style styles subnet subtitle subtotal subtracted succeeded
   success sum summary supplier supply support supported surface symbol system table tables takeover tap tax technical
   tendered term terminal terminals test tested text texts thanks theme tile tiles
-  time timeout timestamp tip title to today token tolerance tone top total totals touch
+  time timeout timestamp tip title to today token tolerance tone top total totals touch trade
   tracked tracking training transaction transfer transmitted transport tries turn
   turnover twelfths type types unassigned unavailable uncertain underline ungrouped unit
   unexpected units unknown unpack unpaid unpair unresolved unsupported untangle until

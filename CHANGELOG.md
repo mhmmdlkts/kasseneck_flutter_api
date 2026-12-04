@@ -1,3 +1,11 @@
+## 11.37.0 (unreleased)
+
+Twin of `@kreiseck/kasseneck-api` `1.46.0`: trade name on the receipt header (backend spec 2026-12-04-beleg-geschaeftsname). Some businesses trade under another name than their legal one; the receipt keeps the legal name and address and shows the trade name in addition.
+
+- **`KasseneckReceipt.tradeName`** (optional), read from `trade_name` (`/v3`, `/api/v3`) and kept in the metadata only when set (stored receipts without it stay as they are). `tradeNameForHeader` gives the name for the header, or `null` on zero receipts of every kind and when it equals the company name (case and spaces ignored).
+- **Fallback paths without a server layout** (`PrintPaper.setKeckReceipt`, the fallback receipt of `KeckReceiptWidget`) print it bold above the company name, which is then in normal weight. With a server layout nothing changes here: the server draws the line.
+- **Contract copy** pulled from npm 1.46.0 (four new golden receipts `trade-name*`, the `/v3` cases `sale_with_trade_name` and `get_receipt_with_trade_name`).
+
 ## 11.36.0 (2026-12-04)
 
 Twin of `@kreiseck/kasseneck-api` `1.45.0`: the full contract refresh (vocabulary and goldens pulled from the current backend export, provenance `backendPackage@0.42.0`; the contract's identity stays its hashes, not that number). Additive; every existing call, receipt and text behaves as before except where a new code is added. Brings the three deferred additions in one go.
