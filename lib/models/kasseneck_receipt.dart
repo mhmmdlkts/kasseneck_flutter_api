@@ -40,6 +40,11 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
 
   List<KeckVoucher>? vouchers;
   String companyName;
+
+  /// Geschaeftsname (Fantasiename), unter dem der Betrieb auftritt (`trade_name`,
+  /// nur unter `/v3`). Steht im Kopf fett ueber [companyName]; siehe
+  /// [tradeNameForHeader].
+  String? tradeName;
   String phone;
   bool isSmallBusiness;
 
@@ -275,6 +280,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
     required this.footer1,
     required this.footer2,
     this.vouchers,
+    this.tradeName,
     this.logoUrl,
     this.footer3,
     this.footer4,
@@ -305,6 +311,17 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
     this.invoicePayments,
   });
 
+  /// Geschaeftsname fuer den Belegkopf (Zwilling von `kopfGeschaeftsname` im
+  /// npm-Paket): `null` auf Nullbelegen (alle Arten) und wenn er, Gross/Klein
+  /// und Leerzeichen egal, dem Firmennamen gleicht – sonst stuende derselbe
+  /// Name zweimal.
+  String? get tradeNameForHeader {
+    final name = tradeName?.trim() ?? '';
+    if (name.isEmpty || receiptType.isZero) return null;
+    String norm(String s) => s.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+    return norm(name) == norm(companyName) ? null : name;
+  }
+
   factory KasseneckReceipt.create({
     required Map<String, dynamic> receipt,
     required String? vatId,
@@ -312,6 +329,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
     required bool isSmallBusiness,
     required String phone,
     required String companyName,
+    String? tradeName,
     required String street,
     required String zip,
     required String city,
@@ -366,6 +384,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
       signatureSuccess: receipt['signatureSuccess'] is bool ? receipt['signatureSuccess'] as bool : null,
       thanksMessage: thanksMessage,
       companyName: companyName,
+      tradeName: tradeName,
       phone: phone,
       isSmallBusiness: isSmallBusiness,
       vatId: vatId,
@@ -423,6 +442,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
       taxNumber: _text(json['taxNumber']),
       phone: _text(json['phone']),
       companyName: _text(json['company']),
+      tradeName: _nichtLeer(json['trade_name']),
       street: _text(json['street']),
       zip: _text(json['zip']),
       city: _text(json['city']),
@@ -493,6 +513,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
       'taxNumber': taxNumber,
       'phone': phone,
       'company': companyName,
+      'trade_name': ?tradeName,
       'street': street,
       'zip': zip,
       'city': city,
@@ -532,6 +553,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
       isSmallBusiness: metadata['is_small_business'] == true,
       phone: _text(metadata['phone']),
       companyName: _text(metadata['company']),
+      tradeName: _nichtLeer(metadata['trade_name']),
       street: _text(metadata['street']),
       zip: _text(metadata['zip']),
       city: _text(metadata['city']),

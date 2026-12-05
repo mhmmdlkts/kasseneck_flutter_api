@@ -82,8 +82,9 @@ void main() {
 
   // 92 seit npm 1.43.0: dazu die drei SumUp-Solo-Belege card-sumup-cloud, card-sumup-cloud-hand und
   // cancellation-sumup-cloud.
-  test('Blatt-Zeichner: alle Golden-Belege liegen vor (wie npm: 92)', () {
-    expect(_namen, hasLength(92));
+  // 96 seit npm 1.46.0: dazu die vier Belege mit Geschaeftsnamen trade-name, trade-name-equal, trade-name-long, trade-name-zero.
+  test('Blatt-Zeichner: alle Golden-Belege liegen vor (wie npm: 96)', () {
+    expect(_namen, hasLength(96));
     for (final name in _namen) {
       for (final zeichen in [32, 48]) {
         expect(File('${_wurzel.path}/expected/$name.sheet$zeichen.json').existsSync(), isTrue, reason: '$name/$zeichen');

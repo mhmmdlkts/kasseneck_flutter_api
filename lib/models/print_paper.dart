@@ -417,7 +417,10 @@ class PrintPaper {
       }
     }
 
-    addText(receipt.companyName, styles: PosStyles(align: PosAlign.center, bold: true));
+    // Geschaeftsname fett ueber dem rechtlichen Namen, der dann normal steht (wie das Server-Layout).
+    final geschaeftsname = receipt.tradeNameForHeader;
+    if (geschaeftsname != null) addText(geschaeftsname, styles: PosStyles(align: PosAlign.center, bold: true));
+    addText(receipt.companyName, styles: PosStyles(align: PosAlign.center, bold: geschaeftsname == null));
     addText(receipt.street, styles: PosStyles(align: PosAlign.center));
     addText('${receipt.zip} ${receipt.city}', styles: PosStyles(align: PosAlign.center));
     addText(receipt.taxInfo, styles: PosStyles(align: PosAlign.center));

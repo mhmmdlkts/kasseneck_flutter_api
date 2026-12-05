@@ -236,6 +236,8 @@ class _KeckReceiptWidgetState extends State<KeckReceiptWidget> {
                 Image.memory(widget.receipt.logo!),
                 const SizedBox(height: 16),
               ],
+            if (widget.receipt.tradeNameForHeader != null)
+              Text(widget.receipt.tradeNameForHeader!, style: textStyle.copyWith(fontWeight: FontWeight.bold)),
             Text(widget.receipt.companyName, style: textStyle),
             Text(widget.receipt.street, style: textStyle),
             Text('${widget.receipt.zip} ${widget.receipt.city}', style: textStyle),
