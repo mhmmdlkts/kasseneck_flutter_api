@@ -23,6 +23,14 @@ Future<String> _gedruckt(KasseneckReceipt receipt) async {
   return latin1.decode(paper.bytes.expand((b) => b).toList(), allowInvalid: true);
 }
 
+/// Ob [text] im ESC/POS-Strom fett steht: der letzte Fett-Schalter (ESC E n) davor ist an.
+bool _fett(String bytes, String text) {
+  final i = bytes.indexOf(text);
+  expect(i, greaterThanOrEqualTo(0), reason: '$text nicht gedruckt');
+  final schalter = bytes.substring(0, i).lastIndexOf('\x1bE');
+  return schalter >= 0 && bytes.codeUnitAt(schalter + 2) == 1;
+}
+
 void main() {
   group('Leser und Metadaten', () {
     test('fromJson liest trade_name; leer oder fehlend ergibt null', () {
@@ -67,6 +75,20 @@ void main() {
       expect(bytes.contains('Massage am Bach'), isFalse);
       expect(bytes.contains('Mirela Weinzierl'), isTrue);
     });
+
+    test('Geschaeftsname fett, der Firmenname darunter normal; ohne Geschaeftsnamen bleibt der Firmenname fett', () async {
+      final mit = await _gedruckt(_beleg(tradeName: 'Massage am Bach'));
+      expect(_fett(mit, 'Massage am Bach'), isTrue);
+      expect(_fett(mit, 'Mirela Weinzierl'), isFalse);
+      final ohne = await _gedruckt(_beleg());
+      expect(_fett(ohne, 'Mirela Weinzierl'), isTrue);
+    });
+
+    test('gleich dem Firmennamen: der Name steht nur einmal, fett wie ohne Geschaeftsnamen', () async {
+      final bytes = await _gedruckt(_beleg(tradeName: '  mirela   WEINZIERL '));
+      expect(RegExp('Mirela Weinzierl', caseSensitive: false).allMatches(bytes).length, 1);
+      expect(_fett(bytes, 'Mirela Weinzierl'), isTrue);
+    });
   });
 
   group('Ersatz-Bon (KeckReceiptWidget ohne Server-Layout)', () {
@@ -85,6 +107,19 @@ void main() {
       final t = await texte(tester, _beleg());
       expect(t.contains('Massage am Bach'), isFalse);
       expect(t.contains('Mirela Weinzierl'), isTrue);
+    });
+
+    testWidgets('Geschaeftsname fett, der Firmenname normal', (tester) async {
+      await texte(tester, _beleg(tradeName: 'Massage am Bach'));
+      expect(tester.widget<Text>(find.text('Massage am Bach')).style?.fontWeight, FontWeight.bold);
+      expect(tester.widget<Text>(find.text('Mirela Weinzierl')).style?.fontWeight, isNot(FontWeight.bold));
+    });
+
+    testWidgets('Nullbeleg und gleich dem Firmennamen: kein Geschaeftsname', (tester) async {
+      final nullbeleg = await texte(tester, _beleg(tradeName: 'Massage am Bach', receiptType: ReceiptType.zero));
+      expect(nullbeleg.contains('Massage am Bach'), isFalse);
+      final gleich = await texte(tester, _beleg(tradeName: '  mirela   WEINZIERL '));
+      expect(gleich.where((s) => s.toLowerCase().contains('weinzierl')).length, 1);
     });
   });
 }
