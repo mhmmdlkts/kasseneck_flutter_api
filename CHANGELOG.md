@@ -1,4 +1,4 @@
-## 11.37.0 (unreleased)
+## 11.37.0 (2026-12-05)
 
 Twin of `@kreiseck/kasseneck-api` `1.46.0`: trade name on the receipt header (backend spec 2026-12-04-beleg-geschaeftsname). Some businesses trade under another name than their legal one; the receipt keeps the legal name and address and shows the trade name in addition.
 
