@@ -14,12 +14,13 @@ import 'helpers/lager_anfragen.dart';
 
 /// Die Lager-API (`InventoryClient`, Zwilling von `./inventory` im npm-Paket
 /// 1.8.0) gegen den Vertrags-Export des Backends: `v3/antworten/lager.json`
-/// (echte Antworten der 44 Endpunkte samt zugestellter Webhook-Ereignisse,
+/// (echte Antworten der 52 Endpunkte samt zugestellter Webhook-Ereignisse,
 /// erfundenes Konto Baeckerei Kornblum), `v3/v3-vokabular.json` (Kataloge,
 /// Schemata) und `surface.json` (Abschnitt `inventory`). Die Faelle folgen
 /// `test/inventory.test.ts` im JS-Paket; das Schreiben im Einzelnen steht in
 /// `lager_schreiben_test.dart`, die Variantengruppen in
-/// `lager_varianten_test.dart`, die Inventur in `lager_inventur_test.dart`.
+/// `lager_varianten_test.dart`, die Inventur in `lager_inventur_test.dart`,
+/// die Lieferungen in `lager_lieferung_test.dart`.
 
 const _apiKey = 'kr_test_Beispielschluessel0123456789';
 
@@ -136,6 +137,8 @@ void main() {
         'stocktakeSources': stocktakeSources,
         'stocktakeStatuses': stocktakeStatuses,
         'stocktakeTypes': stocktakeTypes,
+        'inboundDeliveryCloseTypes': inboundDeliveryCloseTypes,
+        'inboundDeliveryStatuses': inboundDeliveryStatuses,
       };
       expect(hier.keys.toSet(), listen.keys.toSet());
       for (final e in hier.entries) {
@@ -143,18 +146,23 @@ void main() {
       }
     });
 
-    test('inventoryEndpoints: die 44 Endpunkte (5a, 5b, 5c, Inventur) in endpoints.public, in Vertragsreihenfolge, alle in Aufrufe.alle', () {
+    test('inventoryEndpoints: die 52 Endpunkte (5a, 5b, 5c, Inventur, Lieferungen) in endpoints.public, in Vertragsreihenfolge, alle in Aufrufe.alle', () {
       final namen = (_vokabular['names'] as Map).cast<String, String>();
       final oeffentlich = [for (final n in (_vokabular['endpoints'] as Map)['public'] as List) namen[n] ?? n as String];
       final start = oeffentlich.indexOf('getArticle');
       expect(start, greaterThan(0));
-      expect(inventoryEndpoints, oeffentlich.sublist(start, start + 44));
-      expect(inventoryEndpoints, hasLength(44));
+      expect(inventoryEndpoints, oeffentlich.sublist(start, start + 52));
+      expect(inventoryEndpoints, hasLength(52));
       expect(inventoryEndpoints[13], 'listWebhookDeliveries');
       expect(inventoryEndpoints[26], 'listReservations');
       expect(inventoryEndpoints[31], 'addVariant');
       expect(inventoryEndpoints.sublist(32).first, 'createStocktake');
-      expect(inventoryEndpoints.last, 'getStocktakePdf');
+      expect(inventoryEndpoints[43], 'getStocktakePdf');
+      // Seit 11.38 die acht der Lieferungen dahinter.
+      expect(inventoryEndpoints.sublist(44), [
+        'listInboundDeliveries', 'getInboundDelivery', 'listInboundDeliveryCounts', 'startInboundDelivery',
+        'recordInboundDeliveryCounts', 'voidInboundDeliveryCount', 'closeInboundDelivery', 'learnArticleCode',
+      ]);
       for (final name in inventoryEndpoints) {
         expect(Aufrufe.alle, contains(name));
         expect((_vokabular['schemas'] as Map)[name], isNotNull, reason: '$name: kein Schema im Vertrag');
@@ -182,6 +190,11 @@ void main() {
       expect(stocktakeSources, werte('INVENTUR_QUELLE'));
       expect(stocktakeActorTypes, werte('INVENTUR_AKTEUR'));
       expect(stocktakeInventoryAsOf, werte('INVENTUR_INVENTAR_ZUM'));
+      // Die Werte der Lieferungen fuehrt der Vertrag nicht als Katalog, sondern in `schemas.<name>.paramWerte`.
+      List<Object?> paramWerte(String schema, String feld) =>
+          ((((_vokabular['schemas'] as Map)[schema] as Map)['paramWerte'] as Map)[feld] as Map).values.toList();
+      expect(inboundDeliveryStatuses, paramWerte('listInboundDeliveries', 'status'));
+      expect(inboundDeliveryCloseTypes, paramWerte('closeInboundDelivery', 'type'));
       expect(inventoryWarningCodes, (_vokabular['warningCodes'] as Map)['inventory']);
       expect(stockMovementTypes, containsAll(['goods_receipt', 'takeover']));
       expect(stockMovementTypes, isNot(contains('receipt')));
@@ -245,11 +258,18 @@ void main() {
         'reservation_not_active', 'variant_group_not_found', 'variant_already_exists', 'invalid_variant_attributes',
         'variant_group_inactive', 'variant_limit',
       ]);
-      expect(inventoryErrorCodes.sublist(variante + 1), [
+      expect(inventoryErrorCodes.sublist(variante + 1, variante + 16), [
         'stocktake_not_found', 'stocktake_not_open', 'stocktake_closed', 'stocktake_not_in_review', 'stocktake_closing',
         'stocktake_location_busy', 'stocktake_review_running', 'stocktake_recount_open', 'article_not_in_scope',
         'article_not_tracked', 'count_not_found', 'count_already_voided', 'serial_already_counted', 'too_many_counts',
         'stocktake_not_closed',
+      ]);
+      // Seit 11.38 die Lieferungen hinter der Inventur.
+      expect(inventoryErrorCodes.sublist(variante + 16), [
+        'inbound_delivery_not_found', 'inbound_delivery_closed', 'inbound_delivery_closing', 'inbound_delivery_has_bookings',
+        'invoice_has_no_lines', 'invoice_already_linked', 'invoice_missing', 'position_not_found', 'count_already_booked',
+        'deviation_not_found', 'deviation_already_resolved', 'price_required', 'invalid_code', 'too_many_codes',
+        'serial_articles_not_supported', 'invalid_expiry', 'invoice_not_found', 'code_not_found',
       ]);
       // Hinweise sind nie Fehler.
       for (final w in inventoryWarningCodes) {
@@ -288,6 +308,7 @@ void main() {
       expect(variantValuesMax, 30);
       expect(variantMatrixMax, 100);
       expect(variantGroupActiveMax, 250);
+      expect(inboundDeliveryCountsMax, 50);
       expect(kInventoryBaseUrl, 'https://api.kasseneck.at/v3');
     });
   });
@@ -369,11 +390,18 @@ void main() {
       'error_create_variant_group_validation': 'createMatrix true zusammen mit variants',
     };
 
-    /// Faelle, die sich in Dart gar nicht bauen lassen: der Typ `int` schliesst
-    /// die Bruchzahl schon beim Schreiben der Anfrage aus. Im JS-Paket weist
-    /// der Client sie vor dem Senden ab.
-    const nichtBaubar = {
-      'error_receive_goods_validation': 'quantity 1.5 ist keine Ganzzahl (Tausendstel)',
+    /// Faelle, die sich in Dart gar nicht bauen lassen, je mit dem Beleg, dass
+    /// der Fall wirklich so aussieht (und nicht still mitlaeuft): der Typ
+    /// `int` schliesst die Bruchzahl schon beim Schreiben der Anfrage aus, eine
+    /// Zaehlung ohne Menge der Pflichtparameter `quantity`. Im JS-Paket weist
+    /// der Client beide vor dem Senden ab.
+    final nichtBaubar = <String, bool Function(Map<String, dynamic> p)>{
+      // quantity 1.5 ist keine Ganzzahl (Tausendstel).
+      'error_receive_goods_validation': (p) => [for (final x in p['items'] as List) (x as Map)['quantity']]
+          .any((m) => m is double && m != m.truncateToDouble()),
+      // counts[0] traegt `menge` statt `quantity`.
+      'error_record_inbound_delivery_counts_validation': (p) =>
+          [for (final z in p['counts'] as List) z as Map].any((z) => !z.containsKey('quantity')),
     };
 
     test('jeder Endpunkt kommt vor, jeder Fall laeuft durch den Client', () async {
@@ -381,10 +409,8 @@ void main() {
       var gesendet = 0;
       final abgewiesen = <String>[];
       for (final c in _faelle) {
-        if (nichtBaubar.containsKey(c['name'])) {
-          // Belegt, dass der Fall wirklich eine Bruchzahl traegt (und nicht still mitlaeuft).
-          final mengen = [for (final p in (c['params'] as Map)['items'] as List) (p as Map)['quantity']];
-          expect(mengen.any((m) => m is double && m != m.truncateToDouble()), isTrue, reason: '${c['name']}');
+        if (nichtBaubar[c['name']] case final beleg?) {
+          expect(beleg(c['params'] as Map<String, dynamic>), isTrue, reason: '${c['name']}');
           continue;
         }
         final kopf = (c['headers'] as Map).cast<String, String>();

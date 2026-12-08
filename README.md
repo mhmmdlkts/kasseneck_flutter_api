@@ -70,7 +70,7 @@ library paths. Upgrading from 9.x is one breaking step; see
 
 ```yaml
 dependencies:
-  kasseneck_api: ^11.37.0
+  kasseneck_api: ^11.38.0
 ```
 
 ```bash
@@ -249,7 +249,9 @@ payments, you do not need to write any code:
 - **Inventory API:** articles, stock per location and the stock ledger for an
   online shop, plus webhooks with a signature check; create articles, book goods
   receipts, transfers and losses, and reserve stock at checkout, redeemed by
-  the invoice (`inventory.dart`).
+  the invoice (`inventory.dart`); variants, stocktakes and, since 11.38,
+  counting inbound deliveries against the purchase invoice, also at the
+  register (`pos.dart`).
 
 ## Requirements and platforms
 
@@ -350,7 +352,9 @@ are:
   card calls `hobexPay`, `hobexRefund` and `stripeCaptureIntent`) and, since
   10.4.1, every other call that books, issues, creates, changes, deletes or
   sends something: inventory writes and reservations, stocktakes (counting at
-  the register included, since 10.7), inventory webhooks,
+  the register included, since 10.7), inbound deliveries (starting, counting,
+  voiding, closing and learning a code, at the register too, since 11.38),
+  inventory webhooks,
   invoices, credit notes, recorded payments, customers, register settings and
   logo, pairing and unpairing, the stock location of a register, print jobs
   and receipt emails. There it is a network error, a timeout or HTTP 5xx
@@ -618,6 +622,74 @@ counting screen are in the catalogue as `stocktake.*`
 (`stocktake_not_open`, `article_not_in_scope`, `count_already_voided` …) are in
 `posErrorCodes`. The models (`Stocktake`, `StocktakeItem`, `StocktakeCount`)
 are the ones of the inventory API, exported from `pos.dart` as well.
+
+**Receiving a delivery at the register** (since 11.38). Eight calls on the
+register path count incoming goods against the expected delivery (made from a
+purchase invoice in the panel) or without an invoice. Counting happens in
+batches, online only; each count carries its own `idempotencyKey`, the batch
+none. A count the server rejects (unknown article, quantity 0, invalid expiry
+date) does **not** throw: it stands in the result with its code, and the
+other counts of the batch are kept.
+
+```dart
+final deliveries = await client.listMyInboundDeliveries(locationId: 'haupt');
+if (deliveries.inboundDeliveries.isEmpty) showHint(messageText('delivery.none_open'));
+final delivery = await client.getMyInboundDelivery(inboundDeliveryId: deliveries.inboundDeliveries.first.id);
+// Fixed before the first send and kept for „Erneut senden“.
+final batch = [
+  const InboundDeliveryCountInput(idempotencyKey: 'scan-1', code: '4006381333931', quantity: 3000, batch: 'CH-8'),
+  const InboundDeliveryCountInput(idempotencyKey: 'scan-2', articleId: 'art_kuchen', quantity: 5000),
+];
+final counted = await client.recordMyInboundDeliveryCounts(
+  inboundDeliveryId: delivery.inboundDelivery.id,
+  counts: batch,
+);
+for (final r in counted.results) {
+  if (r.error case final e?) showHint(messageText('delivery.count_failed', {'name': r.idempotencyKey, 'reason': e.message ?? e.code}));
+}
+// Only the changes since the last answer, e.g. on a second device.
+await client.getMyInboundDelivery(inboundDeliveryId: delivery.inboundDelivery.id, changedSince: counted.serverMs);
+final closed = await client.closeMyInboundDelivery(
+  idempotencyKey: 'close-1',
+  inboundDeliveryId: delivery.inboundDelivery.id,
+  type: 'partial', // or 'complete' after labelText('delivery.close_complete') and a confirmation
+);
+if (closed.warnings.any((w) => w.code == 'booking_failed')) showHint(messageText('delivery.booking_failed'));
+```
+
+- **Results per count:** `counted`, `repeated` (same key, same content,
+  nothing changed), `not_expected` (counted, not on the invoice),
+  `unknown_code` (counted as an unknown code; assign it with
+  `learnMyArticleCode`, the server moves its unbooked counts to the article)
+  or `error` with `error.code` (`invalid_quantity`, `invalid_expiry`,
+  `idempotency_conflict` …). Only what concerns the whole batch throws
+  (`inbound_delivery_closed`, `inbound_delivery_closing`, `too_many_counts`
+  above `inboundDeliveryCountsMax` = 50, `validation`).
+- **Unknown outcome:** after `isOutcomeUnknown(error)` send the **same** batch
+  with the **same** keys again (`labelText('delivery.resend')`); each count
+  counts once. New keys would count the goods twice.
+- **Closing:** `partial` books what is counted and keeps the delivery open;
+  `complete` books and notes the rest as missing. A `complete` can end as
+  `partial` (status `partial`, warning `booking_failed` per position): those
+  quantities stay open. A delivery without invoice closes only as `partial`
+  (`invoice_missing`); it books when the owner links the invoice.
+- **Values** (`goodsValueCents`, `landedCosts`, `lineValueCents`,
+  `bookedValueCents`, `operations`) come only with the permission
+  `stockCosts`; without it they are `null`. With it `landedCosts` is always a
+  list, also empty.
+- **Checked before sending**, nothing else: an empty batch, a count without
+  its own key or with a key over 120 characters, an empty
+  `inboundDeliveryId`, `countId`, `code`, `articleId`, `type` or
+  `cashregisterId`, an empty reason, integers beyond ±(2^53 − 1). The target of
+  a count, quantity 0, the expiry date, the check digit of a code and the size
+  of the batch are checked by the server.
+
+The texts are `delivery.*` in the catalogue (`messageText('delivery.counted',
+{'name': …, 'quantity': …})`, `labelText('delivery.status_partial')`), the
+error codes (`inbound_delivery_not_found`, `position_not_found`,
+`count_already_booked`, `code_taken`, `invalid_code` …) are in
+`posErrorCodes`. The models (`InboundDelivery`, `InboundDeliveryPosition`,
+`InboundDeliveryCount`) are the ones of the inventory API.
 
 **Article id in the cart.** `draftFromArticle` puts the article id on the
 draft, the cart keeps it on its `Position`, and the receipt item sends it as
@@ -1561,7 +1633,8 @@ ones made at the register in the shop. Since 10.4 also write: create and update
 articles, book goods receipts, transfers, losses and condition changes, and
 reserve stock at checkout (see [Writing and reservations](#writing-and-reservations));
 since 10.5 variant groups (sizes, colours, see [Variants](#variants)); since
-10.7 stocktakes (see [Stocktake](#stocktake)).
+10.7 stocktakes (see [Stocktake](#stocktake)); since 11.38 counting inbound
+deliveries against the purchase invoice (see [Inbound deliveries](#inbound-deliveries)).
 Uses the `api_key` of the account and belongs on a **server**, never in an app
 customers install. Reading needs the module `lager`, writing also the account
 switch „Lager-API schreiben“ (always on in the test environment, `kr_test_…`);
@@ -1733,8 +1806,9 @@ int receive(String? signatureHeader, List<int> rawBody) {
   `reservation_not_active`, since 10.5 `variant_group_not_found`,
   `variant_already_exists`, `invalid_variant_attributes`,
   `variant_group_inactive` and `variant_limit` (see [Variants](#variants)),
-  since 10.7 the stocktake codes (see [Stocktake](#stocktake)), and the rest
-  of `inventoryErrorCodes`.
+  since 10.7 the stocktake codes (see [Stocktake](#stocktake)), since 11.38
+  the codes of inbound deliveries (see [Inbound deliveries](#inbound-deliveries)),
+  and the rest of `inventoryErrorCodes`.
 - **Names.** `StockLevel` here has `onHand` and `sequence`; the register's
   `StockLevel` in `pos.dart` is a different type with `sellable`. If you import
   both libraries, give one a prefix (`import '…/inventory.dart' as inv;`).
@@ -2080,6 +2154,62 @@ switch (await inventory.getStocktakePdf(stocktakeId)) {
   another), `stocktakeRecountItemsMax` (200) items per recount and
   `stocktakeCountsPerItemMax` (200) counts per item and round
   (`too_many_counts`). The server checks them, not the client.
+
+### Inbound deliveries
+
+Goods are counted against the expected delivery: the owner creates it from a
+purchase invoice in the panel, or a device starts one without an invoice.
+The same eight calls run at the register (see
+[Stock at the register](#stock-at-the-register)). Reading needs any key;
+everything that writes, counting included, needs the account switch
+„Lager-API schreiben“; values only with `costs`. `operatorName` (1–60
+characters) names the person on every write.
+
+```dart
+final inventory = InventoryClient(apiKey: Platform.environment['KASSENECK_API_KEY']!);
+final open = await inventory.listInboundDeliveries(status: 'open');
+final detail = await inventory.getInboundDelivery(open.inboundDeliveries.first.id);
+final result = await inventory.recordInboundDeliveryCounts(RecordInboundDeliveryCountsRequest(
+  inboundDeliveryId: detail.inboundDelivery.id,
+  operatorName: 'Lena Lager',
+  counts: const [
+    // a learned box code counts its factor: one scan of MS-KARTON-10 is 10 pieces
+    InboundDeliveryCountInput(idempotencyKey: 'shop-lf-scan-1', code: 'MS-KARTON-10', quantity: 1000),
+    InboundDeliveryCountInput(idempotencyKey: 'shop-lf-scan-2', articleId: 'kipferl', quantity: 30000),
+  ],
+));
+final failed = [for (final r in result.results) if (r.error != null) r];
+await inventory.learnArticleCode(const LearnArticleCodeRequest(
+  idempotencyKey: 'shop-lf-code-1',
+  code: 'MS-KARTON-10',
+  articleId: 'roggenbrot',
+  factor: 10000,
+  inboundDeliveryId: 'sonnfeld1', // moves its unbooked counts to the article
+));
+final closed = await inventory.closeInboundDelivery(CloseInboundDeliveryRequest(
+  idempotencyKey: 'shop-lf-close-1',
+  inboundDeliveryId: detail.inboundDelivery.id,
+  type: failed.isEmpty ? 'complete' : 'partial',
+));
+// closed.inboundDelivery.status 'partial' after a 'complete': warning booking_failed, quantities stay open
+```
+
+- **Reading.** `getInboundDelivery` returns head, positions (article, variant,
+  every code including learned ones with their factor), open unknown codes and
+  `serverMs`; pass that as `changedSince` to get only what changed since. Lists
+  take no `limit`; `iterateInboundDeliveries` and
+  `iterateInboundDeliveryCounts` follow `nextCursor`.
+- **Errors per count** never throw (see the register above); a batch carries
+  no key, every count its own. `startInboundDelivery` starts a delivery
+  without invoice; counts land as `not_expected`.
+- **Errors.** `inbound_delivery_not_found`, `inbound_delivery_closed`,
+  `inbound_delivery_closing` (a closing is running; counting and voiding wait),
+  `invoice_missing`, `position_not_found`, `count_already_booked`,
+  `code_taken` (`details['articleId']` names the owner of the code),
+  `invalid_code`, `too_many_codes`, `serial_articles_not_supported`, all in
+  `inventoryErrorCodes`; `booking_failed` is in `inventoryWarningCodes`.
+- **Constants.** `inboundDeliveryStatuses`, `inboundDeliveryCloseTypes`,
+  `inboundDeliveryCountsMax` (50, checked by the server, not the client).
 
 ## RKSV details
 

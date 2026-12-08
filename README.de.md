@@ -12,7 +12,7 @@ Die vollständige Dokumentation steht im englischen README:
 
 ```yaml
 dependencies:
-  kasseneck_api: ^11.37.0
+  kasseneck_api: ^11.38.0
 ```
 
 Voraussetzungen: Dart SDK `^3.12.1`, Flutter `>=3.44.0`, ein Kasseneck-API-Schlüssel
@@ -61,7 +61,9 @@ HTTP 5xx oder unlesbarer Antwort `unknown`, nicht nur Beleg, Storno,
 FinanzOnline und die Geldwege: auch Lager schreiben und reservieren,
 Variantengruppen anlegen und ändern (seit 10.5), Inventur anlegen, zählen,
 Zählung stornieren, prüfen, nachzählen, abschließen und abbrechen (seit 10.7,
-auch das Zählen an der Kasse), Webhooks, Rechnung ausstellen, stornieren,
+auch das Zählen an der Kasse), Lieferung ohne Rechnung starten, Wareneingang
+zählen, Zählung stornieren, Lieferung abschließen und Code lernen (seit 11.38,
+Lager-API und Kasse), Webhooks, Rechnung ausstellen, stornieren,
 gutschreiben, Zahlung nachtragen,
 Kunden anlegen und ändern, Kassen-Einstellungen und Logo, Kopplung,
 Lagerstandort der Kasse, Druckjob und Belegmail (Liste

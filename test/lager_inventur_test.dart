@@ -710,12 +710,16 @@ void main() {
   test('Kataloge und Grenzen wie im JS-Zwilling', () {
     expect(stocktakeStatuses, ['creating', 'counting', 'review', 'closing', 'closed', 'cancelled']);
     expect([stocktakeItemsMax, stocktakeRecountItemsMax, stocktakeCountsPerItemMax], [5000, 200, 200]);
-    expect(inventoryWarningCodes.sublist(inventoryWarningCodes.length - 4), [
+    // Seit 11.38 stehen die Lieferungen dahinter (`booking_failed`, ihre Fehlercodes).
+    final hinweise = inventoryWarningCodes.indexOf('recount_uncounted') + 1;
+    expect(inventoryWarningCodes.sublist(hinweise - 4, hinweise), [
       'defect_capped',
       'uncounted_items',
       'not_booked',
       'recount_uncounted',
     ]);
-    expect(inventoryErrorCodes.last, 'stocktake_not_closed');
+    expect(inventoryWarningCodes.sublist(hinweise), ['booking_failed']);
+    final fehler = inventoryErrorCodes.indexOf('stocktake_not_closed');
+    expect(inventoryErrorCodes[fehler + 1], 'inbound_delivery_not_found');
   });
 }

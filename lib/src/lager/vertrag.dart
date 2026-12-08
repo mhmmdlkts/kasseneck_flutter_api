@@ -1,5 +1,5 @@
 /// Der Vertrag der Lager-API (Backend Stufe 5a lesen, 5b schreiben und
-/// reservieren, 5c Varianten, Lager-Kern Stufe 3 Inventur) als Listen – Zwilling von `src/inventory/vertrag.ts` im
+/// reservieren, 5c Varianten, Lager-Kern Stufe 3 Inventur, Lieferungen) als Listen – Zwilling von `src/inventory/vertrag.ts` im
 /// JS-Paket `@kreiseck/kasseneck-api`.
 ///
 /// `test/lager_api_test.dart` vergleicht jede Liste in beide Richtungen mit
@@ -8,8 +8,8 @@
 /// `tool/zwillinge.sh`). Wer hier etwas aendert, aendert zuerst das JS-Paket.
 library;
 
-/// Die 44 Endpunkte (14 aus 5a, 13 aus 5b, 5 aus 5c, 12 der Inventur), in der
-/// Reihenfolge von `endpoints.public`.
+/// Die 52 Endpunkte (14 aus 5a, 13 aus 5b, 5 aus 5c, 12 der Inventur, seit
+/// 11.38 die 8 der Lieferungen), in der Reihenfolge von `endpoints.public`.
 const List<String> inventoryEndpoints = [
   'getArticle',
   'listArticles',
@@ -55,6 +55,14 @@ const List<String> inventoryEndpoints = [
   'closeStocktake',
   'cancelStocktake',
   'getStocktakePdf',
+  'listInboundDeliveries',
+  'getInboundDelivery',
+  'listInboundDeliveryCounts',
+  'startInboundDelivery',
+  'recordInboundDeliveryCounts',
+  'voidInboundDeliveryCount',
+  'closeInboundDelivery',
+  'learnArticleCode',
 ];
 
 /// Art eines Standorts (Katalog `STANDORT_TYP`).
@@ -304,6 +312,25 @@ const List<String> inventoryErrorCodes = [
   'serial_already_counted',
   'too_many_counts',
   'stocktake_not_closed',
+  // Lieferungen (seit 11.38): Kopf, Rechnung, Position, Zaehlung, Abweichung, Code.
+  'inbound_delivery_not_found',
+  'inbound_delivery_closed',
+  'inbound_delivery_closing',
+  'inbound_delivery_has_bookings',
+  'invoice_has_no_lines',
+  'invoice_already_linked',
+  'invoice_missing',
+  'position_not_found',
+  'count_already_booked',
+  'deviation_not_found',
+  'deviation_already_resolved',
+  'price_required',
+  'invalid_code',
+  'too_many_codes',
+  'serial_articles_not_supported',
+  'invalid_expiry',
+  'invoice_not_found',
+  'code_not_found',
 ];
 
 /// Codes, die Anmeldung und Rand auf jedem Lager-Aufruf erzeugen koennen,
@@ -359,6 +386,10 @@ const List<String> inventoryRequestErrorCodes = [
 /// gebucht, Grund an der Position, `notBooked`) und `recount_uncounted`
 /// (Positionen zum Nachzaehlen blieben ungezaehlt; die Antwort von
 /// `closeStocktake` traegt ihn).
+///
+/// Seit 11.38 `booking_failed` am Abschluss einer Lieferung: ein Teil wurde
+/// fachlich abgewiesen und nicht gebucht (Code der Abweisung in `reason`); die
+/// Mengen bleiben offen, ein `complete` endet dann als `partial`.
 const List<String> inventoryWarningCodes = [
   'insufficient_stock',
   'below_minimum',
@@ -368,6 +399,7 @@ const List<String> inventoryWarningCodes = [
   'uncounted_items',
   'not_booked',
   'recount_uncounted',
+  'booking_failed',
 ];
 
 /// Bestandsart eines Artikels (`stockKind`): `quantity` = Menge, `serial` =
@@ -483,3 +515,23 @@ const int stocktakeRecountItemsMax = 200;
 /// Zaehlungen je Position und Runde (`too_many_counts`), hoechstens so viele
 /// Seriennummern je Zaehlung.
 const int stocktakeCountsPerItemMax = 200;
+
+// ---- Lieferungen (Wareneingang gegen erwartete Lieferung, seit 11.38) ----------
+
+/// Stand einer Lieferung (`status`, Filter von `listInboundDeliveries`):
+/// `open` (noch nichts gebucht), `partial` (ein Teil gebucht, weiterzaehlen
+/// geht), `completed` (erledigt) und `cancelled` (storniert, nur im
+/// Kundenbereich). Der Vertrag fuehrt die Werte als `paramWerte` der Schemata,
+/// nicht als Katalog.
+const List<String> inboundDeliveryStatuses = ['open', 'partial', 'completed', 'cancelled'];
+
+/// Art eines Abschlusses (`type` von `closeInboundDelivery`): `partial` bucht,
+/// was gezaehlt ist, und laesst die Lieferung offen; `complete` bucht und
+/// vermerkt den Rest als fehlend. Ein `complete` kann als `partial` enden
+/// (Hinweis `booking_failed`).
+const List<String> inboundDeliveryCloseTypes = ['partial', 'complete'];
+
+/// Zaehlungen je Stapel (`recordInboundDeliveryCounts`, sonst
+/// `too_many_counts`). Wie die Grenzen der Inventur prueft das Paket sie
+/// **nicht** vor dem Senden.
+const int inboundDeliveryCountsMax = 50;

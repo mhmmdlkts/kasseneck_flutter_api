@@ -1,12 +1,12 @@
 // ERZEUGT aus test/fixtures/vertrag/pos-texts.json
-// (@kreiseck/kasseneck-api 1.46.0). Nicht von Hand aendern;
+// (@kreiseck/kasseneck-api 1.47.0). Nicht von Hand aendern;
 // neu erzeugen: dart run tool/texte_erzeugen.dart
 // dart format off
 
 part of 'texte.dart';
 
 /// Version des Vertrags, aus dem dieser Katalog erzeugt ist.
-const String posTextsVersion = '1.46.0';
+const String posTextsVersion = '1.47.0';
 
 /// Was die Kasse selbst sagt: ein Satz je Schluessel (`bereich.name`), gleich wie im Web.
 const Map<String, PosText> posMessages = {
@@ -386,6 +386,20 @@ const Map<String, PosText> posMessages = {
   'stocktake.serials_mismatch': PosText('Je Stück genau eine Seriennummer: {count} erfasst, {quantity} gezählt.', placeholders: ['count', 'quantity']),
   'stocktake.reason_missing': PosText('Bitte einen Grund für das Stornieren eingeben.'),
   'stocktake.outcome_unknown': PosText('Unklar, ob die Zählung angekommen ist. „Erneut senden“ schickt dieselbe Zählung – sie zählt auch dann nur einmal.'),
+  'delivery.none_open': PosText('Gerade ist keine Lieferung offen. Lieferungen aus Rechnungen legt der Inhaber im Panel an.'),
+  'delivery.scan_or_search': PosText('Ware scannen oder Artikel suchen.'),
+  'delivery.counted': PosText('{name}: {quantity} erfasst.', placeholders: ['name', 'quantity']),
+  'delivery.not_expected': PosText('{name} steht nicht auf der Rechnung – erfasst und als Abweichung vermerkt.', placeholders: ['name']),
+  'delivery.unknown_code': PosText('Zu „{code}“ gibt es keinen Artikel – erfasst und vermerkt. Bitte den Code einem Artikel zuordnen.', placeholders: ['code']),
+  'delivery.count_failed': PosText('{name}: nicht erfasst. {reason}', placeholders: ['name', 'reason']),
+  'delivery.outcome_unknown': PosText('Unklar, ob die Zählungen angekommen sind. „Erneut senden“ schickt dieselben Zählungen – sie zählen auch dann nur einmal.'),
+  'delivery.reason_missing': PosText('Bitte einen Grund eingeben, warum die Zählung storniert wird.'),
+  'delivery.without_invoice_hint': PosText('Ohne Rechnung wird nichts gebucht: die Zählungen bleiben festgehalten, bis der Inhaber die Rechnung verknüpft.'),
+  'delivery.close_complete_confirm': PosText('Lieferung als erledigt abschließen? Was fehlt, wird als fehlend vermerkt; danach lässt sich nichts mehr zählen.'),
+  'delivery.closed_partial': PosText('Teil gebucht. Die Lieferung bleibt offen, weiterzählen geht.'),
+  'delivery.closed_complete': PosText('Lieferung erledigt und gebucht.'),
+  'delivery.booking_failed': PosText('Ein Teil wurde nicht gebucht und bleibt offen. Den Grund sieht der Inhaber im Panel.'),
+  'delivery.code_learned': PosText('„{code}“ gehört jetzt zu {name}.', placeholders: ['code', 'name']),
   'shift.required': PosText('Bitte zuerst die Schicht öffnen.'),
   'shift.required_other': PosText('Die Schicht muss ein berechtigter Mitarbeiter öffnen.'),
   'shift.recount': PosText('Der gezählte Betrag weicht ab – bitte noch einmal zählen.'),
@@ -608,6 +622,27 @@ const Map<String, PosText> posLabels = {
   'stocktake.sent': PosText('gesendet'),
   'stocktake.unconfirmed': PosText('unbestätigt'),
   'stocktake.voided': PosText('storniert'),
+  'delivery.title': PosText('Wareneingang'),
+  'delivery.list_title': PosText('Lieferungen'),
+  'delivery.start_without_invoice': PosText('Ohne Rechnung starten'),
+  'delivery.expected': PosText('Soll'),
+  'delivery.counted': PosText('Gezählt'),
+  'delivery.open': PosText('Offen'),
+  'delivery.not_expected': PosText('Nicht erwartet'),
+  'delivery.unknown_codes': PosText('Unbekannte Codes'),
+  'delivery.batch': PosText('Charge'),
+  'delivery.expires_on': PosText('Ablaufdatum'),
+  'delivery.close_partial': PosText('Teil abschließen'),
+  'delivery.close_complete': PosText('Erledigt abschließen'),
+  'delivery.assign_code': PosText('Code zuordnen'),
+  'delivery.void': PosText('Stornieren'),
+  'delivery.resend': PosText('Erneut senden'),
+  'delivery.last_scans': PosText('Letzte Scans'),
+  'delivery.unconfirmed': PosText('unbestätigt'),
+  'delivery.status_open': PosText('offen'),
+  'delivery.status_partial': PosText('teilweise geliefert'),
+  'delivery.status_completed': PosText('erledigt'),
+  'delivery.status_cancelled': PosText('storniert'),
   'shift.open_title': PosText('Schicht öffnen'),
   'shift.take_over': PosText('Bestand übernehmen'),
   'shift.count': PosText('Zählen'),

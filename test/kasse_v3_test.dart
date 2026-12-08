@@ -49,6 +49,14 @@ const _inventur = [
   'listMyStocktakes', 'listMyStocktakeItems', 'listMyStocktakeCounts', 'recordMyStocktakeCount', 'voidMyStocktakeCount',
 ];
 
+/// Wareneingang an der Kasse (Lieferungen, 11.38.0, npm 1.47.0). Die Modelle
+/// sind die der Lager-API; jedes Feld des Drahts, Fehler je Zaehlung und die
+/// Werte nur mit `stockCosts` prueft `kasse_lieferung_test.dart`.
+const _lieferung = [
+  'listMyInboundDeliveries', 'getMyInboundDelivery', 'listMyInboundDeliveryCounts', 'startMyInboundDelivery',
+  'recordMyInboundDeliveryCounts', 'voidMyInboundDeliveryCount', 'closeMyInboundDelivery', 'learnMyArticleCode',
+];
+
 /// Schicht, Kassenstand und Lade-Protokoll (seit 11.1), „Mein Trinkgeld“
 /// (11.28.0, npm 1.37.0). Die Modelle prueft `kasse_schicht_test.dart`
 /// verlustfrei ueber `toJson`.
@@ -391,6 +399,69 @@ Future<_Lauf?> _rufe(String endpunkt, Map<String, dynamic> fall) async {
           note: p['note'] as String?,
           cashregisterId: p['cashregisterId'] as String?,
         );
+      case 'listMyInboundDeliveries':
+        return belege.listMyInboundDeliveries(
+          locationId: p['locationId'] as String?,
+          status: p['status'] as String?,
+          cursor: p['cursor'] as String?,
+        );
+      case 'getMyInboundDelivery':
+        // changedSince ist im Typ eine Ganzzahl (serverMs); ein Text laesst sich nicht senden.
+        if (p['changedSince'] != null && p['changedSince'] is! int) throw const _NichtDarstellbar();
+        return belege.getMyInboundDelivery(
+          inboundDeliveryId: _s(p['inboundDeliveryId']),
+          changedSince: p['changedSince'] as int?,
+        );
+      case 'listMyInboundDeliveryCounts':
+        return belege.listMyInboundDeliveryCounts(
+          inboundDeliveryId: _s(p['inboundDeliveryId']),
+          positionId: p['positionId'] as String?,
+          cursor: p['cursor'] as String?,
+        );
+      case 'startMyInboundDelivery':
+        return belege.startMyInboundDelivery(
+          idempotencyKey: _s(p['idempotencyKey']),
+          locationId: p['locationId'] as String?,
+          note: p['note'] as String?,
+        );
+      case 'recordMyInboundDeliveryCounts':
+        return belege.recordMyInboundDeliveryCounts(
+          inboundDeliveryId: _s(p['inboundDeliveryId']),
+          counts: [
+            for (final z in (p['counts'] as List? ?? const []).cast<Map<String, dynamic>>())
+              InboundDeliveryCountInput(
+                idempotencyKey: _s(z['idempotencyKey']),
+                positionId: z['positionId'] as String?,
+                articleId: z['articleId'] as String?,
+                code: z['code'] as String?,
+                quantity: z['quantity'] as int,
+                batch: z['batch'] as String?,
+                expiresOn: z['expiresOn'] as String?,
+              ),
+          ],
+          cashregisterId: p['cashregisterId'] as String?,
+        );
+      case 'voidMyInboundDeliveryCount':
+        return belege.voidMyInboundDeliveryCount(
+          idempotencyKey: _s(p['idempotencyKey']),
+          inboundDeliveryId: _s(p['inboundDeliveryId']),
+          countId: _s(p['countId']),
+          reason: _s(p['reason']),
+        );
+      case 'closeMyInboundDelivery':
+        return belege.closeMyInboundDelivery(
+          idempotencyKey: _s(p['idempotencyKey']),
+          inboundDeliveryId: _s(p['inboundDeliveryId']),
+          type: _s(p['type']),
+        );
+      case 'learnMyArticleCode':
+        return belege.learnMyArticleCode(
+          idempotencyKey: _s(p['idempotencyKey']),
+          code: _s(p['code']),
+          articleId: _s(p['articleId']),
+          factor: p['factor'] as int?,
+          inboundDeliveryId: p['inboundDeliveryId'] as String?,
+        );
       case 'voidMyStocktakeCount':
         return belege.voidMyStocktakeCount(
           idempotencyKey: _s(p['idempotencyKey']),
@@ -714,7 +785,8 @@ void _pruefeFall(String endpunkt, Map<String, dynamic> fall, _Lauf lauf) {
   if (_anmeldung.contains(endpunkt)) {
     expect(isRegisterError(lauf.fehler, code as String), isTrue, reason: '$name: $code in registerErrorCodes');
   }
-  if (_kassenAufrufe.contains(endpunkt) || _inventur.contains(endpunkt) || _schicht.contains(endpunkt) ||
+  if (_kassenAufrufe.contains(endpunkt) || _inventur.contains(endpunkt) || _lieferung.contains(endpunkt) ||
+      _schicht.contains(endpunkt) ||
       _kasseninfo.contains(endpunkt) || _leergut.contains(endpunkt) || _kartenleser.contains(endpunkt)) {
     expect(isPosError(lauf.fehler, code as String), isTrue, reason: '$name: $code in posErrorCodes');
   }
@@ -730,8 +802,8 @@ void _pruefeFall(String endpunkt, Map<String, dynamic> fall, _Lauf lauf) {
 void main() {
   group('jeder Fall des Kassenwegs', () {
     for (final endpunkt in [
-      ..._anmeldung, ..._kassenAufrufe, ..._weitere, ..._inventur, ..._schicht, ..._gutschein, ..._ausgaben, ..._dep,
-      ..._kasseninfo, ..._connect, ..._leergut, ..._kartenleser,
+      ..._anmeldung, ..._kassenAufrufe, ..._weitere, ..._inventur, ..._lieferung, ..._schicht, ..._gutschein,
+      ..._ausgaben, ..._dep, ..._kasseninfo, ..._connect, ..._leergut, ..._kartenleser,
     ]) {
       test(endpunkt, () async {
         var gelaufen = 0;
@@ -757,14 +829,15 @@ void main() {
       }
     });
 
-    test('alle 69 Endpunkte des Vertrags sind abgedeckt (Belegwelt in receipt_v3_test)', () {
+    test('alle 77 Endpunkte des Vertrags sind abgedeckt (Belegwelt in receipt_v3_test)', () {
       final hier = {
-        ..._anmeldung, ..._kassenAufrufe, ..._weitere, ..._inventur, ..._schicht, ..._gutschein, ..._ausgaben, ..._dep,
-        ..._kasseninfo, ..._connect, ..._leergut, ..._kartenleser,
+        ..._anmeldung, ..._kassenAufrufe, ..._weitere, ..._inventur, ..._lieferung, ..._schicht, ..._gutschein,
+        ..._ausgaben, ..._dep, ..._kasseninfo, ..._connect, ..._leergut, ..._kartenleser,
       };
       // 55 seit reportMyTerminalAddress und reportMyRegisterClient (npm 1.39.0), 68 seit den dreizehn
-      // Kartenleser-Aufrufen (SumUp Solo, npm 1.43.0), 69 seit getCardSdkToken (Tap to Pay, npm 1.45.0).
-      expect((_vertrag['calls']['pos'] as List), hasLength(69));
+      // Kartenleser-Aufrufen (SumUp Solo, npm 1.43.0), 69 seit getCardSdkToken (Tap to Pay, npm 1.45.0),
+      // 77 seit den acht Aufrufen der Lieferungen (npm 1.47.0).
+      expect((_vertrag['calls']['pos'] as List), hasLength(77));
       final belegwelt = {'listMyReceipts', 'getReceipt', 'sendReceiptEmail'};
       expect({...hier, ...belegwelt}, (_vertrag['calls']['pos'] as List).toSet());
     });

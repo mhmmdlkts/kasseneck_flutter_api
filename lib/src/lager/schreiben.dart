@@ -131,3 +131,60 @@ void stornoPruefen(String name, Map<String, dynamic> p) {
   kennung(name, 'countId', p['countId']);
   grundPruefen(name, p['reason'] as String);
 }
+
+// ---- Lieferungen (seit 11.38) --------------------------------------------------
+//
+// Geteilt mit dem Kassenweg, wie `inventory/lieferung.ts` im JS-Paket. Vor dem
+// Senden nur, was ohne Netz sicher falsch ist; Ziel der Zaehlung, Menge 0,
+// Ablaufdatum, Pruefziffer, Abschlussart und Groesse des Stapels prueft der
+// Server.
+
+/// `changedSince` ist das `serverMs` einer Antwort: eine Ganzzahl im sicheren
+/// Bereich (Text oder Datum schliesst schon der Typ `int` aus).
+void seitPruefen(String name, int? changedSince) {
+  if (changedSince == null) return;
+  if (changedSince > _groessteSichere || changedSince < -_groessteSichere) {
+    throw anfragefehler(name, 'changedSince muss eine ganze Zahl sein (serverMs der letzten Antwort)');
+  }
+}
+
+/// Ein Stapel an der Drahtform (`counts`): nicht leer, jede Zaehlung mit
+/// eigenem `idempotencyKey` (1–120 Zeichen, nicht nur Leerraum) und einer
+/// Menge im sicheren Ganzzahlbereich.
+void stapelPruefen(String name, List<Map<String, dynamic>> counts) {
+  if (counts.isEmpty) throw anfragefehler(name, 'counts fehlt oder ist leer (mindestens eine Zaehlung)');
+  for (final (i, z) in counts.indexed) {
+    final k = z['idempotencyKey'];
+    if (k is! String || k.trim().isEmpty) {
+      throw anfragefehler(
+          name, 'counts[$i].idempotencyKey fehlt (je Zaehlung ein eigener Schluessel; bei einer Wiederholung derselbe)');
+    }
+    if (k.length > inventoryIdempotencyKeyMax) {
+      throw anfragefehler(name, 'counts[$i].idempotencyKey ist laenger als $inventoryIdempotencyKeyMax Zeichen');
+    }
+    pruefeGanzzahlen(name, z['quantity'], 'counts[$i].quantity');
+  }
+}
+
+/// Storno vor dem Senden: Zaehlung genannt, Grund nicht leer (die Laenge, 1
+/// bis 200 Zeichen, prueft der Server). Nicht [stornoPruefen]: dort gilt der
+/// Grund der Inventur mit 500 Zeichen.
+void lieferungStornoPruefen(String name, Map<String, dynamic> p) {
+  kennung(name, 'countId', p['countId']);
+  final grund = p['reason'];
+  if (grund is! String || grund.trim().isEmpty) throw anfragefehler(name, 'reason fehlt (Grund mit 1 bis 200 Zeichen)');
+}
+
+/// Abschluss vor dem Senden: Art genannt (welche, prueft der Server).
+void abschlussPruefen(String name, Map<String, dynamic> p) {
+  kennung(name, 'type', p['type']);
+}
+
+/// Code lernen vor dem Senden: Code und Artikel genannt, Faktor im sicheren
+/// Ganzzahlbereich, eine genannte Lieferung nicht leer.
+void codePruefen(String name, Map<String, dynamic> p) {
+  kennung(name, 'code', p['code']);
+  kennung(name, 'articleId', p['articleId']);
+  pruefeGanzzahlen(name, p['factor'], 'factor');
+  if (p.containsKey('inboundDeliveryId')) kennung(name, 'inboundDeliveryId', p['inboundDeliveryId']);
+}
