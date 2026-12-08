@@ -129,6 +129,24 @@ abstract final class Aufrufe {
   static const listMyStocktakeCounts = 'listMyStocktakeCounts';
   static const recordMyStocktakeCount = 'recordMyStocktakeCount';
   static const voidMyStocktakeCount = 'voidMyStocktakeCount';
+  // Lager-API Lieferungen (Wareneingang gegen erwartete Lieferung, npm 1.47.0, InventoryClient).
+  static const listInboundDeliveries = 'listInboundDeliveries';
+  static const getInboundDelivery = 'getInboundDelivery';
+  static const listInboundDeliveryCounts = 'listInboundDeliveryCounts';
+  static const startInboundDelivery = 'startInboundDelivery';
+  static const recordInboundDeliveryCounts = 'recordInboundDeliveryCounts';
+  static const voidInboundDeliveryCount = 'voidInboundDeliveryCount';
+  static const closeInboundDelivery = 'closeInboundDelivery';
+  static const learnArticleCode = 'learnArticleCode';
+  // Wareneingang an der Kasse (Lieferungen, npm 1.47.0, pos.dart).
+  static const listMyInboundDeliveries = 'listMyInboundDeliveries';
+  static const getMyInboundDelivery = 'getMyInboundDelivery';
+  static const listMyInboundDeliveryCounts = 'listMyInboundDeliveryCounts';
+  static const startMyInboundDelivery = 'startMyInboundDelivery';
+  static const recordMyInboundDeliveryCounts = 'recordMyInboundDeliveryCounts';
+  static const voidMyInboundDeliveryCount = 'voidMyInboundDeliveryCount';
+  static const closeMyInboundDelivery = 'closeMyInboundDelivery';
+  static const learnMyArticleCode = 'learnMyArticleCode';
   // Schicht, Kassenstand und Lade-Protokoll an der Kasse (pos.dart).
   static const getMyDrawerState = 'getMyDrawerState';
   static const openMyShift = 'openMyShift';
@@ -294,6 +312,22 @@ abstract final class Aufrufe {
     listMyStocktakeCounts,
     recordMyStocktakeCount,
     voidMyStocktakeCount,
+    listInboundDeliveries,
+    getInboundDelivery,
+    listInboundDeliveryCounts,
+    startInboundDelivery,
+    recordInboundDeliveryCounts,
+    voidInboundDeliveryCount,
+    closeInboundDelivery,
+    learnArticleCode,
+    listMyInboundDeliveries,
+    getMyInboundDelivery,
+    listMyInboundDeliveryCounts,
+    startMyInboundDelivery,
+    recordMyInboundDeliveryCounts,
+    voidMyInboundDeliveryCount,
+    closeMyInboundDelivery,
+    learnMyArticleCode,
     getMyDrawerState,
     openMyShift,
     recordMyCashMovement,

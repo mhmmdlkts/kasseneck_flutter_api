@@ -11,7 +11,7 @@
 # Nachziehen: npm_version hochsetzen, `tool/zwillinge.sh ziehen`, `flutter test`.
 # Der Testlauf sagt dann genau, was fehlt.
 #
-npm_version: 1.46.0
+npm_version: 1.47.0
 
 # Alle benannten Abweichungen stehen in dieser Datei, in zwei Abschnitten und
 # unter derselben Strenge (test/zwillinge_liste.dart liest beide gleich):
@@ -29,6 +29,13 @@ npm_version: 1.46.0
 # `registerPerms.<recht>`, `device.<feld>`. Die alten Namen (aufrufe.*,
 # enums.druckerArt.*, tastenAktionen.*, geraet.*) übersetzt renames-1.0.json.
 #
+# Stand 1.47.0: Lieferungen (Wareneingang gegen erwartete Lieferung, Backend keck#1149). Die acht
+# Aufrufe stehen in calls.public (Lager-API, InventoryClient) und als …My… in calls.pos (77), am
+# Kassenweg gedeckt durch RegisterReceiptClient (Dart 11.38.0), ohne Eintrag hier. Neue Listen
+# inventory.inboundDeliveryStatuses und inventory.inboundDeliveryCloseTypes (gleich den paramWerte
+# der Schemata), 18 Codes in inventoryErrorCodes, booking_failed in inventoryWarningCodes, zehn in
+# posErrorCodes, Saetze delivery.*. Gezogen aus dem lokalen Tarball des noch unveroeffentlichten
+# npm 1.47.0; nach der Veroeffentlichung `tool/zwillinge.sh pruefen` gegen die Registry.
 # Stand 1.45.0: Vertrags-Frischung (backendPackage 0.42.0). getCardSdkToken (Tap to Pay) steht in
 # calls.pos (69), am Kassenweg gedeckt durch RegisterReceiptClient (Dart 11.36.0), ohne Eintrag hier;
 # repeatable in der Ausgangs-Einordnung. card_sdk_token_limit/unavailable in posErrorCodes, die sieben

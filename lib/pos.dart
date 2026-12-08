@@ -177,6 +177,39 @@ export 'src/lager/modelle.dart'
         StocktakeTotals,
         StocktakeWarning;
 export 'src/lager/vertrag.dart' show stocktakeStatuses;
+// Wareneingang an der Kasse (Lieferungen, seit 11.38): dieselben Modelle wie
+// in inventory.dart, dazu die Eingabe einer Zaehlung und die Grenzen.
+export 'src/lager/anfragen.dart' show InboundDeliveryCountInput;
+export 'src/lager/modelle.dart'
+    show
+        ArticleAdditionalCode,
+        ArticleCodeLearnResult,
+        InboundDelivery,
+        InboundDeliveryActor,
+        InboundDeliveryArticle,
+        InboundDeliveryCancellation,
+        InboundDeliveryCloseResult,
+        InboundDeliveryClosing,
+        InboundDeliveryCount,
+        InboundDeliveryCountError,
+        InboundDeliveryCountOutcome,
+        InboundDeliveryCountPage,
+        InboundDeliveryCountPart,
+        InboundDeliveryCountResult,
+        InboundDeliveryCountVoided,
+        InboundDeliveryDetail,
+        InboundDeliveryInvoice,
+        InboundDeliveryLandedCost,
+        InboundDeliveryMissing,
+        InboundDeliveryOperationValue,
+        InboundDeliveryPage,
+        InboundDeliveryPosition,
+        InboundDeliverySource,
+        InboundDeliverySupplier,
+        InboundDeliveryVoidResult,
+        InboundDeliveryWarning,
+        LearnedArticleCode;
+export 'src/lager/vertrag.dart' show inboundDeliveryCloseTypes, inboundDeliveryCountsMax, inboundDeliveryStatuses;
 // Schicht, Kassenstand und Lade-Protokoll (seit 11.1): Kataloge, Modelle und
 // Helfer; die Leser bleiben paketintern, die sechs Aufrufe stehen an
 // RegisterReceiptClient.

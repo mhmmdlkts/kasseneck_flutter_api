@@ -173,6 +173,11 @@ const _nach10 = (
     'solo.waiting_for_reader', 'solo.card_reverse_running', 'solo.card_reversed', 'solo.external_reverse', 'solo.refund_cards',
     'solo.cards_not_checked', 'solo.outcome_unknown_cards', 'solo.unpair_card_charged', 'solo.unpair_open_cards',
     'solo.unpair_unclear_cards',
+    // Wareneingang (Lieferungen, npm 1.47.0)
+    'delivery.none_open', 'delivery.scan_or_search', 'delivery.counted', 'delivery.not_expected', 'delivery.unknown_code',
+    'delivery.count_failed', 'delivery.outcome_unknown', 'delivery.reason_missing', 'delivery.without_invoice_hint',
+    'delivery.close_complete_confirm', 'delivery.closed_partial', 'delivery.closed_complete', 'delivery.booking_failed',
+    'delivery.code_learned',
   },
   labels: {
     'register.device_unnamed', 'login.locked_seconds', 'split.remaining_with_rounding',
@@ -339,6 +344,12 @@ const _nach10 = (
     'solo.status_expired', 'solo.online', 'solo.offline_label', 'solo.battery', 'solo.choose_title', 'solo.remember',
     'solo.other_reader', 'solo.refund_to_card', 'solo.refund_cash', 'solo.real_payment',
     'solo.amount_on_reader', 'solo.payment_label', 'solo.loading', 'solo.reversed_on_card',
+    // Wareneingang (Lieferungen, npm 1.47.0)
+    'delivery.title', 'delivery.list_title', 'delivery.start_without_invoice', 'delivery.expected', 'delivery.counted',
+    'delivery.open', 'delivery.not_expected', 'delivery.unknown_codes', 'delivery.batch', 'delivery.expires_on',
+    'delivery.close_partial', 'delivery.close_complete', 'delivery.assign_code', 'delivery.void', 'delivery.resend',
+    'delivery.last_scans', 'delivery.unconfirmed', 'delivery.status_open', 'delivery.status_partial',
+    'delivery.status_completed', 'delivery.status_cancelled',
   },
   fileKeys: [
     'errorCodeRules', 'errorOutcomeRules', 'callsWithEffect', 'cancellationVoucherErrors', 'voucherErrors',

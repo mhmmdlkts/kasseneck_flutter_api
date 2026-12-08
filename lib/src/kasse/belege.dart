@@ -40,9 +40,50 @@ import '../dep/nachschau.dart'
         pruefeDepDateiEingabe,
         pruefeDepExportEingabe,
         pruefeDepKennung;
-import '../lager/lesen.dart' show inventur, inventurPosition, inventurZaehlung, liste, naechsterCursor, zaehlungMitPosition;
-import '../lager/modelle.dart' show Stocktake, StocktakeCountPage, StocktakeCountResult, StocktakeItemPage;
-import '../lager/schreiben.dart' show anfragefehler, kennung, pruefeGanzzahlen, pruefeSchluessel, stornoPruefen, zaehlungPruefen;
+import '../lager/anfragen.dart' show InboundDeliveryCountInput;
+import '../lager/lesen.dart'
+    show
+        Ort,
+        codeGelernt,
+        inventur,
+        inventurPosition,
+        inventurZaehlung,
+        lieferung,
+        lieferungAbgeschlossen,
+        lieferungEinzeln,
+        lieferungGezaehlt,
+        lieferungStorniert,
+        lieferungZaehlung,
+        liste,
+        naechsterCursor,
+        zaehlungMitPosition;
+import '../lager/modelle.dart'
+    show
+        ArticleCodeLearnResult,
+        InboundDelivery,
+        InboundDeliveryCloseResult,
+        InboundDeliveryCountPage,
+        InboundDeliveryCountResult,
+        InboundDeliveryDetail,
+        InboundDeliveryPage,
+        InboundDeliveryVoidResult,
+        Stocktake,
+        StocktakeCountPage,
+        StocktakeCountResult,
+        StocktakeItemPage;
+import '../lager/schreiben.dart'
+    show
+        abschlussPruefen,
+        anfragefehler,
+        codePruefen,
+        kennung,
+        lieferungStornoPruefen,
+        pruefeGanzzahlen,
+        pruefeSchluessel,
+        seitPruefen,
+        stapelPruefen,
+        stornoPruefen,
+        zaehlungPruefen;
 import '../register/fehler.dart';
 import '../register/transport.dart';
 import 'artikel.dart';
@@ -1205,6 +1246,191 @@ class RegisterReceiptClient {
     pruefeSchluessel(name, p);
     stornoPruefen(name, p);
     return zaehlungMitPosition(name, await transport.call(name, params: p));
+  }
+
+  // ---- Wareneingang (Lieferungen, seit 11.38) --------------------------------
+  //
+  // Gezaehlt wird gegen die erwartete Lieferung (aus einer Eingangsrechnung)
+  // oder ohne Rechnung; Zwilling von `pos/lieferung.ts` im JS-Paket (1.47.0),
+  // gleiche Namen. Die Modelle sind dieselben wie in `inventory.dart`; Mengen
+  // in Tausendsteln, Werte in Cent und nur mit dem Recht `stockCosts` (ohne
+  // fehlen sie, die Felder sind dann `null`).
+  //
+  // Ablauf: [getMyInboundDelivery] holt alles fuer das Zuordnen der Scans
+  // (Positionen, Artikel, alle Codes samt gelernten mit Faktor);
+  // [recordMyInboundDeliveryCounts] sendet einen Stapel (1 bis
+  // `inboundDeliveryCountsMax`); [closeMyInboundDelivery] bucht als `partial`
+  // oder `complete`. Ein zweites Geraet zieht mit `changedSince` nur die
+  // Aenderungen nach.
+  //
+  // **Fehler je Zaehlung werfen nie**: sie stehen im Ergebnis
+  // ([InboundDeliveryCountOutcome.error]), Satz `delivery.count_failed`.
+  // Gezaehlt wird nur online. Bei unklarem Ausgang (`isOutcomeUnknown`)
+  // denselben Stapel mit **denselben** Schluesseln erneut senden („Erneut
+  // senden“, Satz `delivery.outcome_unknown`); jede Zaehlung wirkt genau
+  // einmal. Ein `complete` kann als `partial` enden (Hinweis
+  // `booking_failed`).
+
+  /// Lieferungen (`listMyInboundDeliveries`), offene und teilweise gelieferte
+  /// zuerst; je Lieferung Kopf, Zahl der Positionen und offene Menge. Ein
+  /// leerer [locationId] gilt wie keiner; [status] meist aus
+  /// `inboundDeliveryStatuses`. Die Liste kennt kein `limit`.
+  Future<InboundDeliveryPage> listMyInboundDeliveries({String? locationId, String? status, String? cursor}) async {
+    const name = Aufrufe.listMyInboundDeliveries;
+    final daten = await transport.call(name, params: {
+      if (locationId != null && locationId.isNotEmpty) 'locationId': locationId,
+      'status': ?status,
+      'cursor': ?cursor,
+    });
+    return InboundDeliveryPage(
+      inboundDeliveries: liste(name, daten, 'inboundDeliveries', lieferung),
+      nextCursor: naechsterCursor(name, daten),
+    );
+  }
+
+  /// Eine Lieferung mit allem fuer das Zuordnen (`getMyInboundDelivery`):
+  /// Kopf, Positionen, offene unbekannte Codes und `serverMs`. Mit
+  /// [changedSince] (dem `serverMs` der letzten Antwort) nur, was sich seither
+  /// geaendert hat.
+  Future<InboundDeliveryDetail> getMyInboundDelivery({required String inboundDeliveryId, int? changedSince}) async {
+    const name = Aufrufe.getMyInboundDelivery;
+    kennung(name, 'inboundDeliveryId', inboundDeliveryId);
+    seitPruefen(name, changedSince);
+    return lieferungEinzeln(
+        name,
+        await transport.call(name, params: {
+          'inboundDeliveryId': inboundDeliveryId,
+          'changedSince': ?changedSince,
+        }));
+  }
+
+  /// Zaehlungen einer Lieferung (`listMyInboundDeliveryCounts`), neueste
+  /// zuerst, auch stornierte; mit [positionId] nur die der Zeile („Letzte
+  /// Scans“).
+  Future<InboundDeliveryCountPage> listMyInboundDeliveryCounts({
+    required String inboundDeliveryId,
+    String? positionId,
+    String? cursor,
+  }) async {
+    const name = Aufrufe.listMyInboundDeliveryCounts;
+    kennung(name, 'inboundDeliveryId', inboundDeliveryId);
+    final daten = await transport.call(name, params: {
+      'inboundDeliveryId': inboundDeliveryId,
+      'positionId': ?positionId,
+      'cursor': ?cursor,
+    });
+    return InboundDeliveryCountPage(
+        counts: liste(name, daten, 'counts', lieferungZaehlung), nextCursor: naechsterCursor(name, daten));
+  }
+
+  /// Eine Lieferung ohne Rechnung starten (`startMyInboundDelivery`): jede
+  /// Zaehlung landet als nicht erwartet; gebucht wird erst, wenn der Inhaber
+  /// die Rechnung verknuepft (Satz `delivery.without_invoice_hint`). Ohne
+  /// [locationId] der Standard-Standort.
+  Future<InboundDelivery> startMyInboundDelivery({required String idempotencyKey, String? locationId, String? note}) async {
+    const name = Aufrufe.startMyInboundDelivery;
+    final p = <String, dynamic>{
+      'idempotencyKey': idempotencyKey,
+      'locationId': ?locationId,
+      'note': ?note,
+    };
+    pruefeSchluessel(name, p);
+    final daten = await transport.call(name, params: p);
+    return lieferung(Ort(name, 'inboundDelivery'), daten['inboundDelivery']);
+  }
+
+  /// Ein Stapel Zaehlungen (`recordMyInboundDeliveryCounts`), je mit eigenem
+  /// `idempotencyKey`; der Stapel selbst traegt keinen. Fehler je Zaehlung
+  /// stehen im Ergebnis und werfen nicht. Ohne [cashregisterId] gilt die Kasse
+  /// der Anmeldung.
+  Future<InboundDeliveryCountResult> recordMyInboundDeliveryCounts({
+    required String inboundDeliveryId,
+    required List<InboundDeliveryCountInput> counts,
+    String? cashregisterId,
+  }) async {
+    const name = Aufrufe.recordMyInboundDeliveryCounts;
+    kennung(name, 'inboundDeliveryId', inboundDeliveryId);
+    final zaehlungen = [for (final z in counts) z.toJson()];
+    stapelPruefen(name, zaehlungen);
+    if (cashregisterId != null) kennung(name, 'cashregisterId', cashregisterId);
+    // Die Kasse der Anmeldung legt der Transport bei; eine ausdrueckliche
+    // ersetzt sie (Parameter gehen nach der Grundnutzlast hinein).
+    return lieferungGezaehlt(
+        name,
+        await transport.call(name, params: {
+          'inboundDeliveryId': inboundDeliveryId,
+          'counts': zaehlungen,
+          'cashregisterId': ?cashregisterId,
+        }));
+  }
+
+  /// Storniert eine ungebuchte Zaehlung mit Grund
+  /// (`voidMyInboundDeliveryCount`; 1–200 Zeichen, Satz
+  /// `delivery.reason_missing`).
+  Future<InboundDeliveryVoidResult> voidMyInboundDeliveryCount({
+    required String idempotencyKey,
+    required String inboundDeliveryId,
+    required String countId,
+    required String reason,
+  }) async {
+    const name = Aufrufe.voidMyInboundDeliveryCount;
+    final p = <String, dynamic>{
+      'idempotencyKey': idempotencyKey,
+      'inboundDeliveryId': inboundDeliveryId,
+      'countId': countId,
+      'reason': reason,
+    };
+    kennung(name, 'inboundDeliveryId', inboundDeliveryId);
+    pruefeSchluessel(name, p);
+    lieferungStornoPruefen(name, p);
+    return lieferungStorniert(name, await transport.call(name, params: p));
+  }
+
+  /// Abschluss (`closeMyInboundDelivery`): [type] `partial` (bucht, was
+  /// gezaehlt ist; weiterzaehlen geht) oder `complete` (bucht und vermerkt den
+  /// Rest als fehlend; vorher bestaetigen, Satz
+  /// `delivery.close_complete_confirm`). Hinweis `booking_failed`: ein Teil
+  /// blieb offen.
+  Future<InboundDeliveryCloseResult> closeMyInboundDelivery({
+    required String idempotencyKey,
+    required String inboundDeliveryId,
+    required String type,
+  }) async {
+    const name = Aufrufe.closeMyInboundDelivery;
+    final p = <String, dynamic>{
+      'idempotencyKey': idempotencyKey,
+      'inboundDeliveryId': inboundDeliveryId,
+      'type': type,
+    };
+    kennung(name, 'inboundDeliveryId', inboundDeliveryId);
+    pruefeSchluessel(name, p);
+    abschlussPruefen(name, p);
+    return lieferungAbgeschlossen(name, await transport.call(name, params: p));
+  }
+
+  /// Einen Code einem Artikel zuordnen und lernen (`learnMyArticleCode`; nie
+  /// ueber einen vorhandenen: `code_taken`). [factor] in Tausendsteln der
+  /// Basiseinheit je Scan (Karton zu 12 Stueck: `12000`), Vorgabe am Server
+  /// 1000. Mit [inboundDeliveryId] haengt der Server die ungebuchten
+  /// Zaehlungen dieses Codes dort auf den Artikel um.
+  Future<ArticleCodeLearnResult> learnMyArticleCode({
+    required String idempotencyKey,
+    required String code,
+    required String articleId,
+    int? factor,
+    String? inboundDeliveryId,
+  }) async {
+    const name = Aufrufe.learnMyArticleCode;
+    final p = <String, dynamic>{
+      'idempotencyKey': idempotencyKey,
+      'code': code,
+      'articleId': articleId,
+      'factor': ?factor,
+      'inboundDeliveryId': ?inboundDeliveryId,
+    };
+    pruefeSchluessel(name, p);
+    codePruefen(name, p);
+    return codeGelernt(name, await transport.call(name, params: p));
   }
 
   // ---- Schicht, Kassenstand und Lade-Protokoll (seit 11.1) ------------------

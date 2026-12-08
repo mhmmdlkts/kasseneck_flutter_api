@@ -60,6 +60,9 @@ const Set<String> _lesen = {
   'getDepExport',
   'getDepExportFile',
   'getFirstReceiptDate',
+  // Lieferungen (npm 1.47.0, CALLS_WITHOUT_EFFECT 'read'): Lager-API und Kassenweg lesen nur.
+  'getInboundDelivery',
+  'getMyInboundDelivery',
   'getInvoice',
   'getInvoicePdf',
   'getInvoiceSetupStatus',
@@ -84,11 +87,15 @@ const Set<String> _lesen = {
   'listBrands',
   // Pfandarten des Betriebs: liest nur.
   'listDepositTypes',
+  'listInboundDeliveries',
+  'listInboundDeliveryCounts',
   'listInvoices',
   'listLocations',
   'listMyArticleGroups',
   'listMyArticles',
   'listMyCashregisters',
+  'listMyInboundDeliveries',
+  'listMyInboundDeliveryCounts',
   // Gelernte Leergut-Codes: liest nur.
   'listMyLeergutCodes',
   'listMyPrinters',
@@ -248,6 +255,11 @@ final List<_Fall> _faelle = [
     ('recountStocktake', 'recount_stocktake'),
     ('closeStocktake', 'close_stocktake'),
     ('cancelStocktake', 'cancel_stocktake'),
+    ('startInboundDelivery', 'start_inbound_delivery'),
+    ('recordInboundDeliveryCounts', 'record_inbound_delivery_counts'),
+    ('voidInboundDeliveryCount', 'void_inbound_delivery_count'),
+    ('closeInboundDelivery', 'close_inbound_delivery_partial'),
+    ('learnArticleCode', 'learn_article_code'),
   ])
     _Fall(aufruf, aufruf, (c) => schreibAufruf(_lager(c), aufruf, _params(fall)), wirkung: true),
   _Fall('createWebhook', 'createWebhook', (c) {
@@ -279,6 +291,11 @@ final List<_Fall> _faelle = [
       wirkung: false),
   // Das Protokoll ueber den Datei-oder-Nutzlast-Weg: dieselbe Einordnung.
   _Fall('getStocktakePdf', 'getStocktakePdf', (c) => _lager(c).getStocktakePdf('auto78'), wirkung: false),
+  _Fall('getInboundDelivery', 'getInboundDelivery', (c) => _lager(c).getInboundDelivery('sonnfeld1'), wirkung: false),
+  _Fall('listInboundDeliveries', 'listInboundDeliveries', (c) => _lager(c).listInboundDeliveries(status: 'open'),
+      wirkung: false),
+  _Fall('listInboundDeliveryCounts', 'listInboundDeliveryCounts',
+      (c) => _lager(c).listInboundDeliveryCounts(inboundDeliveryId: 'sonnfeld1'), wirkung: false),
   _Fall('getInvoice', 'getInvoice', (c) => _rechnung(c).getInvoice(invoiceId: 'inv1'), wirkung: false),
   _Fall('listInvoices', 'listInvoices', (c) => _rechnung(c).listInvoices(limit: 2), wirkung: false),
   // Probelauf unter dem Namen des echten Aufrufs: abgelehnt.

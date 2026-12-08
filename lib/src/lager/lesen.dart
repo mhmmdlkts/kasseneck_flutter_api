@@ -847,3 +847,297 @@ String? naechsterCursor(String name, Map<String, dynamic> daten) {
   if (c is! String || c.isEmpty) throw antwortfehler(name, 'Antwort ist unbrauchbar (data.nextCursor)');
   return c;
 }
+
+// ---- Lieferungen (seit 11.38) ------------------------------------------------
+//
+// Zwilling der Lieferungs-Leser in `src/inventory/lesen.ts` im JS-Paket.
+// Mengen, Faktoren, Staende, Zeiten und Werte sind Ganzzahlen oder ein
+// Antwortfehler. Was der Server nur mit dem Kosten-Recht oder nur in den
+// Listen sendet, ist `null`, wenn es fehlt; eine Liste mit Recht bleibt eine
+// Liste, auch leer.
+
+/// Eine Liste, die fehlen darf (dann leer); etwas anderes als eine Liste ist kaputt.
+List<T> _listeOderLeer<T>(Ort ort, String feld, Object? w, T Function(Ort ort, Object? eintrag) lesen) {
+  if (w == null) return const [];
+  if (w is! List) throw antwortfehler(ort.name, 'Antwort ist unbrauchbar (data.${ort.pfad}.$feld ist keine Liste)');
+  return List.unmodifiable([for (final (i, e) in w.indexed) lesen(Ort(ort.name, '${ort.pfad}.$feld[$i]'), e)]);
+}
+
+/// Eine Liste, die nur mit einem Recht kommt: fehlt das Feld, `null` (nie
+/// `[]`); steht es da, wird es gelesen wie [_listeOderLeer].
+List<T>? _listeWennDa<T>(Ort ort, String feld, Map<String, dynamic> o, T Function(Ort ort, Object? eintrag) lesen) =>
+    o.containsKey(feld) ? _listeOderLeer(ort, feld, o[feld], lesen) : null;
+
+/// Ein Hinweis am Abschluss einer Lieferung (`booking_failed`): Code Pflicht,
+/// Position, Artikel, Vorgang und Grund je nach Hinweis. Anders als bei der
+/// Inventur ohne Zahl der Positionen.
+InboundDeliveryWarning _lieferungWarnung(Ort ort, Object? w) {
+  final h = _eintrag(ort, w);
+  final code = h['code'];
+  if (code is! String || code.isEmpty) throw antwortfehler(ort.name, 'Hinweis ohne Code (data.${ort.pfad}.code)');
+  return InboundDeliveryWarning(
+    code: code,
+    positionId: _textOderNull(h['positionId']),
+    articleId: _textOderNull(h['articleId']),
+    operationId: _textOderNull(h['operationId']),
+    reason: _textOderNull(h['reason']),
+  );
+}
+
+/// Hinweise eines Abschlusses; fehlt die Liste, gibt es keine.
+List<InboundDeliveryWarning> lieferungWarnungen(Ort ort, Object? w) {
+  if (w == null) return const [];
+  if (w is! List) throw antwortfehler(ort.name, 'Antwort ist unbrauchbar (data.${ort.pfad} ist keine Liste)');
+  return List.unmodifiable([for (final (i, h) in w.indexed) _lieferungWarnung(Ort(ort.name, '${ort.pfad}[$i]'), h)]);
+}
+
+/// Ein Abschluss (laufend am Kopf oder fertig in `closings[]`). Werte und
+/// Fehlmengen nur, wenn der Server sie sendet.
+InboundDeliveryClosing _lieferungAbschluss(Ort ort, Object? w) {
+  final a = _eintrag(ort, w);
+  return InboundDeliveryClosing(
+    number: _ganzzahl(ort, 'number', a['number']),
+    type: _textOderNull(a['type']),
+    parts: _ganzzahlOderNull(ort, 'parts', a['parts']),
+    startedAt: _text(a['startedAt']),
+    completedAt: _text(a['completedAt']),
+    by: _akteur(ort, 'by', a['by']),
+    source: _textOderNull(a['source']),
+    operationIds: _kennungsliste(ort, 'operationIds', a['operationIds']),
+    operations: _listeWennDa(ort, 'operations', a, (vOrt, e) {
+      final v = _eintrag(vOrt, e);
+      return InboundDeliveryOperationValue(
+        id: _kennung(vOrt, 'id', v['id']),
+        valueCents: _ganzzahlOderNull(vOrt, 'valueCents', v['valueCents']),
+      );
+    }),
+    warnings: lieferungWarnungen(ort.unter('warnings'), a['warnings']),
+    missing: _listeWennDa(ort, 'missing', a, (fOrt, e) {
+      final f = _eintrag(fOrt, e);
+      return InboundDeliveryMissing(
+        positionId: _kennung(fOrt, 'positionId', f['positionId']),
+        quantity: _ganzzahl(fOrt, 'quantity', f['quantity']),
+      );
+    }),
+    resolutionId: _textOderNull(a['resolutionId']),
+  );
+}
+
+/// Kopf einer Lieferung. Werte (`goodsValueCents`, `landedCosts`) und die
+/// Zahlen der Listen (`positionCount`, `openQuantity`) stehen im Modell nur,
+/// wenn der Server sie sendet.
+InboundDelivery lieferung(Ort ort, Object? w) {
+  final k = _eintrag(ort, w);
+  final quelle = _objektOderNull(ort, 'source', k['source']);
+  final lieferant = _objektOderNull(ort, 'supplier', k['supplier']);
+  final beleg = _objektOderNull(ort, 'invoice', k['invoice']);
+  final abschluss = _objektOderNull(ort, 'closing', k['closing']);
+  final storno = _objektOderNull(ort, 'cancellation', k['cancellation']);
+  return InboundDelivery(
+    id: _kennung(ort, 'id', k['id']),
+    status: _textOderNull(k['status']),
+    source: quelle == null
+        ? null
+        : InboundDeliverySource(type: _textOderNull(quelle['type']), ledgerId: _textOderNull(quelle['ledgerId'])),
+    supplier: lieferant == null
+        ? null
+        : InboundDeliverySupplier(
+            name: _text(lieferant['name']),
+            vatId: _textOderNull(lieferant['vatId']),
+            address: _text(lieferant['address']),
+          ),
+    invoice: beleg == null ? null : InboundDeliveryInvoice(number: _text(beleg['number']), date: _textOderNull(beleg['date'])),
+    locationId: _textOderNull(k['locationId']),
+    priceBasis: _textOderNull(k['priceBasis']),
+    goodsValueCents: _ganzzahlOderNull(ort, 'goodsValueCents', k['goodsValueCents']),
+    landedCosts: _listeWennDa(ort, 'landedCosts', k, (nOrt, e) {
+      final n = _eintrag(nOrt, e);
+      return InboundDeliveryLandedCost(
+        type: _textOderNull(n['type']),
+        line: _ganzzahlOderNull(nOrt, 'line', n['line']),
+        amountCents: _ganzzahl(nOrt, 'amountCents', n['amountCents']),
+        text: _text(n['text']),
+      );
+    }),
+    landedCostsBooked: k['landedCostsBooked'] == true,
+    closing: abschluss == null ? null : _lieferungAbschluss(ort.unter('closing'), abschluss),
+    closings: _listeOderLeer(ort, 'closings', k['closings'], _lieferungAbschluss),
+    openDeviations: _ganzzahl(ort, 'openDeviations', k['openDeviations']),
+    note: _text(k['note']),
+    createdAt: _text(k['createdAt']),
+    createdBy: _akteur(ort, 'createdBy', k['createdBy']),
+    updatedAt: _text(k['updatedAt']),
+    cancellation: storno == null
+        ? null
+        : InboundDeliveryCancellation(
+            reason: _text(storno['reason']),
+            cancelledAt: _text(storno['cancelledAt']),
+            cancelledBy: _akteur(ort.unter('cancellation'), 'cancelledBy', storno['cancelledBy']),
+          ),
+    // Nur in den Listen; steht das Feld da, muss es eine Ganzzahl sein.
+    positionCount: k.containsKey('positionCount') ? _ganzzahl(ort, 'positionCount', k['positionCount']) : null,
+    openQuantity: k.containsKey('openQuantity') ? _ganzzahl(ort, 'openQuantity', k['openQuantity']) : null,
+  );
+}
+
+ArticleAdditionalCode _zusatzCode(Ort ort, Object? w) {
+  final z = _eintrag(ort, w);
+  return ArticleAdditionalCode(code: _kennung(ort, 'code', z['code']), factor: _ganzzahl(ort, 'factor', z['factor']));
+}
+
+/// Der Artikel an einer Position (`ort` ist die Position); fehlt er, `null`.
+InboundDeliveryArticle? _lieferungArtikel(Ort ort, Object? w) {
+  final a = _objektOderNull(ort, 'article', w);
+  if (a == null) return null;
+  return InboundDeliveryArticle(
+    name: _text(a['name']),
+    number: _textOderNull(a['number']),
+    ean: _textOderNull(a['ean']),
+    internalCode: _textOderNull(a['internalCode']),
+    unit: _textOderNull(a['unit']),
+    variantGroupId: _textOderNull(a['variantGroupId']),
+    variantGroupName: _text(a['variantGroupName']),
+    variantAttributes: _textAbbildung(a['variantAttributes']),
+    externalIds: _textAbbildung(a['externalIds']),
+    additionalCodes: _listeOderLeer(ort.unter('article'), 'additionalCodes', a['additionalCodes'], _zusatzCode),
+    active: a['active'] != false,
+  );
+}
+
+/// Eine Position: Mengen, Faktor, Stand und Zeit muessen Ganzzahlen sein;
+/// Werte nur mit Kosten-Recht.
+InboundDeliveryPosition lieferungPosition(Ort ort, Object? w) {
+  final p = _eintrag(ort, w);
+  return InboundDeliveryPosition(
+    positionId: _kennung(ort, 'positionId', p['positionId']),
+    articleId: _textOderNull(p['articleId']),
+    origin: _textOderNull(p['origin']),
+    line: _ganzzahlOderNull(ort, 'line', p['line']),
+    text: _text(p['text']),
+    supplierArticleNumber: _textOderNull(p['supplierArticleNumber']),
+    gtin: _textOderNull(p['gtin']),
+    unitText: _text(p['unitText']),
+    factor: _ganzzahl(ort, 'factor', p['factor']),
+    expectedQuantity: _ganzzahl(ort, 'expectedQuantity', p['expectedQuantity']),
+    countedQuantity: _ganzzahl(ort, 'countedQuantity', p['countedQuantity']),
+    bookedQuantity: _ganzzahl(ort, 'bookedQuantity', p['bookedQuantity']),
+    openQuantity: _ganzzahl(ort, 'openQuantity', p['openQuantity']),
+    lineValueCents: _ganzzahlOderNull(ort, 'lineValueCents', p['lineValueCents']),
+    bookedValueCents: _ganzzahlOderNull(ort, 'bookedValueCents', p['bookedValueCents']),
+    revision: _ganzzahl(ort, 'revision', p['revision']),
+    changedMs: _ganzzahl(ort, 'changedMs', p['changedMs']),
+    article: _lieferungArtikel(ort, p['article']),
+  );
+}
+
+/// Eine Zaehlung der Lieferung: Kennung, Faktor und Menge muessen da sein;
+/// ein unbekannter Code hat keinen Artikel.
+InboundDeliveryCount lieferungZaehlung(Ort ort, Object? w) {
+  final z = _eintrag(ort, w);
+  final storno = _objektOderNull(ort, 'voided', z['voided']);
+  return InboundDeliveryCount(
+    countId: _kennung(ort, 'countId', z['countId']),
+    parts: _listeOderLeer(ort, 'parts', z['parts'], (tOrt, e) {
+      final t = _eintrag(tOrt, e);
+      return InboundDeliveryCountPart(
+        positionId: _kennung(tOrt, 'positionId', t['positionId']),
+        quantity: _ganzzahl(tOrt, 'quantity', t['quantity']),
+        bookedQuantity: _ganzzahl(tOrt, 'bookedQuantity', t['bookedQuantity']),
+      );
+    }),
+    articleId: _textOderNull(z['articleId']),
+    code: _textOderNull(z['code']),
+    factor: _ganzzahl(ort, 'factor', z['factor']),
+    quantity: _ganzzahl(ort, 'quantity', z['quantity']),
+    batch: _textOderNull(z['batch']),
+    expiresOn: _textOderNull(z['expiresOn']),
+    countedBy: _akteur(ort, 'countedBy', z['countedBy']),
+    operatorName: _textOderNull(z['operatorName']),
+    cashregisterId: _textOderNull(z['cashregisterId']),
+    countedAt: _text(z['countedAt']),
+    closingNumber: _ganzzahlOderNull(ort, 'closingNumber', z['closingNumber']),
+    voided: storno == null
+        ? null
+        : InboundDeliveryCountVoided(
+            reason: _text(storno['reason']),
+            voidedAt: _text(storno['voidedAt']),
+            voidedBy: _akteur(ort.unter('voided'), 'voidedBy', storno['voidedBy']),
+          ),
+    unknownCode: z['unknownCode'] == true,
+  );
+}
+
+/// Ergebnis einer Zaehlung im Stapel: Schluessel und Ergebnis Pflicht; ein
+/// Fehler traegt seinen Code. Ein `error` ohne Fehler waere ein stiller Erfolg.
+InboundDeliveryCountOutcome _zaehlErgebnis(Ort ort, Object? w) {
+  final e = _eintrag(ort, w);
+  final schluessel = e['idempotencyKey'];
+  if (schluessel is! String) {
+    throw antwortfehler(ort.name, 'Antwort ist unbrauchbar (data.${ort.pfad}.idempotencyKey fehlt)');
+  }
+  final ergebnis = _kennung(ort, 'result', e['result']);
+  final f = _objektOderNull(ort, 'error', e['error']);
+  if (ergebnis == 'error' && f == null) {
+    throw antwortfehler(ort.name, 'Antwort ist unbrauchbar (data.${ort.pfad}.error fehlt bei result: error)');
+  }
+  return InboundDeliveryCountOutcome(
+    idempotencyKey: schluessel,
+    result: ergebnis,
+    countId: _textOderNull(e['countId']),
+    error: f == null
+        ? null
+        : InboundDeliveryCountError(code: _kennung(ort.unter('error'), 'code', f['code']), message: _text(f['message'])),
+  );
+}
+
+/// Die Serverzeit einer Antwort: zugesagt, eine Ganzzahl (die App sendet sie
+/// als `changedSince` zurueck). `ganzzahlVon` laesst auch `4000.0` gelten, nie
+/// einen Text.
+int _serverzeit(String name, Map<String, dynamic> daten) =>
+    ganzzahlVon(daten['serverMs']) ?? (throw antwortfehler(name, 'Antwort enthaelt keine ganze Zahl (data.serverMs)'));
+
+/// Antwort von `getInboundDelivery`: Kopf, Positionen, offene Codes, Serverzeit.
+InboundDeliveryDetail lieferungEinzeln(String name, Map<String, dynamic> daten) => InboundDeliveryDetail(
+      inboundDelivery: lieferung(Ort(name, 'inboundDelivery'), daten['inboundDelivery']),
+      positions: liste(name, daten, 'positions', lieferungPosition),
+      unknownCodes: liste(name, daten, 'unknownCodes', lieferungZaehlung),
+      serverMs: _serverzeit(name, daten),
+    );
+
+/// Antwort eines Zaehl-Stapels: je Zaehlung ein Ergebnis (auch Fehler, die
+/// nicht werfen), die beruehrten Positionen, Serverzeit.
+InboundDeliveryCountResult lieferungGezaehlt(String name, Map<String, dynamic> daten) => InboundDeliveryCountResult(
+      results: liste(name, daten, 'results', _zaehlErgebnis),
+      positions: liste(name, daten, 'positions', lieferungPosition),
+      serverMs: _serverzeit(name, daten),
+    );
+
+/// Antwort eines Stornos: die Zaehlung und die beruehrten Positionen.
+InboundDeliveryVoidResult lieferungStorniert(String name, Map<String, dynamic> daten) => InboundDeliveryVoidResult(
+      count: lieferungZaehlung(Ort(name, 'count'), daten['count']),
+      positions: liste(name, daten, 'positions', lieferungPosition),
+      serverMs: _serverzeit(name, daten),
+    );
+
+/// Antwort eines Abschlusses: Kopf, Vorgaenge, Hinweise (leer, wenn es keine gibt).
+InboundDeliveryCloseResult lieferungAbgeschlossen(String name, Map<String, dynamic> daten) => InboundDeliveryCloseResult(
+      inboundDelivery: lieferung(Ort(name, 'inboundDelivery'), daten['inboundDelivery']),
+      operationIds: _kennungsliste(Ort(name, ''), 'operationIds', daten['operationIds']),
+      warnings: lieferungWarnungen(Ort(name, 'warnings'), daten['warnings']),
+    );
+
+/// Antwort von `learnArticleCode`: der Code und die Positionen, die das
+/// Umhaengen beruehrt hat.
+ArticleCodeLearnResult codeGelernt(String name, Map<String, dynamic> daten) {
+  const feld = 'code';
+  final ort = Ort(name, feld);
+  final c = _eintrag(ort, daten[feld]);
+  return ArticleCodeLearnResult(
+    code: LearnedArticleCode(
+      code: _kennung(ort, 'code', c['code']),
+      factor: _ganzzahl(ort, 'factor', c['factor']),
+      created: _wahrheitswert(ort, 'created', c['created']),
+    ),
+    positions: liste(name, daten, 'positions', lieferungPosition),
+  );
+}

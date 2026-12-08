@@ -1,7 +1,8 @@
 /// Die Aufrufe der Lager-API: Artikel, Standorte, Bestand und Bewegungen
 /// lesen, Konto-Webhooks verwalten (Backend Stufe 5a), Artikel anlegen und
 /// aendern, Bestand buchen und Ware reservieren (Stufe 5b), Variantengruppen
-/// (Stufe 5c, seit 10.5), Inventur (Lager-Kern Stufe 3, seit 10.7) – Zwilling von
+/// (Stufe 5c, seit 10.5), Inventur (Lager-Kern Stufe 3, seit 10.7), Lieferungen
+/// (Wareneingang gegen erwartete Lieferung, seit 11.38) – Zwilling von
 /// `createInventoryClient` im JS-Paket `@kreiseck/kasseneck-api/inventory`.
 ///
 /// **Geprueft wird hier nur, was ohne Netz sicher falsch ist** (leere Kennung,
@@ -899,6 +900,158 @@ class InventoryClient {
     }
   }
 
+  // ---- Lieferungen (Wareneingang gegen erwartete Lieferung, seit 11.38) --------
+  //
+  // Ablauf: [getInboundDelivery] (alles fuer das Zuordnen in einem Aufruf) →
+  // [recordInboundDeliveryCounts] (Stapel bis `inboundDeliveryCountsMax`
+  // Zaehlungen, beliebig oft, auch von mehreren Geraeten) →
+  // [closeInboundDelivery] als `partial` (bucht, was gezaehlt ist;
+  // weiterzaehlen geht) oder `complete` (bucht und vermerkt den Rest als
+  // fehlend). Ein zweites Geraet zieht mit `changedSince` (dem `serverMs` der
+  // letzten Antwort) nur die Aenderungen nach.
+  //
+  // **Fehler je Zaehlung werfen nicht.** Jede Zaehlung hat ihr Ergebnis
+  // (`counted`, `repeated`, `not_expected`, `unknown_code`, `error` mit
+  // Code); eine abgewiesene haelt die uebrigen nicht auf. Geworfen wird nur,
+  // was den ganzen Stapel betrifft (`inbound_delivery_closed`,
+  // `inbound_delivery_closing`, `too_many_counts`, `validation` …).
+  //
+  // **Abschluss:** ein `complete` kann als `partial` enden, wenn ein Teil
+  // fachlich abgewiesen wurde (Hinweis `booking_failed`, Code in `reason`);
+  // diese Mengen bleiben offen. Laeuft schon ein Abschluss, setzt jeder
+  // Abschluss-Aufruf ihn fort.
+  //
+  // Rechte: Lesen mit jedem Schluessel, alles Schreibende (auch Zaehlen und
+  // Code lernen) mit dem Konto-Schalter „Lager-API schreiben“, sonst
+  // `inventory_api_not_enabled`; Werte nur mit `lagerApi.kosten`.
+  //
+  // **Wiederholen:** nach `isOutcomeUnknown` denselben Stapel mit
+  // **denselben** Schluesseln erneut senden; jede Zaehlung wirkt genau einmal
+  // (`repeated` bestaetigt). Neue Schluessel zaehlten die Ware ein zweites Mal.
+
+  /// Lieferungen des Kontos, offene und teilweise gelieferte zuerst, dann die
+  /// neuesten; je Lieferung Kopf, Zahl der Positionen und offene Menge.
+  /// [status] meist aus `inboundDeliveryStatuses`; einen unbekannten weist der
+  /// Server ab. Die Liste kennt kein `limit`.
+  Future<InboundDeliveryPage> listInboundDeliveries({String? status, String? locationId, String? cursor}) async {
+    const name = Aufrufe.listInboundDeliveries;
+    final daten = await _transport.call(
+        name, _abfrage(name, {'status': status, 'locationId': locationId, 'cursor': cursor}));
+    return InboundDeliveryPage(
+      inboundDeliveries: liste(name, daten, 'inboundDeliveries', lieferung),
+      nextCursor: naechsterCursor(name, daten),
+    );
+  }
+
+  /// Alle Lieferungen der Abfrage, Seite fuer Seite.
+  Stream<InboundDelivery> iterateInboundDeliveries({String? status, String? locationId, String? cursor}) =>
+      _seitenweise(Aufrufe.listInboundDeliveries, cursor, (c) async {
+        final s = await listInboundDeliveries(status: status, locationId: locationId, cursor: c);
+        return (eintraege: s.inboundDeliveries, nextCursor: s.nextCursor);
+      });
+
+  /// Eine Lieferung mit allem fuer das Zuordnen: Kopf, Positionen (mit
+  /// Artikel, Variante, allen Codes samt gelernten mit Faktor), offene
+  /// unbekannte Codes und `serverMs`. Mit [changedSince] (dem `serverMs` der
+  /// letzten Antwort) nur Positionen und Codes, die sich seither geaendert
+  /// haben.
+  Future<InboundDeliveryDetail> getInboundDelivery(String inboundDeliveryId, {int? changedSince}) async {
+    const name = Aufrufe.getInboundDelivery;
+    final id = kennung(name, 'inboundDeliveryId', inboundDeliveryId);
+    seitPruefen(name, changedSince);
+    return lieferungEinzeln(
+        name, await _transport.call(name, {'inboundDeliveryId': id, 'changedSince': ?changedSince}));
+  }
+
+  /// Zaehlungen einer Lieferung, neueste zuerst, auch stornierte; mit
+  /// [positionId] nur die der Position.
+  Future<InboundDeliveryCountPage> listInboundDeliveryCounts({
+    required String inboundDeliveryId,
+    String? positionId,
+    String? cursor,
+  }) async {
+    const name = Aufrufe.listInboundDeliveryCounts;
+    final daten = await _transport.call(
+        name,
+        _abfrage(name, {
+          'inboundDeliveryId': kennung(name, 'inboundDeliveryId', inboundDeliveryId),
+          'positionId': positionId,
+          'cursor': cursor,
+        }));
+    return InboundDeliveryCountPage(
+        counts: liste(name, daten, 'counts', lieferungZaehlung), nextCursor: naechsterCursor(name, daten));
+  }
+
+  /// Alle Zaehlungen der Abfrage, Seite fuer Seite.
+  Stream<InboundDeliveryCount> iterateInboundDeliveryCounts({
+    required String inboundDeliveryId,
+    String? positionId,
+    String? cursor,
+  }) =>
+      _seitenweise(Aufrufe.listInboundDeliveryCounts, cursor, (c) async {
+        final s = await listInboundDeliveryCounts(inboundDeliveryId: inboundDeliveryId, positionId: positionId, cursor: c);
+        return (eintraege: s.counts, nextCursor: s.nextCursor);
+      });
+
+  /// Eine Lieferung ohne Rechnung (die Ware kommt, die Rechnung spaeter).
+  /// Jede Zaehlung landet in einer Position `not_expected`; abschliessen nur
+  /// als `partial` (`invoice_missing`), gebucht wird erst, wenn die Inhaberin
+  /// die Rechnung verknuepft.
+  Future<InboundDelivery> startInboundDelivery(StartInboundDeliveryRequest request) async {
+    const name = Aufrufe.startInboundDelivery;
+    final p = request.toJson();
+    _schreiben(name, p);
+    return lieferung(Ort(name, 'inboundDelivery'), (await _transport.call(name, p))['inboundDelivery']);
+  }
+
+  /// Ein Stapel Zaehlungen. Je Zaehlung genau eines von `positionId`,
+  /// `articleId` oder `code`; ein Code ohne Artikel wird als `unknown_code`
+  /// festgehalten. Fehler je Zaehlung stehen im Ergebnis und werfen nicht. Der
+  /// Stapel selbst traegt keinen Schluessel.
+  Future<InboundDeliveryCountResult> recordInboundDeliveryCounts(RecordInboundDeliveryCountsRequest request) async {
+    const name = Aufrufe.recordInboundDeliveryCounts;
+    final p = request.toJson();
+    kennung(name, 'inboundDeliveryId', p['inboundDeliveryId']);
+    stapelPruefen(name, [for (final z in request.counts) z.toJson()]);
+    pruefeGanzzahlen(name, p);
+    return lieferungGezaehlt(name, await _transport.call(name, p));
+  }
+
+  /// Storniert eine ungebuchte Zaehlung mit Grund (sonst
+  /// `count_already_booked` bzw. `count_already_voided`).
+  Future<InboundDeliveryVoidResult> voidInboundDeliveryCount(VoidInboundDeliveryCountRequest request) async {
+    const name = Aufrufe.voidInboundDeliveryCount;
+    final p = request.toJson();
+    _lieferungSchreiben(name, p);
+    lieferungStornoPruefen(name, p);
+    return lieferungStorniert(name, await _transport.call(name, p));
+  }
+
+  /// Abschluss als `partial` oder `complete`; bucht ueber den Wareneingang des
+  /// Lagers. Die Antwort traegt die Vorgaenge und Hinweise; `booking_failed`
+  /// heisst: dieser Teil blieb offen (ein `complete` endet dann als
+  /// `partial`).
+  Future<InboundDeliveryCloseResult> closeInboundDelivery(CloseInboundDeliveryRequest request) async {
+    const name = Aufrufe.closeInboundDelivery;
+    final p = request.toJson();
+    _lieferungSchreiben(name, p);
+    abschlussPruefen(name, p);
+    return lieferungAbgeschlossen(name, await _transport.call(name, p));
+  }
+
+  /// Ordnet einen Code einem Artikel zu und lernt ihn (nie ueber einen
+  /// vorhandenen Code: `code_taken`, `details['articleId']` des Fehlers nennt
+  /// den Artikel). Mit `inboundDeliveryId` haengt der Server die ungebuchten
+  /// Zaehlungen dieses Codes dort auf den Artikel um und liefert die
+  /// beruehrten Positionen.
+  Future<ArticleCodeLearnResult> learnArticleCode(LearnArticleCodeRequest request) async {
+    const name = Aufrufe.learnArticleCode;
+    final p = request.toJson();
+    _schreiben(name, p);
+    codePruefen(name, p);
+    return codeGelernt(name, await _transport.call(name, p));
+  }
+
   // ---- Hilfen -------------------------------------------------------------------
 
   /// Was jede schreibende Anfrage vor dem Senden erfuellen muss: ein gueltiger
@@ -932,6 +1085,13 @@ class InventoryClient {
   }
 
   static Stocktake _inventur(String name, Map<String, dynamic> daten) => inventur(Ort(name, 'stocktake'), daten['stocktake']);
+
+  /// Schreibende Lieferungs-Anfrage: Kennung der Lieferung, Schluessel und
+  /// Ganzzahlen, in der Reihenfolge des JS-Zwillings.
+  static void _lieferungSchreiben(String name, Map<String, dynamic> p) {
+    kennung(name, 'inboundDeliveryId', p['inboundDeliveryId']);
+    _schreiben(name, p);
+  }
 
   static Reservation _reservierung(String name, Map<String, dynamic> daten) =>
       reservierung(Ort(name, 'reservation'), daten['reservation']);

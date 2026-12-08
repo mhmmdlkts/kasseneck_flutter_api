@@ -374,9 +374,76 @@ Future<Object?> schreibAufruf(InventoryClient l, String endpunkt, Map<String, dy
       ));
     case 'getStocktakePdf':
       return l.getStocktakePdf(p['stocktakeId'] as String? ?? '');
+    case 'listInboundDeliveries':
+      return l.listInboundDeliveries(
+        status: p['status'] as String?,
+        locationId: p['locationId'] as String?,
+        cursor: p['cursor'] as String?,
+      );
+    case 'getInboundDelivery':
+      return l.getInboundDelivery(p['inboundDeliveryId'] as String? ?? '', changedSince: p['changedSince'] as int?);
+    case 'listInboundDeliveryCounts':
+      return l.listInboundDeliveryCounts(
+        inboundDeliveryId: p['inboundDeliveryId'] as String? ?? '',
+        positionId: p['positionId'] as String?,
+        cursor: p['cursor'] as String?,
+      );
+    case 'startInboundDelivery':
+      return l.startInboundDelivery(StartInboundDeliveryRequest(
+        idempotencyKey: _schluessel(p),
+        locationId: p['locationId'] as String?,
+        note: p['note'] as String?,
+        operatorName: p['operatorName'] as String?,
+      ));
+    case 'recordInboundDeliveryCounts':
+      return l.recordInboundDeliveryCounts(RecordInboundDeliveryCountsRequest(
+        inboundDeliveryId: p['inboundDeliveryId'] as String? ?? '',
+        counts: lieferungZaehlungen(p['counts']),
+        operatorName: p['operatorName'] as String?,
+      ));
+    case 'voidInboundDeliveryCount':
+      return l.voidInboundDeliveryCount(VoidInboundDeliveryCountRequest(
+        idempotencyKey: _schluessel(p),
+        inboundDeliveryId: p['inboundDeliveryId'] as String? ?? '',
+        countId: p['countId'] as String? ?? '',
+        reason: p['reason'] as String? ?? '',
+        operatorName: p['operatorName'] as String?,
+      ));
+    case 'closeInboundDelivery':
+      return l.closeInboundDelivery(CloseInboundDeliveryRequest(
+        idempotencyKey: _schluessel(p),
+        inboundDeliveryId: p['inboundDeliveryId'] as String? ?? '',
+        type: p['type'] as String? ?? '',
+        operatorName: p['operatorName'] as String?,
+      ));
+    case 'learnArticleCode':
+      return l.learnArticleCode(LearnArticleCodeRequest(
+        idempotencyKey: _schluessel(p),
+        code: p['code'] as String? ?? '',
+        articleId: p['articleId'] as String? ?? '',
+        factor: p['factor'] as int?,
+        inboundDeliveryId: p['inboundDeliveryId'] as String?,
+        operatorName: p['operatorName'] as String?,
+      ));
   }
   throw StateError('kein Aufruf fuer $endpunkt');
 }
+
+/// Die Zaehlungen eines Stapels (`recordInboundDeliveryCounts`). Ohne
+/// `quantity` laesst sich eine Zaehlung nicht bauen: die Menge ist im Typ
+/// Pflicht (`lager_api_test.dart` fuehrt den Fall als nicht baubar).
+List<InboundDeliveryCountInput> lieferungZaehlungen(Object? w) => [
+      for (final z in _liste(w))
+        InboundDeliveryCountInput(
+          idempotencyKey: _schluessel(z),
+          positionId: z['positionId'] as String?,
+          articleId: z['articleId'] as String?,
+          code: z['code'] as String?,
+          quantity: z['quantity'] as int,
+          batch: z['batch'] as String?,
+          expiresOn: z['expiresOn'] as String?,
+        ),
+    ];
 
 CreateStocktakeRequest inventurAnlegen(Map<String, dynamic> p) {
   final umfang = (p['scope'] as Map).cast<String, dynamic>();

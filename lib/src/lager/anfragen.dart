@@ -1124,3 +1124,176 @@ class CancelStocktakeRequest {
 
   Map<String, dynamic> toJson() => {'idempotencyKey': idempotencyKey, 'stocktakeId': stocktakeId, 'reason': reason};
 }
+
+// ---- Lieferungen (Wareneingang gegen erwartete Lieferung, seit 11.38) ----------
+//
+// `operatorName` (1–60 Zeichen) nennt an jedem schreibenden Aufruf der
+// Lager-API den Bediener; der Server vermerkt ihn als „angegeben“. Am
+// Kassenweg gibt es ihn nicht: dort zaehlt die angemeldete Person.
+
+/// Eine Zaehlung im Stapel: genau eines von [positionId], [articleId] oder
+/// [code] (welches, prueft der Server). [quantity] in Tausendsteln der
+/// **gezaehlten Einheit**: bei [code] die des Codes (ein Karton-Scan mit
+/// `quantity: 1000` zaehlt dessen Faktor), sonst die Basiseinheit.
+///
+/// Auch am Kassenweg (`recordMyInboundDeliveryCounts`) die Eingabe einer
+/// Zaehlung.
+class InboundDeliveryCountInput {
+  const InboundDeliveryCountInput({
+    required this.idempotencyKey,
+    this.positionId,
+    this.articleId,
+    this.code,
+    required this.quantity,
+    this.batch,
+    this.expiresOn,
+  });
+
+  /// Je Zaehlung ein eigener Schluessel (z. B. `newIdempotencyKey()`); bei
+  /// unklarem Ausgang denselben Stapel mit **denselben** Schluesseln erneut
+  /// senden.
+  final String idempotencyKey;
+  final String? positionId;
+  final String? articleId;
+  final String? code;
+  final int quantity;
+
+  /// Charge, hoechstens 40 Zeichen.
+  final String? batch;
+
+  /// Ablaufdatum `YYYY-MM-DD`.
+  final String? expiresOn;
+
+  Map<String, dynamic> toJson() => {
+        'idempotencyKey': idempotencyKey,
+        'positionId': ?positionId,
+        'articleId': ?articleId,
+        'code': ?code,
+        'quantity': quantity,
+        'batch': ?batch,
+        'expiresOn': ?expiresOn,
+      };
+}
+
+/// Eine Lieferung ohne Rechnung starten (die Ware kommt, die Rechnung spaeter).
+class StartInboundDeliveryRequest {
+  const StartInboundDeliveryRequest({required this.idempotencyKey, this.locationId, this.note, this.operatorName});
+
+  final String idempotencyKey;
+
+  /// Ohne Angabe der Standard-Standort.
+  final String? locationId;
+
+  /// Hoechstens 500 Zeichen.
+  final String? note;
+  final String? operatorName;
+
+  Map<String, dynamic> toJson() => {
+        'idempotencyKey': idempotencyKey,
+        'locationId': ?locationId,
+        'note': ?note,
+        'operatorName': ?operatorName,
+      };
+}
+
+/// Ein Stapel Zaehlungen (1 bis `inboundDeliveryCountsMax`). Der Stapel
+/// selbst traegt keinen Schluessel, jede Zaehlung ihren eigenen.
+class RecordInboundDeliveryCountsRequest {
+  const RecordInboundDeliveryCountsRequest({required this.inboundDeliveryId, required this.counts, this.operatorName});
+
+  final String inboundDeliveryId;
+  final List<InboundDeliveryCountInput> counts;
+  final String? operatorName;
+
+  Map<String, dynamic> toJson() => {
+        'inboundDeliveryId': inboundDeliveryId,
+        'counts': [for (final z in counts) z.toJson()],
+        'operatorName': ?operatorName,
+      };
+}
+
+/// Eine ungebuchte Zaehlung stornieren.
+class VoidInboundDeliveryCountRequest {
+  const VoidInboundDeliveryCountRequest({
+    required this.idempotencyKey,
+    required this.inboundDeliveryId,
+    required this.countId,
+    required this.reason,
+    this.operatorName,
+  });
+
+  final String idempotencyKey;
+  final String inboundDeliveryId;
+  final String countId;
+
+  /// 1–200 Zeichen.
+  final String reason;
+  final String? operatorName;
+
+  Map<String, dynamic> toJson() => {
+        'idempotencyKey': idempotencyKey,
+        'inboundDeliveryId': inboundDeliveryId,
+        'countId': countId,
+        'reason': reason,
+        'operatorName': ?operatorName,
+      };
+}
+
+/// Eine Lieferung abschliessen: `partial` oder `complete` (aus
+/// `inboundDeliveryCloseTypes`).
+class CloseInboundDeliveryRequest {
+  const CloseInboundDeliveryRequest({
+    required this.idempotencyKey,
+    required this.inboundDeliveryId,
+    required this.type,
+    this.operatorName,
+  });
+
+  final String idempotencyKey;
+  final String inboundDeliveryId;
+  final String type;
+  final String? operatorName;
+
+  Map<String, dynamic> toJson() => {
+        'idempotencyKey': idempotencyKey,
+        'inboundDeliveryId': inboundDeliveryId,
+        'type': type,
+        'operatorName': ?operatorName,
+      };
+}
+
+/// Einen Code einem Artikel zuordnen und lernen.
+class LearnArticleCodeRequest {
+  const LearnArticleCodeRequest({
+    required this.idempotencyKey,
+    required this.code,
+    required this.articleId,
+    this.factor,
+    this.inboundDeliveryId,
+    this.operatorName,
+  });
+
+  final String idempotencyKey;
+
+  /// 4–40 druckbare Zeichen; eine GTIN (8, 12, 13 oder 14 Ziffern) mit
+  /// richtiger Pruefziffer. Das prueft der Server (`invalid_code`).
+  final String code;
+  final String articleId;
+
+  /// Tausendstel der Basiseinheit je Scan; Vorgabe am Server 1000.
+  final int? factor;
+
+  /// Mit Lieferung haengt der Server deren ungebuchte Zaehlungen dieses Codes
+  /// auf den Artikel um.
+  final String? inboundDeliveryId;
+  final String? operatorName;
+
+  Map<String, dynamic> toJson() => {
+        'idempotencyKey': idempotencyKey,
+        'code': code,
+        'articleId': articleId,
+        'factor': ?factor,
+        'inboundDeliveryId': ?inboundDeliveryId,
+        'operatorName': ?operatorName,
+      };
+}

@@ -1746,3 +1746,668 @@ final class StocktakePdfLink extends StocktakePdf {
   @override
   String get kind => 'download';
 }
+
+// ---- Lieferungen (Wareneingang gegen erwartete Lieferung, seit 11.38) ----------
+//
+// Zwilling der Lieferungs-Typen in `src/inventory/typen.ts` im JS-Paket
+// (1.47.0). Dieselben Modelle liefern die Lager-API (`InventoryClient`) und
+// der Kassenweg (`RegisterReceiptClient`, `…My…`). Mengen in Tausendsteln der
+// Basiseinheit, Werte in Cent. Katalogwerte (Stand, Quelle, Herkunft, Art,
+// Ergebnis) bleiben Text: ein unbekannter Wert geht nie verloren.
+//
+// **Werte nur mit Kosten-Recht** (`lagerApi.kosten` bzw. `stockCosts`): ohne
+// fehlen `goodsValueCents`, `landedCosts`, `lineValueCents`,
+// `bookedValueCents` und `operations` in der Antwort ganz. Hier sind sie dann
+// `null` und fehlen in `toJson()`. Ob das Recht da war, sagt
+// [InboundDelivery.landedCosts]: mit Recht immer eine Liste (auch leer), ohne
+// `null`. Ein Wert, der mit Recht `null` ist, laesst sich von einem fehlenden
+// nicht unterscheiden; beides heisst „kein Wert“.
+
+/// Wer handelte; dieselbe Form wie bei der Inventur (`owner`, `admin`,
+/// `register_user`, `api`).
+typedef InboundDeliveryActor = StocktakeActor;
+
+/// Das Storno einer Zaehlung; dieselbe Form wie bei der Inventur.
+typedef InboundDeliveryCountVoided = StocktakeCountVoided;
+
+/// Woher eine Lieferung kommt.
+class InboundDeliverySource {
+  const InboundDeliverySource({this.type, this.ledgerId});
+
+  /// `invoice` (aus einer Eingangsrechnung), `manual` (von Hand im
+  /// Kundenbereich) oder `without_invoice` (ohne Rechnung gestartet; gebucht
+  /// wird erst, wenn die Inhaberin die Rechnung verknuepft). Kein Katalog im
+  /// Vertrag; ein unbekannter Wert bleibt erhalten.
+  final String? type;
+
+  /// Journal-Eintrag der Rechnung; ohne Rechnung `null`.
+  final String? ledgerId;
+
+  Map<String, dynamic> toJson() => {'type': type, 'ledgerId': ledgerId};
+}
+
+/// Lieferant laut Rechnung.
+class InboundDeliverySupplier {
+  const InboundDeliverySupplier({this.name, this.vatId, this.address});
+
+  final String? name;
+  final String? vatId;
+  final String? address;
+
+  Map<String, dynamic> toJson() => {'name': name, 'vatId': vatId, 'address': address};
+}
+
+/// Die Rechnung: Nummer und Datum (`YYYY-MM-DD`).
+class InboundDeliveryInvoice {
+  const InboundDeliveryInvoice({this.number, this.date});
+
+  final String? number;
+  final String? date;
+
+  Map<String, dynamic> toJson() => {'number': number, 'date': date};
+}
+
+/// Nebenkosten der Rechnung (Fracht, Zoll …); nur mit Kosten-Recht.
+class InboundDeliveryLandedCost {
+  const InboundDeliveryLandedCost({this.type, this.line, required this.amountCents, this.text});
+
+  /// Meist ein Wert aus `landedCostTypes`.
+  final String? type;
+
+  /// Zeile der Rechnung; `null` bei Nebenkosten von Hand.
+  final int? line;
+  final int amountCents;
+  final String? text;
+
+  Map<String, dynamic> toJson() => {'type': type, 'line': line, 'amountCents': amountCents, 'text': text};
+}
+
+/// Ein Hinweis am Abschluss, z. B. `booking_failed`: ein Teil wurde fachlich
+/// abgewiesen und nicht gebucht. [reason] nennt den Code der Abweisung; je
+/// nach Hinweis steht die Position ([positionId], [articleId]) oder der
+/// Vorgang ([operationId]).
+class InboundDeliveryWarning {
+  const InboundDeliveryWarning({required this.code, this.positionId, this.articleId, this.operationId, this.reason});
+
+  /// Meist ein Wert aus `inventoryWarningCodes`.
+  final String code;
+  final String? positionId;
+  final String? articleId;
+  final String? operationId;
+  final String? reason;
+
+  Map<String, dynamic> toJson() => {
+        'code': code,
+        'positionId': positionId,
+        'articleId': articleId,
+        'operationId': operationId,
+        'reason': reason,
+      };
+}
+
+/// Was nach einem Abschluss `complete` je Position fehlt (Tausendstel).
+class InboundDeliveryMissing {
+  const InboundDeliveryMissing({required this.positionId, required this.quantity});
+
+  final String positionId;
+  final int quantity;
+
+  Map<String, dynamic> toJson() => {'positionId': positionId, 'quantity': quantity};
+}
+
+/// Ein gebuchter Vorgang des Abschlusses mit seinem Wert; nur mit Kosten-Recht.
+class InboundDeliveryOperationValue {
+  const InboundDeliveryOperationValue({required this.id, this.valueCents});
+
+  final String id;
+  final int? valueCents;
+
+  Map<String, dynamic> toJson() => {'id': id, 'valueCents': valueCents};
+}
+
+/// Ein Abschluss: der laufende am Kopf ([InboundDelivery.closing], dann ohne
+/// [completedAt]) oder ein fertiger in [InboundDelivery.closings].
+class InboundDeliveryClosing {
+  const InboundDeliveryClosing({
+    required this.number,
+    this.type,
+    this.parts,
+    this.startedAt,
+    this.completedAt,
+    this.by,
+    this.source,
+    this.operationIds = const [],
+    this.operations,
+    this.warnings = const [],
+    this.missing,
+    this.resolutionId,
+  });
+
+  /// Laufende Nummer des Abschlusses (ab 1).
+  final int number;
+
+  /// `partial` oder `complete` (aus `inboundDeliveryCloseTypes`), im
+  /// Kundenbereich auch `resolution` (Klaerung einer Abweichung) und
+  /// `invoice_link` (Rechnung spaeter verknuepft).
+  final String? type;
+
+  /// Teile des laufenden Abschlusses; an fertigen Abschluessen `null`.
+  final int? parts;
+  final String? startedAt;
+
+  /// `null`, solange der Abschluss laeuft.
+  final String? completedAt;
+  final InboundDeliveryActor? by;
+
+  /// Woher der Abschluss kam (`register`, `panel`, `api`).
+  final String? source;
+
+  /// Die gebuchten Vorgaenge (Wareneingaenge); leer, solange der Abschluss
+  /// laeuft oder nichts buchbar war.
+  final List<String> operationIds;
+
+  /// Werte der Vorgaenge; nur mit Kosten-Recht, sonst `null` (nie `[]`).
+  final List<InboundDeliveryOperationValue>? operations;
+  final List<InboundDeliveryWarning> warnings;
+
+  /// Nur an einem Abschluss `complete`, der die Lieferung erledigt hat: was
+  /// je Position fehlt. Endet `complete` wegen `booking_failed` als
+  /// `partial`, ist es `null`.
+  final List<InboundDeliveryMissing>? missing;
+
+  /// Klaerung, die den Abschluss ausloeste (nur Kundenbereich); sonst `null`.
+  final String? resolutionId;
+
+  Map<String, dynamic> toJson() => {
+        'number': number,
+        'type': type,
+        'parts': parts,
+        'startedAt': startedAt,
+        'completedAt': completedAt,
+        'by': by?.toJson(),
+        'source': source,
+        'operationIds': [...operationIds],
+        if (operations case final o?) 'operations': [for (final v in o) v.toJson()],
+        'warnings': [for (final w in warnings) w.toJson()],
+        if (missing case final m?) 'missing': [for (final f in m) f.toJson()],
+        'resolutionId': resolutionId,
+      };
+}
+
+/// Der Abbruch einer Lieferung (nur im Kundenbereich).
+class InboundDeliveryCancellation {
+  const InboundDeliveryCancellation({this.reason, this.cancelledAt, this.cancelledBy});
+
+  final String? reason;
+  final String? cancelledAt;
+  final InboundDeliveryActor? cancelledBy;
+
+  Map<String, dynamic> toJson() => {'reason': reason, 'cancelledAt': cancelledAt, 'cancelledBy': cancelledBy?.toJson()};
+}
+
+/// Eine Lieferung (Kopf), wie jeder Lieferungs-Aufruf ausser den Zaehlungen
+/// sie sendet.
+class InboundDelivery {
+  const InboundDelivery({
+    required this.id,
+    this.status,
+    this.source,
+    this.supplier,
+    this.invoice,
+    this.locationId,
+    this.priceBasis,
+    this.goodsValueCents,
+    this.landedCosts,
+    this.landedCostsBooked = false,
+    this.closing,
+    this.closings = const [],
+    required this.openDeviations,
+    this.note,
+    this.createdAt,
+    this.createdBy,
+    this.updatedAt,
+    this.cancellation,
+    this.positionCount,
+    this.openQuantity,
+  });
+
+  final String id;
+
+  /// Meist ein Wert aus `inboundDeliveryStatuses`.
+  final String? status;
+  final InboundDeliverySource? source;
+  final InboundDeliverySupplier? supplier;
+  final InboundDeliveryInvoice? invoice;
+  final String? locationId;
+
+  /// Preisbasis der Rechnungszeilen: `net` oder `gross`; ohne Rechnung `null`.
+  final String? priceBasis;
+
+  /// Warenwert der Rechnung in Cent; nur mit Kosten-Recht.
+  final int? goodsValueCents;
+
+  /// Nebenkosten der Rechnung; nur mit Kosten-Recht (dann immer eine Liste,
+  /// auch leer), sonst `null`.
+  final List<InboundDeliveryLandedCost>? landedCosts;
+  final bool landedCostsBooked;
+
+  /// Der laufende Abschluss; `null`, wenn keiner laeuft. Solange er steht,
+  /// weist der Server Zaehlen und Stornieren ab (`inbound_delivery_closing`).
+  final InboundDeliveryClosing? closing;
+  final List<InboundDeliveryClosing> closings;
+
+  /// Offene Abweichungen (zu viel, fehlt, nicht erwartet, unbekannter Code
+  /// …); geklaert wird im Kundenbereich.
+  final int openDeviations;
+  final String? note;
+  final String? createdAt;
+  final InboundDeliveryActor? createdBy;
+  final String? updatedAt;
+  final InboundDeliveryCancellation? cancellation;
+
+  /// Zahl der Positionen; nur in den Listen, sonst `null`.
+  final int? positionCount;
+
+  /// Summe der offenen Mengen (Tausendstel); nur in den Listen, sonst `null`.
+  final int? openQuantity;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'status': status,
+        'source': source?.toJson(),
+        'supplier': supplier?.toJson(),
+        'invoice': invoice?.toJson(),
+        'locationId': locationId,
+        'priceBasis': priceBasis,
+        'goodsValueCents': ?goodsValueCents,
+        if (landedCosts case final n?) 'landedCosts': [for (final k in n) k.toJson()],
+        'landedCostsBooked': landedCostsBooked,
+        'closing': closing?.toJson(),
+        'closings': [for (final a in closings) a.toJson()],
+        'openDeviations': openDeviations,
+        'note': note,
+        'createdAt': createdAt,
+        'createdBy': createdBy?.toJson(),
+        'updatedAt': updatedAt,
+        'cancellation': cancellation?.toJson(),
+        'positionCount': ?positionCount,
+        'openQuantity': ?openQuantity,
+      };
+}
+
+/// Ein gelernter Code eines Artikels samt Faktor (Tausendstel der
+/// Basiseinheit je Scan, z. B. `6000` fuer einen Karton zu 6 Stueck).
+class ArticleAdditionalCode {
+  const ArticleAdditionalCode({required this.code, required this.factor});
+
+  final String code;
+  final int factor;
+
+  Map<String, dynamic> toJson() => {'code': code, 'factor': factor};
+}
+
+/// Der Artikel an einer Position: alles, was die App zum Zuordnen eines Scans
+/// ohne Netz braucht.
+class InboundDeliveryArticle {
+  const InboundDeliveryArticle({
+    this.name,
+    this.number,
+    this.ean,
+    this.internalCode,
+    this.unit,
+    this.variantGroupId,
+    this.variantGroupName,
+    this.variantAttributes,
+    this.externalIds,
+    this.additionalCodes = const [],
+    this.active = true,
+  });
+
+  final String? name;
+  final String? number;
+  final String? ean;
+  final String? internalCode;
+  final String? unit;
+  final String? variantGroupId;
+  final String? variantGroupName;
+  final Map<String, String>? variantAttributes;
+  final Map<String, String>? externalIds;
+
+  /// Gelernte Codes mit Faktor; leer, wenn es keine gibt.
+  final List<ArticleAdditionalCode> additionalCodes;
+  final bool active;
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'number': number,
+        'ean': ean,
+        'internalCode': internalCode,
+        'unit': unit,
+        'variantGroupId': variantGroupId,
+        'variantGroupName': variantGroupName,
+        'variantAttributes': variantAttributes == null ? null : {...variantAttributes!},
+        'externalIds': externalIds == null ? null : {...externalIds!},
+        'additionalCodes': [for (final c in additionalCodes) c.toJson()],
+        'active': active,
+      };
+}
+
+/// Eine Position der Lieferung. [openQuantity] ist `expectedQuantity −
+/// countedQuantity`, nie negativ; [revision] und [changedMs] wachsen mit
+/// jeder Aenderung (Abgleich mit `changedSince`).
+class InboundDeliveryPosition {
+  const InboundDeliveryPosition({
+    required this.positionId,
+    this.articleId,
+    this.origin,
+    this.line,
+    this.text,
+    this.supplierArticleNumber,
+    this.gtin,
+    this.unitText,
+    required this.factor,
+    required this.expectedQuantity,
+    required this.countedQuantity,
+    required this.bookedQuantity,
+    required this.openQuantity,
+    this.lineValueCents,
+    this.bookedValueCents,
+    required this.revision,
+    required this.changedMs,
+    this.article,
+  });
+
+  final String positionId;
+  final String? articleId;
+
+  /// `invoice` (Zeile der Rechnung), `manual` (von Hand ergaenzt) oder
+  /// `not_expected` (gezaehlt, ohne erwartet zu sein; Position `x_<articleId>`).
+  final String? origin;
+
+  /// Zeile der Rechnung; `null` bei Positionen von Hand und nicht erwarteten.
+  final int? line;
+  final String? text;
+  final String? supplierArticleNumber;
+  final String? gtin;
+
+  /// Einheit laut Rechnung („Karton“).
+  final String? unitText;
+
+  /// Tausendstel der Basiseinheit je Einheit der Rechnung.
+  final int factor;
+  final int expectedQuantity;
+  final int countedQuantity;
+  final int bookedQuantity;
+  final int openQuantity;
+
+  /// Wert der Rechnungszeile in Cent; nur mit Kosten-Recht.
+  final int? lineValueCents;
+
+  /// Schon gebuchter Wert in Cent; nur mit Kosten-Recht.
+  final int? bookedValueCents;
+  final int revision;
+  final int changedMs;
+
+  /// `null`, wenn der Artikel nicht (mehr) da ist.
+  final InboundDeliveryArticle? article;
+
+  Map<String, dynamic> toJson() => {
+        'positionId': positionId,
+        'articleId': articleId,
+        'origin': origin,
+        'line': line,
+        'text': text,
+        'supplierArticleNumber': supplierArticleNumber,
+        'gtin': gtin,
+        'unitText': unitText,
+        'factor': factor,
+        'expectedQuantity': expectedQuantity,
+        'countedQuantity': countedQuantity,
+        'bookedQuantity': bookedQuantity,
+        'openQuantity': openQuantity,
+        'lineValueCents': ?lineValueCents,
+        'bookedValueCents': ?bookedValueCents,
+        'revision': revision,
+        'changedMs': changedMs,
+        'article': article?.toJson(),
+      };
+}
+
+/// Ein Teil einer Zaehlung: eine Zaehlung kann auf zwei Positionen fallen
+/// (ein Schluessel, zwei Teile).
+class InboundDeliveryCountPart {
+  const InboundDeliveryCountPart({required this.positionId, required this.quantity, required this.bookedQuantity});
+
+  final String positionId;
+  final int quantity;
+  final int bookedQuantity;
+
+  Map<String, dynamic> toJson() => {'positionId': positionId, 'quantity': quantity, 'bookedQuantity': bookedQuantity};
+}
+
+/// Eine Zaehlung. [quantity] in Tausendsteln der Basiseinheit (bei einem
+/// gelernten Packungscode schon mit dessen [factor] gerechnet). Eine Zaehlung
+/// mit unbekanntem Code hat keinen Artikel (`articleId: null`, `parts: []`,
+/// `unknownCode: true`).
+class InboundDeliveryCount {
+  const InboundDeliveryCount({
+    required this.countId,
+    this.parts = const [],
+    this.articleId,
+    this.code,
+    required this.factor,
+    required this.quantity,
+    this.batch,
+    this.expiresOn,
+    this.countedBy,
+    this.operatorName,
+    this.cashregisterId,
+    this.countedAt,
+    this.closingNumber,
+    this.voided,
+    this.unknownCode = false,
+  });
+
+  final String countId;
+  final List<InboundDeliveryCountPart> parts;
+  final String? articleId;
+  final String? code;
+  final int factor;
+  final int quantity;
+
+  /// Charge.
+  final String? batch;
+
+  /// Ablaufdatum `YYYY-MM-DD`.
+  final String? expiresOn;
+  final InboundDeliveryActor? countedBy;
+
+  /// Der ueber die Lager-API angegebene Bediener; der Server buergt nicht fuer ihn.
+  final String? operatorName;
+  final String? cashregisterId;
+  final String? countedAt;
+
+  /// Nummer des Abschlusses, der sie gebucht hat; ungebucht `null`.
+  final int? closingNumber;
+
+  /// `null` = aktiv.
+  final InboundDeliveryCountVoided? voided;
+  final bool unknownCode;
+
+  Map<String, dynamic> toJson() => {
+        'countId': countId,
+        'parts': [for (final t in parts) t.toJson()],
+        'articleId': articleId,
+        'code': code,
+        'factor': factor,
+        'quantity': quantity,
+        'batch': batch,
+        'expiresOn': expiresOn,
+        'countedBy': countedBy?.toJson(),
+        'operatorName': operatorName,
+        'cashregisterId': cashregisterId,
+        'countedAt': countedAt,
+        'closingNumber': closingNumber,
+        'voided': voided?.toJson(),
+        'unknownCode': unknownCode,
+      };
+}
+
+/// Der Fehler einer einzelnen Zaehlung im Stapel: Code und Satz des Servers.
+class InboundDeliveryCountError {
+  const InboundDeliveryCountError({required this.code, this.message});
+
+  /// `invalid_quantity`, `invalid_expiry`, `idempotency_conflict`,
+  /// `article_not_found`, `position_not_found` …
+  final String code;
+  final String? message;
+
+  Map<String, dynamic> toJson() => {'code': code, 'message': message};
+}
+
+/// Ergebnis einer Zaehlung im Stapel; ein Fehler gilt nur fuer diese Zaehlung.
+class InboundDeliveryCountOutcome {
+  const InboundDeliveryCountOutcome({required this.idempotencyKey, required this.result, this.countId, this.error});
+
+  final String idempotencyKey;
+
+  /// `counted` (neu gezaehlt), `repeated` (Schluessel schon da, gleicher
+  /// Inhalt, nichts geaendert), `not_expected` (gezaehlt, steht nicht auf der
+  /// Rechnung), `unknown_code` (gezaehlt als unbekannter Code, als Abweichung
+  /// vermerkt) oder `error` (nicht geschrieben, [error] sagt warum).
+  final String result;
+
+  /// Die Zaehlung; bei `error` `null`.
+  final String? countId;
+
+  /// Nur bei `error`; sonst `null`.
+  final InboundDeliveryCountError? error;
+
+  Map<String, dynamic> toJson() =>
+      {'idempotencyKey': idempotencyKey, 'result': result, 'countId': countId, 'error': error?.toJson()};
+}
+
+/// Eine Seite von `listInboundDeliveries` bzw. `listMyInboundDeliveries`:
+/// offene und teilweise gelieferte zuerst, dann die neuesten.
+class InboundDeliveryPage {
+  const InboundDeliveryPage({required this.inboundDeliveries, this.nextCursor});
+
+  final List<InboundDelivery> inboundDeliveries;
+
+  /// `null` = letzte Seite.
+  final String? nextCursor;
+
+  Map<String, dynamic> toJson() =>
+      {'inboundDeliveries': [for (final l in inboundDeliveries) l.toJson()], 'nextCursor': nextCursor};
+}
+
+/// Alles fuer das Zuordnen in einem Aufruf: Kopf, Positionen, offene Codes,
+/// Serverzeit.
+class InboundDeliveryDetail {
+  const InboundDeliveryDetail({
+    required this.inboundDelivery,
+    required this.positions,
+    required this.unknownCodes,
+    required this.serverMs,
+  });
+
+  final InboundDelivery inboundDelivery;
+  final List<InboundDeliveryPosition> positions;
+
+  /// Ungeklaerte Zaehlungen mit unbekanntem Code.
+  final List<InboundDeliveryCount> unknownCodes;
+
+  /// Serverzeit in Millisekunden; beim naechsten Abruf als `changedSince` senden.
+  final int serverMs;
+
+  Map<String, dynamic> toJson() => {
+        'inboundDelivery': inboundDelivery.toJson(),
+        'positions': [for (final p in positions) p.toJson()],
+        'unknownCodes': [for (final z in unknownCodes) z.toJson()],
+        'serverMs': serverMs,
+      };
+}
+
+/// Eine Seite von `listInboundDeliveryCounts` bzw.
+/// `listMyInboundDeliveryCounts`: neueste zuerst, auch stornierte.
+class InboundDeliveryCountPage {
+  const InboundDeliveryCountPage({required this.counts, this.nextCursor});
+
+  final List<InboundDeliveryCount> counts;
+
+  /// `null` = letzte Seite.
+  final String? nextCursor;
+
+  Map<String, dynamic> toJson() => {'counts': [for (final z in counts) z.toJson()], 'nextCursor': nextCursor};
+}
+
+/// Antwort auf einen Stapel: je Zaehlung ein Ergebnis, dazu jede beruehrte
+/// Position in derselben Form wie [InboundDeliveryDetail.positions], damit die
+/// App ohne Neuladen weiterzeigt.
+class InboundDeliveryCountResult {
+  const InboundDeliveryCountResult({required this.results, required this.positions, required this.serverMs});
+
+  final List<InboundDeliveryCountOutcome> results;
+  final List<InboundDeliveryPosition> positions;
+  final int serverMs;
+
+  Map<String, dynamic> toJson() => {
+        'results': [for (final r in results) r.toJson()],
+        'positions': [for (final p in positions) p.toJson()],
+        'serverMs': serverMs,
+      };
+}
+
+/// Antwort auf ein Storno: die Zaehlung (mit `voided`) und die beruehrten
+/// Positionen.
+class InboundDeliveryVoidResult {
+  const InboundDeliveryVoidResult({required this.count, required this.positions, required this.serverMs});
+
+  final InboundDeliveryCount count;
+  final List<InboundDeliveryPosition> positions;
+  final int serverMs;
+
+  Map<String, dynamic> toJson() =>
+      {'count': count.toJson(), 'positions': [for (final p in positions) p.toJson()], 'serverMs': serverMs};
+}
+
+/// Antwort auf einen Abschluss. [warnings] traegt `booking_failed`, wenn ein
+/// Teil fachlich abgewiesen wurde: dann bleiben diese Mengen offen, und ein
+/// `complete` endet als `partial` (Status am Kopf).
+class InboundDeliveryCloseResult {
+  const InboundDeliveryCloseResult({required this.inboundDelivery, this.operationIds = const [], this.warnings = const []});
+
+  final InboundDelivery inboundDelivery;
+  final List<String> operationIds;
+
+  /// Leer, wenn es keinen Hinweis gibt.
+  final List<InboundDeliveryWarning> warnings;
+
+  Map<String, dynamic> toJson() => {
+        'inboundDelivery': inboundDelivery.toJson(),
+        'operationIds': [...operationIds],
+        'warnings': [for (final w in warnings) w.toJson()],
+      };
+}
+
+/// Der gelernte Code; [created] ist `false`, wenn er schon so am Artikel stand.
+class LearnedArticleCode {
+  const LearnedArticleCode({required this.code, required this.factor, required this.created});
+
+  final String code;
+  final int factor;
+  final bool created;
+
+  Map<String, dynamic> toJson() => {'code': code, 'factor': factor, 'created': created};
+}
+
+/// Antwort auf `learnArticleCode`: der Code und die Positionen, die das
+/// Umhaengen beruehrt hat.
+class ArticleCodeLearnResult {
+  const ArticleCodeLearnResult({required this.code, this.positions = const []});
+
+  final LearnedArticleCode code;
+  final List<InboundDeliveryPosition> positions;
+
+  Map<String, dynamic> toJson() => {'code': code.toJson(), 'positions': [for (final p in positions) p.toJson()]};
+}
