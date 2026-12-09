@@ -259,6 +259,21 @@ enum PosCartWidth implements PosSettingValue {
   String get value => name;
 }
 
+/// Bildschirm wach halten an diesem Geraet (`device.keepScreenOn`):
+/// [always] solange die Kasse im Vordergrund ist (auch auf dem
+/// Anmeldebildschirm), [signedIn] solange jemand angemeldet ist, [never] = das
+/// Geraet entscheidet.
+enum PosKeepScreenOn implements PosSettingValue {
+  always('always'),
+  signedIn('signed_in'),
+  never('never');
+
+  const PosKeepScreenOn(this.value);
+
+  @override
+  final String value;
+}
+
 enum PosCheckoutMode implements PosSettingValue {
   page,
   panel;
@@ -941,6 +956,7 @@ class PosDeviceSettings {
     this.drawerAutoOpen = PosDrawerAutoOpen.cash,
     this.drawerId,
     this.cartWidth,
+    this.keepScreenOn,
     this.printerHint,
     this.terminalIp = '',
     this.terminalPort = 8080,
@@ -1004,6 +1020,10 @@ class PosDeviceSettings {
   /// [posCartWidth].
   final PosCartWidth? cartWidth;
 
+  /// Bildschirm wach halten. Optional und ohne Standardwert wie [cartWidth];
+  /// `null` heisst [PosKeepScreenOn.signedIn]. Lesen ueber [posKeepScreenOn].
+  final PosKeepScreenOn? keepScreenOn;
+
   /// Hinweis an den Druckknoepfen, wenn der Drucker auf die Statusabfrage nicht
   /// antwortet. Optional und ohne Standardwert: der Server sendet das Feld nur,
   /// wenn es gespeichert ist; `null` heisst an. Lesen ueber [posPrinterHint],
@@ -1038,6 +1058,9 @@ class PosDeviceSettings {
     // Ebenso die Spaltenbreite: `null` entfernt sie.
     final breite = patch.containsKey('cartWidth') ? patch['cartWidth'] : toJson()['cartWidth'];
     _pruefeWahlfeld('device', 'cartWidth', breite);
+    // Ebenso „Bildschirm wach“: `null` entfernt die Einstellung.
+    final wach = patch.containsKey('keepScreenOn') ? patch['keepScreenOn'] : toJson()['keepScreenOn'];
+    _pruefeWahlfeld('device', 'keepScreenOn', wach);
     // Die optionalen Schalter ebenso: nur Wahrheitswert, `null` entfernt sie.
     final aktuell = toJson();
     final schalter = <String, Object?>{
@@ -1054,6 +1077,7 @@ class PosDeviceSettings {
       ...json,
       'drawerId': lade,
       'cartWidth': ?breite,
+      'keepScreenOn': ?wach,
       for (final e in schalter.entries) e.key: ?e.value,
     });
   }
@@ -1089,6 +1113,7 @@ class PosDeviceSettings {
       // alles andere fehlt still (der Server sendet es so nie).
       drawerId: isPosOptionalId(raw['drawerId']) ? raw['drawerId'] as String : null,
       cartWidth: _wahlOptional(raw, 'cartWidth', PosCartWidth.values, fremd),
+      keepScreenOn: _wahlOptional(raw, 'keepScreenOn', PosKeepScreenOn.values, fremd),
       printerHint: raw['printerHint'] is bool ? raw['printerHint'] as bool : null,
       terminalIp: _text(g['terminalIp'], s.terminalIp),
       terminalPort: _ganz(g, 'terminalPort', 1, 65535, s.terminalPort, fremd),
@@ -1124,6 +1149,7 @@ class PosDeviceSettings {
         'drawerAutoOpen': drawerAutoOpen.value,
         'drawerId': ?drawerId,
         'cartWidth': ?cartWidth?.value,
+        'keepScreenOn': ?keepScreenOn?.value,
         'printerHint': ?printerHint,
         'terminalIp': terminalIp,
         'terminalPort': terminalPort,
@@ -1305,6 +1331,7 @@ final Map<String, List<Object>> posDeviceValues = Map.unmodifiable({
   'terminalVia': _werte(PosTerminalVia.values),
   'terminalType': _werte(PosTerminalType.values),
   'cartWidth': _werte(PosCartWidth.values),
+  'keepScreenOn': _werte(PosKeepScreenOn.values),
 });
 
 List<Object> _werte(List<PosSettingValue> werte) => List.unmodifiable([for (final w in werte) w.value]);
@@ -1439,6 +1466,7 @@ const Map<String, Map<String, String>> legacyValues = {
   'watermark': {'aus': 'off', 'anmeldung': 'login', 'ueberall': 'everywhere'},
   'watermarkSide': {'links': 'left', 'mitte': 'center', 'rechts': 'right'},
   'cartWidth': {'schmal': 'narrow', 'mittel': 'medium', 'breit': 'wide'},
+  'keepScreenOn': {'immer': 'always', 'angemeldet': 'signed_in', 'nie': 'never'},
   'categoryPosition': {'oben': 'top', 'links': 'left'},
   'drawerAutoOpen': {'bar': 'cash', 'immer': 'always', 'nie': 'never'},
   'layout': {'rechts': 'right', 'links': 'left', 'vollbild': 'fullscreen'},
@@ -1557,7 +1585,7 @@ List<PosDiscountPreset>? _vorlagenLesen(Object? wert) {
 bool _sicherGanz(Object? w) => w is num && w == w.truncateToDouble() && w.abs() <= 9007199254740991;
 
 /// Optionale Geraete-Einstellungen mit Wertemenge (`POS_DEVICE_OPTIONAL_CHOICES`).
-const List<String> posDeviceOptionalChoices = ['cartWidth'];
+const List<String> posDeviceOptionalChoices = ['cartWidth', 'keepScreenOn'];
 
 /// Wirksame Trinkgeld-Arten: die gespeicherten, sonst alle drei
 /// (Zwilling von `posTipKinds`).
@@ -1577,6 +1605,10 @@ PosTipKind posTipStart(PosBusinessSettings? business) {
 
 /// Wirksame Breite der rechten Spalte; ohne Angabe schmal (`posCartWidth`).
 PosCartWidth posCartWidth(PosDeviceSettings? device) => device?.cartWidth ?? PosCartWidth.narrow;
+
+/// Wirksame Einstellung „Bildschirm wach“; ohne Angabe
+/// [PosKeepScreenOn.signedIn] (Zwilling von `posKeepScreenOn`).
+PosKeepScreenOn posKeepScreenOn(PosDeviceSettings? device) => device?.keepScreenOn ?? PosKeepScreenOn.signedIn;
 
 /// Hinweis „Drucker antwortet nicht“ an den Druckknoepfen an? Fehlt die
 /// Einstellung, gilt ja (Zwilling von `posPrinterHint`).

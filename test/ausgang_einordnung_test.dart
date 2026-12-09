@@ -155,6 +155,9 @@ const Set<String> _wiederholbar = {
   'reportMyTerminalAddress',
   // Laufende Fassung melden (npm 1.39.0): dieselbe Kennung noch einmal schreibt nichts (`written: false`).
   'reportMyRegisterClient',
+  // Verbindungsprotokoll (npm 1.48.0, 'repeatable'): bucht nichts und verfaellt nach 30 Tagen; eine Wiederholung
+  // zeigt Ereignisse hoechstens doppelt.
+  'reportRegisterConnectionLog',
   'requestTerminalCode',
   // Loest nur die feste Zuordnung eines Geraets (npm 1.33.0); nur dem Namen nach bekannt.
   'unfixTerminal',

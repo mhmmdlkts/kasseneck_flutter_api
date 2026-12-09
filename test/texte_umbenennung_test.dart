@@ -65,6 +65,8 @@ const _gekuerztNach10 = {
 
 const _nach10 = (
   messages: {
+    // Hinweiszeile bei schlechtem Netz (npm 1.48.0)
+    'network.offline_retrying',
     'network.outcome_unknown', 'server.connection_disturbed', 'server.response_unreadable',
     'codetable.question', 'codetable.instruction', 'codetable.question_hint', 'codetable.instruction_none',
     'cancellation.input_rejected',
@@ -180,6 +182,8 @@ const _nach10 = (
     'delivery.code_learned',
   },
   labels: {
+    // Bildschirm wach halten (npm 1.48.0)
+    'settings.keep_screen_on', 'settings.keep_screen_on_always', 'settings.keep_screen_on_signed_in', 'settings.keep_screen_on_never',
     'register.device_unnamed', 'login.locked_seconds', 'split.remaining_with_rounding',
     'codetable.title', 'codetable.reference', 'codetable.replacement_note', 'codetable.missing',
     'codetable.print_again', 'codetable.not_checked', 'codetable.check', 'codetable.current',

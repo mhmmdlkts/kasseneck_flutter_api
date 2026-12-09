@@ -173,6 +173,8 @@ abstract final class Aufrufe {
   static const reportMyTerminalAddress = 'reportMyTerminalAddress';
   // Laufende Fassung der Kasse still melden (npm 1.39.0, Ausweis des Geraets): nur ueber den Kassenweg.
   static const reportMyRegisterClient = 'reportMyRegisterClient';
+  // Verbindungsprotokoll der Kasse (npm 1.48.0, Kassen-Sitzung): nur ueber den Kassenweg.
+  static const reportRegisterConnectionLog = 'reportRegisterConnectionLog';
   // Kartenterminal-Zugang zentral (KasseneckApi, nur /v3 mit api_key).
   static const registerTerminalDevice = 'registerTerminalDevice';
   static const getTerminalAccess = 'getTerminalAccess';
@@ -345,6 +347,7 @@ abstract final class Aufrufe {
     getMyTipBalance,
     reportMyTerminalAddress,
     reportMyRegisterClient,
+    reportRegisterConnectionLog,
     registerTerminalDevice,
     getTerminalAccess,
     claimTerminal,

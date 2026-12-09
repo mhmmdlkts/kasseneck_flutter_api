@@ -9,10 +9,12 @@ import '../kasse/pfand.dart' show CashRegisterDeposit;
 import '../v3.dart';
 import 'fehler.dart';
 import 'transport.dart';
+import 'verbindung.dart';
 
 export 'codes.dart';
 export 'fehler.dart';
 export 'transport.dart' show RegisterTransport, kRegisterBaseUrl;
+export 'verbindung.dart';
 
 /// Kopplung und Anmeldung eines Kassengeräts — der Zwilling von
 /// `register/pairing.ts` im JS-Paket `@kreiseck/kasseneck-api`.
@@ -1156,9 +1158,16 @@ class RegisterSessionClient {
   /// Die Sitzung lebt 90 Sekunden; erneuert wird alle 30. Ist sie beendet oder
   /// übernommen, antwortet das Backend fachlich („Sitzung beendet — bitte neu
   /// anmelden.") — dann hilft nur eine neue Anmeldung.
-  Future<int> renewRegisterSession() async {
+  ///
+  /// [resume] (seit 11.39.0, nur unter `/api/v3`): ist die Sitzung nur
+  /// abgelaufen, weil das Netz weg war, setzt das Backend sie fort, solange
+  /// niemand sie übernommen hat, der Platz frei ist und die letzte Verlängerung
+  /// höchstens 12 Stunden her ist. Sonst kommt `session_expired`,
+  /// `session_ended` oder `cashregister_in_use` (mit `deviceLabel` und
+  /// `takeoverAllowed` wie bei der Anmeldung).
+  Future<int> renewRegisterSession({bool resume = false}) async {
     const name = Aufrufe.renewRegisterSession;
-    final daten = await transport.call(name);
+    final daten = await transport.call(name, params: {if (resume) 'resume': true});
     final bis = daten['expiresAt'];
     if (bis is! int) {
       // Ohne brauchbaren Ablaufzeitpunkt weiß die Kasse nicht, wann sie das
@@ -1170,4 +1179,20 @@ class RegisterSessionClient {
 
   /// Sitzung beenden (Abmelden am Tresen).
   Future<void> endRegisterSession() => transport.call(Aufrufe.endRegisterSession);
+
+  /// Verbindungsprotokoll senden (seit 11.39.0, nur unter `/api/v3`). Ohne
+  /// Sitzung am Gerät antwortet der Server `session_ended`, ein
+  /// Inhaber-Zugang bekommt `register_user_only`. Eine Wiederholung nach
+  /// verlorener Antwort zeigt die Ereignisse höchstens doppelt; gebucht wird
+  /// nichts.
+  Future<ConnectionLogResult> reportRegisterConnectionLog(ConnectionLogReport report) async {
+    const name = Aufrufe.reportRegisterConnectionLog;
+    final daten = await transport.call(name, params: report.toJson());
+    final angenommen = daten['accepted'];
+    final verworfen = daten['dropped'];
+    if (angenommen is! int || verworfen is! int) {
+      throw const KasseneckValidationError(name, 'Antwort enthaelt keine Zahlen (data.accepted/data.dropped)', 'response');
+    }
+    return ConnectionLogResult(accepted: angenommen, dropped: verworfen);
+  }
 }
