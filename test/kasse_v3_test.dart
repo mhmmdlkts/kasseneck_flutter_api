@@ -92,6 +92,9 @@ const _kasseninfo = ['getRegisterInspectionInfo'];
 /// geprueft wird nur, dass der Code des Vertrags ankommt.
 const _connect = ['reportConnectState'];
 
+/// Verbindungsprotokoll der Kasse (11.39.0, npm 1.48.0): Kassen-Sitzung, nur ueber den Kassenweg.
+const _verbindung = ['reportRegisterConnectionLog'];
+
 /// Leergut-Codes lernen und lesen (Pfand & Leergut, npm 1.32.0): Recht `depositReturn`.
 const _leergut = ['learnMyLeergutCode', 'listMyLeergutCodes'];
 
@@ -343,10 +346,21 @@ Future<_Lauf?> _rufe(String endpunkt, Map<String, dynamic> fall) async {
           geo: _geo(p['geo']),
         );
       case 'renewRegisterSession':
-        return RegisterSessionClient.fromTransport(transport).renewRegisterSession();
+        return RegisterSessionClient.fromTransport(transport).renewRegisterSessionResult(resume: p['resume'] == true);
       case 'endRegisterSession':
         await RegisterSessionClient.fromTransport(transport).endRegisterSession();
         return true;
+      case 'reportRegisterConnectionLog':
+        // Ohne Kopf oder mit `events` als Objekt: ConnectionLogReport verlangt beides schon im Typ.
+        final ereignisse = p['events'];
+        if (p['appVersion'] is! String || p['platform'] is! String || ereignisse is! List) throw const _NichtDarstellbar();
+        return RegisterSessionClient.fromTransport(transport).reportRegisterConnectionLog(ConnectionLogReport(
+          appVersion: p['appVersion'] as String,
+          platform: p['platform'] as String,
+          osVersion: p['osVersion'] as String?,
+          model: p['model'] as String?,
+          events: [for (final e in ereignisse) ConnectionLogEvent.fromJson((e as Map).cast())],
+        ));
       case 'listMyCashregisters':
         return belege.cashregisters();
       case 'generateFullReceiptId':
@@ -829,15 +843,15 @@ void main() {
       }
     });
 
-    test('alle 77 Endpunkte des Vertrags sind abgedeckt (Belegwelt in receipt_v3_test)', () {
+    test('alle 78 Endpunkte des Vertrags sind abgedeckt (Belegwelt in receipt_v3_test)', () {
       final hier = {
         ..._anmeldung, ..._kassenAufrufe, ..._weitere, ..._inventur, ..._lieferung, ..._schicht, ..._gutschein,
-        ..._ausgaben, ..._dep, ..._kasseninfo, ..._connect, ..._leergut, ..._kartenleser,
+        ..._ausgaben, ..._dep, ..._kasseninfo, ..._connect, ..._leergut, ..._kartenleser, ..._verbindung,
       };
       // 55 seit reportMyTerminalAddress und reportMyRegisterClient (npm 1.39.0), 68 seit den dreizehn
       // Kartenleser-Aufrufen (SumUp Solo, npm 1.43.0), 69 seit getCardSdkToken (Tap to Pay, npm 1.45.0),
-      // 77 seit den acht Aufrufen der Lieferungen (npm 1.47.0).
-      expect((_vertrag['calls']['pos'] as List), hasLength(77));
+      // 77 seit den acht Aufrufen der Lieferungen (npm 1.47.0), 78 seit dem Verbindungsprotokoll (npm 1.48.0).
+      expect((_vertrag['calls']['pos'] as List), hasLength(78));
       final belegwelt = {'listMyReceipts', 'getReceipt', 'sendReceiptEmail'};
       expect({...hier, ...belegwelt}, (_vertrag['calls']['pos'] as List).toSet());
     });
@@ -1512,7 +1526,9 @@ void main() {
         'registerUserLogin.user': (RegisterUser.fields, const {}),
         'registerPinLogin': (RegisterUserSession.fields, const {}),
         'registerPinLogin.user': (RegisterUser.fields, const {}),
-        'renewRegisterSession': (const {'expiresAt'}, const {}),
+        // resumed nur, wenn das Backend fortgesetzt hat (resume_success).
+        'renewRegisterSession': (RegisterSessionRenewal.fields, const {'resumed'}),
+        'reportRegisterConnectionLog': (const {'accepted', 'dropped'}, const {}),
         'listMyCashregisters': (const {'cashregisters'}, const {}),
         'listMyCashregisters.cashregisters[]': (CashregisterEntry.fields, const {'stockLocationId', 'autoLogout'}),
         'listMyCashregisters.cashregisters[].onboarding': (CashregisterOnboarding.fields, const {}),
@@ -1599,7 +1615,7 @@ void main() {
           }
         }
 
-        for (final ep in [..._anmeldung, ..._kassenAufrufe, ..._kartenleser, 'listMyCashregisters', 'generateFullReceiptId']) {
+        for (final ep in [..._anmeldung, ..._kassenAufrufe, ..._kartenleser, ..._verbindung, 'listMyCashregisters', 'generateFullReceiptId']) {
           if (ohneModell.contains(ep) || einstellungen.contains(ep)) continue;
           for (final f in _faelle(ep).where((f) => f['response']['status'] == 'success')) {
             lauf(ep, f['response']['data']);

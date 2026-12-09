@@ -310,6 +310,41 @@ class KasseneckHttpError implements Exception {
       '${outcome == ErrorOutcome.unknown ? ' [Ausgang unklar]' : ''}';
 }
 
+/// TLS- und Zertifikatsausnahmen (Typname, `causeType`).
+const Set<String> _tlsUrsachen = {'HandshakeException', 'TlsException', 'CertificateException'};
+
+/// Codes des Rands (`errorCodes.edge` ohne `validation`) und `route_missing`
+/// (HTML statt Backend): die Anfrage blieb vor dem Handler.
+const Set<String> _randCodes = {'not_found', 'internal_translation_error', 'dialect_mismatch', 'response_translation_failed', 'route_missing'};
+
+/// Klasse eines gescheiterten Aufrufs fuer das Verbindungsprotokoll der Kasse
+/// (`reportRegisterConnectionLog`, Feld `errorClass`); Zwilling von
+/// `connectionErrorClass` im npm-Paket. Liest nur Art, Grund und Code des
+/// Fehlers, nie Meldungstexte.
+///
+/// - [KasseneckHttpError] mit Grund [KasseneckHttpError.reasonTimeout] →
+///   `timeout`; mit [KasseneckHttpError.reasonNetwork] und TLS-Ursache
+///   (`HandshakeException`, `TlsException`, `CertificateException`) → `tls`,
+///   sonst `no_connection`; jeder andere Grund → `http_<Status>`.
+/// - [KasseneckApiError] mit einem Code des Rands → `edge`.
+/// - alles andere → `other`.
+///
+/// Anders als im npm-Paket gibt es hier kein `dns` (eine fehlgeschlagene
+/// Namensaufloesung ist wie jede andere eine `SocketException`, und die
+/// Meldung wird nie gelesen) und kein `token` (wirft der Token-Geber, kommt
+/// seine eigene Ausnahme durch; die Kasse ordnet sie selbst ein).
+String connectionErrorClass(Object error) {
+  if (error is KasseneckHttpError) {
+    if (error.reason == KasseneckHttpError.reasonTimeout) return 'timeout';
+    if (error.reason == KasseneckHttpError.reasonNetwork) {
+      return _tlsUrsachen.contains(error.causeType) ? 'tls' : 'no_connection';
+    }
+    return 'http_${error.statusCode}';
+  }
+  if (error is KasseneckApiError && _randCodes.contains(error.code)) return 'edge';
+  return 'other';
+}
+
 /// Liest die Erfolgsantwort eines **wirkenden** Aufrufs (Beleg, Storno,
 /// Kartenbelastung). Scheitert das Lesen (fehlender Beleg, fehlender Bezug,
 /// unbrauchbares Feld oder ein Laufzeitfehler beim Umwandeln), hat der Server

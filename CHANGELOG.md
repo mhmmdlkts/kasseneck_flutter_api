@@ -1,3 +1,14 @@
+## 11.39.0 (2026-12-09)
+
+Twin of `@kreiseck/kasseneck-api` `1.48.0`: the register on a bad network (backend spec 2026-12-08-kasse-sitzung-netz). A register with a weak connection lost its session after 90 seconds without contact and threw the staff out, although nobody had taken the seat; there was also no record of the connection on site. Additive; every existing call, receipt and text behaves as before.
+
+- **Resume a session:** `RegisterSessionClient.renewRegisterSession(resume: true)` sends `resume: true`. Under `/api/v3` the server continues a session that only expired, as long as nobody took it over, the seat is free and the last renewal is at most 12 hours old. Otherwise `session_expired`, `session_ended`, or `cashregister_in_use` with `deviceLabel` and `takeoverAllowed` as at login. Without the flag nothing is sent. `renewRegisterSession` still returns only the expiry; `renewRegisterSessionResult(resume:)` returns `RegisterSessionRenewal` (`expiresAt`, `resumed`), where `resumed` is `true` only if the server sent exactly `true` – a missing or odd value never fails the renewal.
+- **Connection log:** `RegisterSessionClient.reportRegisterConnectionLog(ConnectionLogReport)` (register path only) returns `ConnectionLogResult` (`accepted`, `dropped`). `ConnectionLogEvent` carries the fields of the contract; `connectionLogKinds` lists the kinds. The call is not an unknown-outcome call: a retry after a lost answer shows events at most twice and books nothing.
+- **`connectionErrorClass(error)`** gives the log's `errorClass`: `timeout`, `tls` (`HandshakeException`, `TlsException`, `CertificateException`), `no_connection`, `http_<status>`, `edge` (a code of the server's edge or `route_missing`), otherwise `other`. Unlike npm there is no `dns` (a failed name lookup is a `SocketException` like any other, and the message is never read) and no `token` (an exception of the token provider comes through as it is; the register classifies it).
+- **Keep the screen on:** `PosKeepScreenOn` (`always`, `signedIn` → `signed_in`, `never`), `PosDeviceSettings.keepScreenOn` (optional like `cartWidth`, `null` removes it in `merge`), `posKeepScreenOn(device)` with default `signedIn`, `posDeviceOptionalChoices` and `posDeviceValues` extended.
+- **Texts** `network.offline_retrying` and `settings.keep_screen_on*` in the catalogue, generated from the contract (`posTextsVersion` 1.48.0).
+- **Contract copy** at npm `1.48.0` (`zwillinge.yaml`); `calls.pos` now 78.
+
 ## 11.38.0 (2026-12-08)
 
 Twin of `@kreiseck/kasseneck-api` `1.47.0`: inbound deliveries, counting incoming goods against the expected delivery (backend spec 2026-12-07-lager-einkauf-design, keck#1149), on the inventory API and at the register. Additive; every existing call, receipt and text behaves as before. The contract copy was pulled from a local tarball of npm `1.47.0`, which is not published yet; `tool/zwillinge.sh pruefen` against the registry follows the publication.

@@ -1,17 +1,18 @@
 // ERZEUGT aus test/fixtures/vertrag/pos-texts.json
-// (@kreiseck/kasseneck-api 1.47.0). Nicht von Hand aendern;
+// (@kreiseck/kasseneck-api 1.48.0). Nicht von Hand aendern;
 // neu erzeugen: dart run tool/texte_erzeugen.dart
 // dart format off
 
 part of 'texte.dart';
 
 /// Version des Vertrags, aus dem dieser Katalog erzeugt ist.
-const String posTextsVersion = '1.47.0';
+const String posTextsVersion = '1.48.0';
 
 /// Was die Kasse selbst sagt: ein Satz je Schluessel (`bereich.name`), gleich wie im Web.
 const Map<String, PosText> posMessages = {
   'network.no_connection': PosText('Keine Verbindung zum Server. Bitte die Internetverbindung prüfen und erneut versuchen.'),
   'network.timeout': PosText('Der Server antwortet nicht. Bitte die Internetverbindung prüfen und erneut versuchen.'),
+  'network.offline_retrying': PosText('Keine Verbindung – die Kasse versucht es weiter.'),
   'network.outcome_unknown': PosText('Der Server hat nicht geantwortet, der Vorgang kann trotzdem gebucht sein. Bitte vor einem neuen Versuch prüfen, ob der letzte Vorgang schon gebucht ist.'),
   'server.unexpected': PosText('Der Server hat unerwartet geantwortet (HTTP {status}). Bitte den Support verständigen.', placeholders: ['status']),
   'server.connection_disturbed': PosText('Die Verbindung zum Kassenserver ist gestört. Bitte kurz warten und erneut versuchen.'),
@@ -1007,6 +1008,10 @@ const Map<String, PosText> posLabels = {
   'settings.cart_width_narrow': PosText('Schmal'),
   'settings.cart_width_medium': PosText('Mittel'),
   'settings.cart_width_wide': PosText('Breit'),
+  'settings.keep_screen_on': PosText('Bildschirm wach'),
+  'settings.keep_screen_on_always': PosText('Immer'),
+  'settings.keep_screen_on_signed_in': PosText('Wenn angemeldet'),
+  'settings.keep_screen_on_never': PosText('Nie'),
   'shift_receipt.opening_not_counted': PosText('Anfang übernommen, nicht gezählt'),
   'shift_receipt.interim_count': PosText('Zwischenzählung'),
   'shift_receipt.counted_before_payout': PosText('Gezählt'),

@@ -9,10 +9,12 @@ import '../kasse/pfand.dart' show CashRegisterDeposit;
 import '../v3.dart';
 import 'fehler.dart';
 import 'transport.dart';
+import 'verbindung.dart';
 
 export 'codes.dart';
 export 'fehler.dart';
 export 'transport.dart' show RegisterTransport, kRegisterBaseUrl;
+export 'verbindung.dart';
 
 /// Kopplung und Anmeldung eines Kassengeräts — der Zwilling von
 /// `register/pairing.ts` im JS-Paket `@kreiseck/kasseneck-api`.
@@ -1122,6 +1124,29 @@ String _text(Object? wert) => wert is String ? wert : '';
 ///
 /// Sie führen keine eigenen Parameter — welche Sitzung gemeint ist, steht im
 /// Ausweis, den der [RegisterTransport] anlegt.
+/// Ergebnis von [RegisterSessionClient.renewRegisterSessionResult].
+class RegisterSessionRenewal {
+  const RegisterSessionRenewal({required this.expiresAt, required this.resumed});
+
+  /// Felder der Antwort, die dieses Modell liest.
+  static const Set<String> fields = {'expiresAt', 'resumed'};
+
+  /// Neuer Ablaufzeitpunkt (Millisekunden seit 1970).
+  final int expiresAt;
+
+  /// `true`, wenn das Backend eine schon abgelaufene Sitzung fortgesetzt hat (nur mit `resume`).
+  final bool resumed;
+
+  @override
+  bool operator ==(Object other) => other is RegisterSessionRenewal && other.expiresAt == expiresAt && other.resumed == resumed;
+
+  @override
+  int get hashCode => Object.hash(expiresAt, resumed);
+
+  @override
+  String toString() => 'RegisterSessionRenewal(expiresAt: $expiresAt, resumed: $resumed)';
+}
+
 class RegisterSessionClient {
   RegisterSessionClient({
     required Future<String?> Function() idToken,
@@ -1156,18 +1181,50 @@ class RegisterSessionClient {
   /// Die Sitzung lebt 90 Sekunden; erneuert wird alle 30. Ist sie beendet oder
   /// übernommen, antwortet das Backend fachlich („Sitzung beendet — bitte neu
   /// anmelden.") — dann hilft nur eine neue Anmeldung.
-  Future<int> renewRegisterSession() async {
+  ///
+  /// [resume] (seit 11.39.0, nur unter `/api/v3`): ist die Sitzung nur
+  /// abgelaufen, weil das Netz weg war, setzt das Backend sie fort, solange
+  /// niemand sie übernommen hat, der Platz frei ist und die letzte Verlängerung
+  /// höchstens 12 Stunden her ist. Sonst kommt `session_expired`,
+  /// `session_ended` oder `cashregister_in_use` (mit `deviceLabel` und
+  /// `takeoverAllowed` wie bei der Anmeldung). Wer wissen will, ob
+  /// fortgesetzt wurde, nimmt [renewRegisterSessionResult].
+  Future<int> renewRegisterSession({bool resume = false}) async =>
+      (await renewRegisterSessionResult(resume: resume)).expiresAt;
+
+  /// Wie [renewRegisterSession], liefert aber auch, ob das Backend die Sitzung
+  /// fortgesetzt hat (`resumed`, seit 11.39.0). Fehlt das Feld oder ist es
+  /// nicht `true`, gilt die Verlängerung als gewöhnlich — nie als Fehler: die
+  /// Verlängerung ist der Aufruf, der auch an einer harmlosen
+  /// Vertragsänderung nicht scheitern darf.
+  Future<RegisterSessionRenewal> renewRegisterSessionResult({bool resume = false}) async {
     const name = Aufrufe.renewRegisterSession;
-    final daten = await transport.call(name);
+    final daten = await transport.call(name, params: {if (resume) 'resume': true});
     final bis = daten['expiresAt'];
     if (bis is! int) {
       // Ohne brauchbaren Ablaufzeitpunkt weiß die Kasse nicht, wann sie das
       // nächste Mal erneuern muss — das ist ein Antwortfehler, kein Erfolg.
       throw const KasseneckValidationError(name, 'Antwort enthaelt keinen Ablaufzeitpunkt (data.expiresAt fehlt)', 'response');
     }
-    return bis;
+    return RegisterSessionRenewal(expiresAt: bis, resumed: daten['resumed'] == true);
   }
 
   /// Sitzung beenden (Abmelden am Tresen).
   Future<void> endRegisterSession() => transport.call(Aufrufe.endRegisterSession);
+
+  /// Verbindungsprotokoll senden (seit 11.39.0, nur unter `/api/v3`). Ohne
+  /// Sitzung am Gerät antwortet der Server `session_ended`, ein
+  /// Inhaber-Zugang bekommt `register_user_only`. Eine Wiederholung nach
+  /// verlorener Antwort zeigt die Ereignisse höchstens doppelt; gebucht wird
+  /// nichts.
+  Future<ConnectionLogResult> reportRegisterConnectionLog(ConnectionLogReport report) async {
+    const name = Aufrufe.reportRegisterConnectionLog;
+    final daten = await transport.call(name, params: report.toJson());
+    final angenommen = daten['accepted'];
+    final verworfen = daten['dropped'];
+    if (angenommen is! int || verworfen is! int) {
+      throw const KasseneckValidationError(name, 'Antwort enthaelt keine Zahlen (data.accepted/data.dropped)', 'response');
+    }
+    return ConnectionLogResult(accepted: angenommen, dropped: verworfen);
+  }
 }
