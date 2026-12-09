@@ -1124,6 +1124,29 @@ String _text(Object? wert) => wert is String ? wert : '';
 ///
 /// Sie führen keine eigenen Parameter — welche Sitzung gemeint ist, steht im
 /// Ausweis, den der [RegisterTransport] anlegt.
+/// Ergebnis von [RegisterSessionClient.renewRegisterSessionResult].
+class RegisterSessionRenewal {
+  const RegisterSessionRenewal({required this.expiresAt, required this.resumed});
+
+  /// Felder der Antwort, die dieses Modell liest.
+  static const Set<String> fields = {'expiresAt', 'resumed'};
+
+  /// Neuer Ablaufzeitpunkt (Millisekunden seit 1970).
+  final int expiresAt;
+
+  /// `true`, wenn das Backend eine schon abgelaufene Sitzung fortgesetzt hat (nur mit `resume`).
+  final bool resumed;
+
+  @override
+  bool operator ==(Object other) => other is RegisterSessionRenewal && other.expiresAt == expiresAt && other.resumed == resumed;
+
+  @override
+  int get hashCode => Object.hash(expiresAt, resumed);
+
+  @override
+  String toString() => 'RegisterSessionRenewal(expiresAt: $expiresAt, resumed: $resumed)';
+}
+
 class RegisterSessionClient {
   RegisterSessionClient({
     required Future<String?> Function() idToken,
@@ -1164,8 +1187,17 @@ class RegisterSessionClient {
   /// niemand sie übernommen hat, der Platz frei ist und die letzte Verlängerung
   /// höchstens 12 Stunden her ist. Sonst kommt `session_expired`,
   /// `session_ended` oder `cashregister_in_use` (mit `deviceLabel` und
-  /// `takeoverAllowed` wie bei der Anmeldung).
-  Future<int> renewRegisterSession({bool resume = false}) async {
+  /// `takeoverAllowed` wie bei der Anmeldung). Wer wissen will, ob
+  /// fortgesetzt wurde, nimmt [renewRegisterSessionResult].
+  Future<int> renewRegisterSession({bool resume = false}) async =>
+      (await renewRegisterSessionResult(resume: resume)).expiresAt;
+
+  /// Wie [renewRegisterSession], liefert aber auch, ob das Backend die Sitzung
+  /// fortgesetzt hat (`resumed`, seit 11.39.0). Fehlt das Feld oder ist es
+  /// nicht `true`, gilt die Verlängerung als gewöhnlich — nie als Fehler: die
+  /// Verlängerung ist der Aufruf, der auch an einer harmlosen
+  /// Vertragsänderung nicht scheitern darf.
+  Future<RegisterSessionRenewal> renewRegisterSessionResult({bool resume = false}) async {
     const name = Aufrufe.renewRegisterSession;
     final daten = await transport.call(name, params: {if (resume) 'resume': true});
     final bis = daten['expiresAt'];
@@ -1174,7 +1206,7 @@ class RegisterSessionClient {
       // nächste Mal erneuern muss — das ist ein Antwortfehler, kein Erfolg.
       throw const KasseneckValidationError(name, 'Antwort enthaelt keinen Ablaufzeitpunkt (data.expiresAt fehlt)', 'response');
     }
-    return bis;
+    return RegisterSessionRenewal(expiresAt: bis, resumed: daten['resumed'] == true);
   }
 
   /// Sitzung beenden (Abmelden am Tresen).

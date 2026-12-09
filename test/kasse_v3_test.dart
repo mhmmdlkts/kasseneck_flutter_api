@@ -346,7 +346,7 @@ Future<_Lauf?> _rufe(String endpunkt, Map<String, dynamic> fall) async {
           geo: _geo(p['geo']),
         );
       case 'renewRegisterSession':
-        return RegisterSessionClient.fromTransport(transport).renewRegisterSession();
+        return RegisterSessionClient.fromTransport(transport).renewRegisterSessionResult(resume: p['resume'] == true);
       case 'endRegisterSession':
         await RegisterSessionClient.fromTransport(transport).endRegisterSession();
         return true;
@@ -1526,7 +1526,8 @@ void main() {
         'registerUserLogin.user': (RegisterUser.fields, const {}),
         'registerPinLogin': (RegisterUserSession.fields, const {}),
         'registerPinLogin.user': (RegisterUser.fields, const {}),
-        'renewRegisterSession': (const {'expiresAt'}, const {}),
+        // resumed nur, wenn das Backend fortgesetzt hat (resume_success).
+        'renewRegisterSession': (RegisterSessionRenewal.fields, const {'resumed'}),
         'reportRegisterConnectionLog': (const {'accepted', 'dropped'}, const {}),
         'listMyCashregisters': (const {'cashregisters'}, const {}),
         'listMyCashregisters.cashregisters[]': (CashregisterEntry.fields, const {'stockLocationId', 'autoLogout'}),

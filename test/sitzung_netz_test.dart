@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -44,6 +45,32 @@ void main() {
     final ohne = clientWith({'status': 'success', 'data': {'expiresAt': 1776000090000}});
     await ohne.client.renewRegisterSession();
     expect(params(ohne.log.single), {'cashregisterId': 'KASSE1'});
+  });
+
+  test('renewRegisterSessionResult liest expiresAt und resumed aus dem Vertrag; renewRegisterSession bleibt bei der Zahl', () async {
+    final faelle = ((jsonDecode(File('test/fixtures/vertrag/v3/antworten/kasse.json').readAsStringSync()) as Map)['endpoints']
+        as Map)['renewRegisterSession']['cases'] as List;
+    Map<String, dynamic> antwort(String fall) =>
+        ((faelle.firstWhere((c) => (c as Map)['case'] == fall) as Map)['response'] as Map).cast<String, dynamic>();
+
+    final fortgesetzt = antwort('resume_success');
+    final bis = (fortgesetzt['data'] as Map)['expiresAt'] as int;
+    final mit = clientWith(fortgesetzt);
+    expect(await mit.client.renewRegisterSessionResult(resume: true), RegisterSessionRenewal(expiresAt: bis, resumed: true));
+    expect(params(mit.log.single), {'resume': true, 'cashregisterId': 'KASSE1'});
+
+    final einfach = antwort('success');
+    final bisEinfach = (einfach['data'] as Map)['expiresAt'] as int;
+    expect(await clientWith(einfach).client.renewRegisterSessionResult(),
+        RegisterSessionRenewal(expiresAt: bisEinfach, resumed: false));
+    // Ein unerwarteter Wert macht aus der Verlängerung keinen Fehler: nur true zählt als fortgesetzt.
+    final krumm = clientWith({'status': 'success', 'data': {'expiresAt': bisEinfach, 'resumed': 'ja'}});
+    expect(await krumm.client.renewRegisterSessionResult(), RegisterSessionRenewal(expiresAt: bisEinfach, resumed: false));
+    expect(await clientWith(fortgesetzt).client.renewRegisterSession(resume: true), bis);
+    await expectLater(
+      clientWith({'status': 'success', 'data': {'resumed': true}}).client.renewRegisterSessionResult(resume: true),
+      throwsA(isA<KasseneckValidationError>()),
+    );
   });
 
   test('reportRegisterConnectionLog schickt events und liest accepted/dropped', () async {

@@ -89,9 +89,9 @@ final Set<String> woerter = _liste('''
   range raster rasters rate rated rates ratio raw read readable ready
   reason reasons recalculated receipt receipts receive received recipient recipients record redeem
   redeemed reduced reference refresh refund refunded refunds register registered registration rejected
-  rejects related release released remaining remove removed render renew replacement replayed report
+  rejects related release released remaining remove removed render renew renewal replacement replayed report
   reports request requested required requirement requirements reservation reservations reserved reset resolve restock
-  resolved resolving response result results retries retry return revenue reversal reverse
+  resolved resolving response result results resumed retries retry return revenue reversal reverse
   reversed right risk rotate row rows rule rules ruleset run safely sale saturation
   save scale scales scan scanned scheme schemes scope scopes screen search seconds
   secret seen select selected selection self sell sellable send sent september sequence serial server
