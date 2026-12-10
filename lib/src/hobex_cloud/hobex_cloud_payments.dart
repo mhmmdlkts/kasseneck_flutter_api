@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../kasseneck_api.dart';
+import '../hobex_hps/response_codes.dart' show HpsCodes;
 
 /// Ergebnis einer Cloud-Kartenzahlung. Traegt IMMER die Kennung, damit der
 /// Ausgang spaeter noch geklaert werden kann.
@@ -188,6 +189,11 @@ class HobexCloudPayments {
   /// vorhandener, nicht-leerer `responseCode` ungleich `'0'` fuehrt zu
   /// [CardPaymentOutcome.declined]. Ein fehlender Code heisst "laeuft noch",
   /// nicht "abgelehnt".
+  ///
+  /// Verglichen wird in der Schreibweise von [HpsCodes.normalize], wie im
+  /// HPS-Weg: hobex nennt "0" und "00" als Erfolg (Rundschreiben Dezember
+  /// 2026), und ein wortwoertlicher Vergleich machte aus "00" eine Ablehnung
+  /// -- also "nichts belastet" fuer eine belastete Karte.
   HobexCloudResult? _fromReceipt(
     HobexReceipt? receipt,
     String id,
@@ -196,7 +202,7 @@ class HobexCloudPayments {
     if (receipt == null) return null;
     final code = receipt.responseCode;
     if (code.isEmpty) return null;
-    final approved = code == '0';
+    final approved = HpsCodes.normalize(code) == '0';
     steps.add(approved ? 'Hobex: genehmigt' : 'Hobex: abgelehnt ($code)');
     _emit(HpsEventKind.resolved, steps.last, id);
     return HobexCloudResult(
