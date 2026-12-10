@@ -1057,7 +1057,9 @@ void main() {
 
       final rechnung = IssueInvoiceRequest(
         idempotencyKey: 'k', customerId: 'c', taxScheme: 'normal', reverseChargeReason: 'construction', priceMode: 'net',
-        serviceStart: '2026-10-01', serviceEnd: '2026-10-02', paymentTermDays: 14, orderReference: 'o', intro: 'i', note: 'n',
+        serviceStart: '2026-10-01', serviceEnd: '2026-10-02', paymentTermDays: 14, orderReference: 'o',
+        deliveryAddress: const DeliveryAddressInput(name: 'h', street: 's', houseNumber: '1', zip: '1010', city: 'c', country: 'AT'),
+        intro: 'i', note: 'n',
         paymentReference: 'p', girocode: true, tracking: true, items: const [voll], metadata: const {'a': 'b'}, language: 'de',
         brandId: 'b', stockLocationId: 's', payment: const PaymentInput(method: 'card'), dryRun: false,
         acceptVatIdRisk: true,
@@ -1067,6 +1069,96 @@ void main() {
           idempotencyKey: 'k', invoiceId: 'i', reason: 'return', note: 'n', returnDisposition: 'restock', items: [gutschriftVoll]);
       expect(gutschrift.toJson().keys.toSet(), felder(anfrage('createCreditNote')));
       expect(felder(anfrage('cancelInvoice')), {'idempotencyKey', 'invoiceId', 'reason', 'note', 'returnDisposition'});
+    });
+  });
+
+  group('Lieferadresse (Vertrag 1.49.0)', () {
+    const hafen = DeliveryAddressInput(name: 'Baustelle Hafen', street: 'Hafenstraße', houseNumber: '3', zip: '4020', city: 'Linz', country: 'AT');
+    const anfrage = IssueInvoiceRequest(
+      idempotencyKey: 'kornblum-rechnung-7',
+      priceMode: 'net',
+      serviceStart: '2026-12-10',
+      items: [InvoiceItemInput(description: 'Roggenbrot', quantity: 2, unitPriceCents: 450, vatRate: 10)],
+    );
+
+    test('issueInvoice: ohne Angabe kein Schlüssel, mit Adresse das Objekt, noDeliveryAddress schickt null', () async {
+      final (:api, :log) = _apiMit([for (var i = 0; i < 3; i++) _erfolg({'invoice': _rechnung, 'replayed': false})]);
+      await api.issueInvoice(anfrage);
+      await api.issueInvoice(IssueInvoiceRequest(
+        idempotencyKey: 'kornblum-rechnung-8', priceMode: 'net', serviceStart: '2026-12-10', items: anfrage.items, deliveryAddress: hafen,
+      ));
+      await api.issueInvoice(IssueInvoiceRequest(
+        idempotencyKey: 'kornblum-rechnung-9', priceMode: 'net', serviceStart: '2026-12-10', items: anfrage.items, noDeliveryAddress: true,
+      ));
+      expect(_params(log[0]).containsKey('deliveryAddress'), isFalse, reason: 'ohne Angabe nimmt der Server den Standard des Kunden');
+      expect(_params(log[1])['deliveryAddress'], {
+        'name': 'Baustelle Hafen', 'street': 'Hafenstraße', 'houseNumber': '3', 'zip': '4020', 'city': 'Linz', 'country': 'AT',
+      });
+      expect(_params(log[2]).containsKey('deliveryAddress'), isTrue);
+      expect(_params(log[2])['deliveryAddress'], isNull);
+    });
+
+    test('IssueInvoiceRequest.fromJson unterscheidet fehlend und null', () {
+      final basis = anfrage.toJson();
+      expect(IssueInvoiceRequest.fromJson(basis).noDeliveryAddress, isFalse);
+      final ohne = IssueInvoiceRequest.fromJson({...basis, 'deliveryAddress': null});
+      expect((ohne.noDeliveryAddress, ohne.deliveryAddress), (true, null));
+      expect(ohne.toJson()['deliveryAddress'], isNull);
+      expect(ohne.toJson().containsKey('deliveryAddress'), isTrue);
+      final mit = IssueInvoiceRequest.fromJson({...basis, 'deliveryAddress': hafen.toJson()});
+      expect(mit.toJson()['deliveryAddress'], hafen.toJson());
+    });
+
+    test('Rechnung und Probelauf lesen deliveryAddress, fehlende Unterfelder als null', () async {
+      final adresse = {'name': null, 'street': 'Hafenstraße', 'houseNumber': null, 'zip': '4020', 'city': 'Linz', 'country': 'AT'};
+      final (:api, log: _) = _apiMit([
+        _erfolg({'invoice': {..._rechnung, 'deliveryAddress': adresse}, 'replayed': false}),
+        _erfolg({'invoice': {..._rechnung, 'deliveryAddress': null}, 'replayed': false}),
+      ]);
+      final mit = (await api.issueInvoice(anfrage)).invoice.deliveryAddress;
+      expect((mit?.street, mit?.zip, mit?.city, mit?.country, mit?.name, mit?.houseNumber),
+          ('Hafenstraße', '4020', 'Linz', 'AT', null, null));
+      expect((await api.issueInvoice(anfrage)).invoice.deliveryAddress, isNull);
+    });
+
+    test('createCustomer schickt die Liste, der Kunde liest sie mit id und isDefault', () async {
+      final kunde = {
+        'id': 'k7', 'type': 'company', 'name': 'Bäckerei Kornblum', 'country': 'AT',
+        'deliveryAddresses': [
+          {'id': 'la1', 'name': 'Filiale', 'street': 'Hauptplatz', 'houseNumber': '1', 'zip': '4020', 'city': 'Linz', 'country': 'AT', 'isDefault': true},
+          {'id': null, 'name': null, 'street': 'Lager', 'houseNumber': null, 'zip': '4030', 'city': 'Linz', 'country': 'AT', 'isDefault': false},
+        ],
+      };
+      final (:api, :log) = _apiMit([_erfolg({'customer': kunde}), _erfolg({'customer': {...kunde, 'deliveryAddresses': []}})]);
+      final angelegt = await api.createCustomer(
+        const CustomerInput(type: 'company', name: 'Bäckerei Kornblum', country: 'AT', deliveryAddresses: [
+          CustomerDeliveryAddressInput(name: 'Filiale', street: 'Hauptplatz', houseNumber: '1', zip: '4020', city: 'Linz', country: 'AT', isDefault: true),
+          CustomerDeliveryAddressInput(street: 'Lager', zip: '4030', city: 'Linz', country: 'AT'),
+        ]),
+        idempotencyKey: 'kornblum-kunde',
+      );
+      expect((_params(log[0])['customer'] as Map)['deliveryAddresses'], [
+        {'name': 'Filiale', 'street': 'Hauptplatz', 'houseNumber': '1', 'zip': '4020', 'city': 'Linz', 'country': 'AT', 'isDefault': true},
+        {'street': 'Lager', 'zip': '4030', 'city': 'Linz', 'country': 'AT'},
+      ]);
+      expect(angelegt.deliveryAddresses.map((e) => (e.id, e.street, e.isDefault)).toList(),
+          [('la1', 'Hauptplatz', true), (null, 'Lager', false)]);
+      final geleert = await api.updateCustomer('k7', {'deliveryAddresses': null});
+      expect(_params(log[1]), {'customerId': 'k7', 'customer': {'deliveryAddresses': null}});
+      expect(geleert.deliveryAddresses, isEmpty);
+    });
+
+    test('ein Kunde ohne deliveryAddresses (Altbestand, /v1) liest als leere Liste', () {
+      expect(Customer.fromJson(const {'id': 'k1', 'type': 'private', 'name': 'Mirela Weinzierl', 'country': 'AT'}).deliveryAddresses, isEmpty);
+    });
+
+    test('der Schema-Eintrag erlaubt null an der Rechnung und am Kunden', () {
+      final schema = _json('test/fixtures/vertrag/invoice-api.schema.json');
+      Map anfrage(String aufruf) => ((schema['endpoints'] as Map)[aufruf] as Map)['request'] as Map;
+      expect(((anfrage('issueInvoice')['properties'] as Map)['deliveryAddress'] as Map)['type'], ['object', 'null']);
+      final kunde = ((anfrage('createCustomer')['properties'] as Map)['customer'] as Map)['properties'] as Map;
+      expect((kunde['deliveryAddresses'] as Map)['type'], ['array', 'null']);
+      expect(invoiceErrorCodes.last, 'invalid_delivery_address');
     });
   });
 
@@ -1153,14 +1245,14 @@ void main() {
 
     test('neue Codes hinten, in der Reihenfolge des Backends', () {
       final n = invoiceErrorCodes.length;
-      expect(invoiceErrorCodes.sublist(n - 21, n - 19), ['einvoice_unavailable', 'amount_too_large']);
-      expect(invoiceErrorCodes.sublist(n - 19, n - 17), ['vat_id_invalid', 'vat_id_check_pending']);
-      expect(invoiceErrorCodes.sublist(n - 17, n - 14),
+      expect(invoiceErrorCodes.sublist(n - 22, n - 20), ['einvoice_unavailable', 'amount_too_large']);
+      expect(invoiceErrorCodes.sublist(n - 20, n - 18), ['vat_id_invalid', 'vat_id_check_pending']);
+      expect(invoiceErrorCodes.sublist(n - 18, n - 15),
           ['reservation_not_found', 'reservation_mismatch', 'reservation_not_active']);
       // 11.7 (npm 1.16.0): Rechnungsnummer schon vergeben, hinter den Reservierungen.
-      expect(invoiceErrorCodes[n - 14], 'invoice_number_taken');
+      expect(invoiceErrorCodes[n - 15], 'invoice_number_taken');
       // 11.27 (npm 1.36.0): Pfand an Positionen, hinten angehaengt.
-      expect(invoiceErrorCodes.sublist(n - 13, n - 8), [
+      expect(invoiceErrorCodes.sublist(n - 14, n - 9), [
         'deposit_not_enabled',
         'deposit_type_not_found',
         'deposit_set_by_server',
@@ -1168,9 +1260,9 @@ void main() {
         'invalid_deposit',
       ]);
       // 11.29 (npm 1.38.0): Kassenbeleg der Barzahlung noch nicht fertig, hinten angehaengt.
-      expect(invoiceErrorCodes[n - 8], 'cash_receipt_pending');
+      expect(invoiceErrorCodes[n - 9], 'cash_receipt_pending');
       // 11.36 (npm 1.45.0): USt anderer Laender je Position (Stufe 1a), hinten angehaengt.
-      expect(invoiceErrorCodes.sublist(n - 7), [
+      expect(invoiceErrorCodes.sublist(n - 8, n - 1), [
         'vat_country_not_supported',
         'vat_country_not_registered',
         'vat_rate_date_not_covered',
@@ -1179,6 +1271,8 @@ void main() {
         'mixed_tax_scheme',
         'customer_address_required',
       ]);
+      // 11.40 (npm 1.49.0): Lieferadresse an Kunde und Rechnung, hinten angehaengt.
+      expect(invoiceErrorCodes.last, 'invalid_delivery_address');
       expect(invoiceNoticeCodes.last, 'reservation_expired');
       for (final code in invoiceNoticeCodes) {
         expect(invoiceErrorCodes, isNot(contains(code)), reason: code);

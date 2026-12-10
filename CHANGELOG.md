@@ -1,3 +1,11 @@
+## 11.40.0 (2026-12-10)
+
+Delivery addresses on customers and invoices, twin of npm 1.49.0 (backend keck#1164). Reason: goods often go to a building site or branch rather than to the billing address, and the invoice has to say where. Additive and only under `/v3`; nothing existing changes.
+
+- **Invoice:** `IssueInvoiceRequest.deliveryAddress` (`DeliveryAddressInput`: `name`, `street`, `houseNumber`, `zip`, `city`, `country`). Without it the server uses the customer's default. `noDeliveryAddress: true` sends `deliveryAddress: null`, so the invoice gets none even when the customer has a default; a separate flag because `null` in a Dart field cannot tell "not given" from "none". `fromJson` keeps that difference. `Invoice.deliveryAddress` and `InvoicePreview.deliveryAddress` (`DeliveryAddress`, missing subfields as `null`, country never missing); a credit note carries the one of its invoice.
+- **Customer:** `CustomerInput.deliveryAddresses` (`CustomerDeliveryAddressInput` with optional `id` and `isDefault`, at most 50, at most one default) replaces the stored list; an empty list clears it. `updateCustomer` takes a map, so `{'deliveryAddresses': null}` clears it as well. `Customer.deliveryAddresses` is always a list (`CustomerDeliveryAddress` with `id` and `isDefault`), empty for customers read without it.
+- **Contract 1.49.0:** `invoiceErrorCodes` gains `invalid_delivery_address` at the end; `Invoice.fields` and `InvoicePreview.fields` gain `deliveryAddress`, with `DeliveryAddress.fields` for the nested object. Copy of the npm contract, text catalog and character-set layout follow 1.49.0.
+
 ## 11.39.2 (2026-12-10)
 
 Fix in the hobex cloud card payment (`HobexCloudPayments`), Dart only; npm has no counterpart.

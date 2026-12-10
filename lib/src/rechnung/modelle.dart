@@ -69,6 +69,156 @@ void _setzen(Map<String, dynamic> ziel, String feld, Object? wert) {
 
 // ---- Kunden ---------------------------------------------------------------------
 
+/// Lieferadresse, wie das Fremdsystem sie schickt (seit 11.40, Vertrag 1.49.0,
+/// nur `/v3`). Ob die PLZ zum Land passt, prueft der Server:
+/// `invalid_delivery_address` mit `errors` je Unterfeld.
+class DeliveryAddressInput {
+  const DeliveryAddressInput({
+    required this.street,
+    required this.zip,
+    required this.city,
+    required this.country,
+    this.name,
+    this.houseNumber,
+  });
+
+  factory DeliveryAddressInput.fromJson(Map<String, dynamic> j) => DeliveryAddressInput(
+        name: _text(j, 'name'),
+        street: _pflicht<String>(j, 'street'),
+        houseNumber: _text(j, 'houseNumber'),
+        zip: _pflicht<String>(j, 'zip'),
+        city: _pflicht<String>(j, 'city'),
+        country: _pflicht<String>(j, 'country'),
+      );
+
+  /// Empfaenger an der Lieferadresse, z. B. eine Baustelle oder Filiale.
+  final String? name;
+  final String street;
+  final String? houseNumber;
+  final String zip;
+  final String city;
+
+  /// ISO-3166-Alpha-2, z. B. `AT`.
+  final String country;
+
+  Map<String, dynamic> toJson() {
+    final j = <String, dynamic>{};
+    _setzen(j, 'name', name);
+    j['street'] = street;
+    _setzen(j, 'houseNumber', houseNumber);
+    j['zip'] = zip;
+    j['city'] = city;
+    j['country'] = country;
+    return j;
+  }
+}
+
+/// Eintrag der Lieferadressen am Kunden ([CustomerInput.deliveryAddresses]).
+class CustomerDeliveryAddressInput extends DeliveryAddressInput {
+  const CustomerDeliveryAddressInput({
+    required super.street,
+    required super.zip,
+    required super.city,
+    required super.country,
+    super.name,
+    super.houseNumber,
+    this.id,
+    this.isDefault,
+  });
+
+  factory CustomerDeliveryAddressInput.fromJson(Map<String, dynamic> j) => CustomerDeliveryAddressInput(
+        id: _text(j, 'id'),
+        name: _text(j, 'name'),
+        street: _pflicht<String>(j, 'street'),
+        houseNumber: _text(j, 'houseNumber'),
+        zip: _pflicht<String>(j, 'zip'),
+        city: _pflicht<String>(j, 'city'),
+        country: _pflicht<String>(j, 'country'),
+        isDefault: j['isDefault'] is bool ? j['isDefault'] as bool : null,
+      );
+
+  /// Kennung des Eintrags; fehlt sie, vergibt der Server eine.
+  final String? id;
+
+  /// Der Standard fuer neue Rechnungen ohne Lieferadresse; hoechstens einer.
+  final bool? isDefault;
+
+  @override
+  Map<String, dynamic> toJson() {
+    final j = <String, dynamic>{};
+    _setzen(j, 'id', id);
+    j.addAll(super.toJson());
+    _setzen(j, 'isDefault', isDefault);
+    return j;
+  }
+}
+
+/// Lieferadresse in Antworten: alle Unterfelder, fehlende als `null`; das
+/// Land fehlt nie (ohne Angabe `AT`).
+class DeliveryAddress {
+  const DeliveryAddress({
+    required this.country,
+    this.name,
+    this.street,
+    this.houseNumber,
+    this.zip,
+    this.city,
+  });
+
+  factory DeliveryAddress.fromJson(Map<String, dynamic> j) => DeliveryAddress(
+        name: _text(j, 'name'),
+        street: _text(j, 'street'),
+        houseNumber: _text(j, 'houseNumber'),
+        zip: _text(j, 'zip'),
+        city: _text(j, 'city'),
+        country: _text(j, 'country') ?? 'AT',
+      );
+
+  /// Die Felder einer Lieferadresse in Antworten.
+  static const fields = {'name', 'street', 'houseNumber', 'zip', 'city', 'country'};
+
+  final String? name;
+  final String? street;
+  final String? houseNumber;
+  final String? zip;
+  final String? city;
+  final String country;
+}
+
+/// Gespeicherte Lieferadresse des Kunden ([Customer.deliveryAddresses]).
+class CustomerDeliveryAddress extends DeliveryAddress {
+  const CustomerDeliveryAddress({
+    required super.country,
+    super.name,
+    super.street,
+    super.houseNumber,
+    super.zip,
+    super.city,
+    this.id,
+    this.isDefault = false,
+  });
+
+  factory CustomerDeliveryAddress.fromJson(Map<String, dynamic> j) => CustomerDeliveryAddress(
+        id: _text(j, 'id'),
+        name: _text(j, 'name'),
+        street: _text(j, 'street'),
+        houseNumber: _text(j, 'houseNumber'),
+        zip: _text(j, 'zip'),
+        city: _text(j, 'city'),
+        country: _text(j, 'country') ?? 'AT',
+        isDefault: j['isDefault'] == true,
+      );
+
+  /// Die Felder eines Eintrags in [Customer.deliveryAddresses].
+  static const fields = {'id', ...DeliveryAddress.fields, 'isDefault'};
+
+  /// Kennung des Eintrags; `null` nur bei Altbestand ohne Kennung.
+  final String? id;
+
+  /// Der Standard des Kunden; hoechstens ein Eintrag.
+  final bool isDefault;
+}
+
 class CustomerInput {
   const CustomerInput({
     required this.type,
@@ -87,6 +237,7 @@ class CustomerInput {
     this.note,
     this.externalId,
     this.language,
+    this.deliveryAddresses,
   });
 
   factory CustomerInput.fromJson(Map<String, dynamic> j) => CustomerInput(
@@ -106,6 +257,9 @@ class CustomerInput {
         note: _text(j, 'note'),
         externalId: _text(j, 'externalId'),
         language: _text(j, 'language'),
+        deliveryAddresses: j['deliveryAddresses'] is List
+            ? [for (final e in _liste(j, 'deliveryAddresses')) CustomerDeliveryAddressInput.fromJson(e)]
+            : null,
       );
 
   /// `private` oder `company`.
@@ -136,6 +290,11 @@ class CustomerInput {
   /// Sprache der Rechnungen an diesen Kunden (`de`/`en`); fehlt = `de`.
   final String? language;
 
+  /// Seit 11.40: die ganze Liste der Lieferadressen (hoechstens 50). Ersetzt
+  /// die gespeicherte; eine leere Liste leert sie, `null` schickt nichts.
+  /// Beim Aendern (`updateCustomer`) leert auch `{'deliveryAddresses': null}`.
+  final List<CustomerDeliveryAddressInput>? deliveryAddresses;
+
   Map<String, dynamic> toJson() {
     final j = <String, dynamic>{'type': type, 'name': name, 'country': country};
     _setzen(j, 'legalForm', legalForm);
@@ -151,6 +310,7 @@ class CustomerInput {
     _setzen(j, 'note', note);
     _setzen(j, 'externalId', externalId);
     _setzen(j, 'language', language);
+    _setzen(j, 'deliveryAddresses', deliveryAddresses?.map((e) => e.toJson()).toList());
     return j;
   }
 }
@@ -174,6 +334,7 @@ class Customer {
     this.note,
     this.externalId,
     this.language = 'de',
+    this.deliveryAddresses = const [],
     this.createdAt,
     this.updatedAt,
   });
@@ -196,6 +357,9 @@ class Customer {
         note: _text(j, 'note'),
         externalId: _text(j, 'externalId'),
         language: _text(j, 'language') == 'en' ? 'en' : 'de',
+        deliveryAddresses: j['deliveryAddresses'] is List
+            ? [for (final e in _liste(j, 'deliveryAddresses')) CustomerDeliveryAddress.fromJson(e)]
+            : const [],
         createdAt: _text(j, 'createdAt'),
         updatedAt: _text(j, 'updatedAt'),
       );
@@ -219,6 +383,9 @@ class Customer {
 
   /// Sprache der Rechnungen an diesen Kunden; fehlt = `de`.
   final String language;
+
+  /// Gespeicherte Lieferadressen (seit 11.40); ohne Angabe leer.
+  final List<CustomerDeliveryAddress> deliveryAddresses;
   final String? createdAt;
   final String? updatedAt;
 }
@@ -593,6 +760,8 @@ class IssueInvoiceRequest {
     this.serviceEnd,
     this.paymentTermDays,
     this.orderReference,
+    this.deliveryAddress,
+    this.noDeliveryAddress = false,
     this.intro,
     this.note,
     this.paymentReference,
@@ -605,7 +774,8 @@ class IssueInvoiceRequest {
     this.payment,
     this.dryRun,
     this.acceptVatIdRisk,
-  });
+  }) : assert(!noDeliveryAddress || deliveryAddress == null,
+            'noDeliveryAddress und deliveryAddress schliessen einander aus');
 
   factory IssueInvoiceRequest.fromJson(Map<String, dynamic> j) => IssueInvoiceRequest(
         idempotencyKey: _pflicht<String>(j, 'idempotencyKey'),
@@ -618,6 +788,8 @@ class IssueInvoiceRequest {
         serviceEnd: _text(j, 'serviceEnd'),
         paymentTermDays: _ganz(j, 'paymentTermDays'),
         orderReference: _text(j, 'orderReference'),
+        deliveryAddress: j['deliveryAddress'] is Map ? DeliveryAddressInput.fromJson(_alsObjekt(j['deliveryAddress'] as Map)) : null,
+        noDeliveryAddress: j.containsKey('deliveryAddress') && j['deliveryAddress'] == null,
         intro: _text(j, 'intro'),
         note: _text(j, 'note'),
         paymentReference: _text(j, 'paymentReference'),
@@ -650,6 +822,15 @@ class IssueInvoiceRequest {
   final String? serviceEnd;
   final int? paymentTermDays;
   final String? orderReference;
+
+  /// Seit 11.40: Lieferadresse dieser Rechnung. Ohne Angabe nimmt der Server
+  /// den Standard des Kunden; gleich der Rechnungsanschrift verwirft er sie.
+  final DeliveryAddressInput? deliveryAddress;
+
+  /// `true` schickt `deliveryAddress: null`: die Rechnung bekommt keine
+  /// Lieferadresse, auch wenn der Kunde einen Standard hat. Ein eigenes Feld,
+  /// weil `null` in [deliveryAddress] "nicht angegeben" heisst.
+  final bool noDeliveryAddress;
   final String? intro;
   final String? note;
   final String? paymentReference;
@@ -704,6 +885,11 @@ class IssueInvoiceRequest {
     _setzen(j, 'serviceEnd', serviceEnd);
     _setzen(j, 'paymentTermDays', paymentTermDays);
     _setzen(j, 'orderReference', orderReference);
+    if (noDeliveryAddress) {
+      j['deliveryAddress'] = null;
+    } else {
+      _setzen(j, 'deliveryAddress', deliveryAddress?.toJson());
+    }
     _setzen(j, 'intro', intro);
     _setzen(j, 'note', note);
     _setzen(j, 'paymentReference', paymentReference);
@@ -1148,10 +1334,12 @@ class Invoice {
     this.finalizedAt,
     this.vatIdProof,
     this.vatIdRisk,
+    this.deliveryAddress,
   });
 
   factory Invoice.fromJson(Map<String, dynamic> j) {
     final einvoice = _objektOderNull(j, 'einvoice');
+    final lieferadresse = _objektOderNull(j, 'deliveryAddress');
     final nachweis = _objektOderNull(j, 'vatIdProof');
     final risiko = _objektOderNull(j, 'vatIdRisk');
     final metadaten = j['metadata'];
@@ -1201,12 +1389,13 @@ class Invoice {
       finalizedAt: _text(j, 'finalizedAt'),
       vatIdProof: nachweis != null ? InvoiceVatIdProof.fromJson(nachweis) : null,
       vatIdRisk: risiko != null ? InvoiceVatIdRisk.fromJson(risiko) : null,
+      deliveryAddress: lieferadresse != null ? DeliveryAddress.fromJson(lieferadresse) : null,
     );
   }
 
   /// Die Felder in Listen und Ausstell-Antworten.
   static const fields = {
-    'id', 'number', 'docType', 'status', 'invoiceDate', 'dueDate', 'customerId', 'totals', 'einvoice', 'statusUrl',
+    'id', 'number', 'docType', 'status', 'invoiceDate', 'dueDate', 'customerId', 'deliveryAddress', 'totals', 'einvoice', 'statusUrl',
     'statusPassword', 'metadata', 'language', 'brand', 'paidCents', 'openCents', 'vatIdProof', 'vatIdRisk',
   };
 
@@ -1257,6 +1446,10 @@ class Invoice {
   /// Ohne Ergebnis der UID-Pruefung mit [IssueInvoiceRequest.acceptVatIdRisk]
   /// ausgestellt; sonst `null`.
   final InvoiceVatIdRisk? vatIdRisk;
+
+  /// Beim Ausstellen eingefrorene Lieferadresse (seit 11.40); eine Gutschrift
+  /// traegt die ihrer Rechnung. Ohne Lieferadresse `null`.
+  final DeliveryAddress? deliveryAddress;
 
   // Detail (nur `getInvoice`)
 
@@ -1530,11 +1723,13 @@ class InvoicePreview {
     this.brandId,
     this.brandName,
     this.einvoice,
+    this.deliveryAddress,
   });
 
   factory InvoicePreview.fromJson(Map<String, dynamic> j) {
     final brand = _objektOderNull(j, 'brand');
     final einvoice = _objektOderNull(j, 'einvoice');
+    final lieferadresse = _objektOderNull(j, 'deliveryAddress');
     return InvoicePreview(
       docType: _pflicht<String>(j, 'docType'),
       invoiceDate: _pflicht<String>(j, 'invoiceDate'),
@@ -1550,11 +1745,12 @@ class InvoicePreview {
       brandId: brand != null && brand['id'] is String ? brand['id'] as String : null,
       brandName: brand != null && brand['name'] is String ? brand['name'] as String : null,
       einvoice: einvoice != null ? EInvoiceStatus.fromJson(einvoice) : null,
+      deliveryAddress: lieferadresse != null ? DeliveryAddress.fromJson(lieferadresse) : null,
     );
   }
 
   static const fields = {
-    'docType', 'invoiceDate', 'dueDate', 'customerId', 'taxScheme', 'taxSchemeReason', 'reverseChargeReason',
+    'docType', 'invoiceDate', 'dueDate', 'customerId', 'deliveryAddress', 'taxScheme', 'taxSchemeReason', 'reverseChargeReason',
     'taxCountry', 'priceMode', 'totals', 'language', 'brand', 'einvoice',
   };
 
@@ -1565,6 +1761,9 @@ class InvoicePreview {
   final String invoiceDate;
   final String? dueDate;
   final String? customerId;
+
+  /// Die Lieferadresse, die die Rechnung truege (seit 11.40).
+  final DeliveryAddress? deliveryAddress;
 
   /// Der abgeleitete Steuerfall ([taxSchemes]).
   final String taxScheme;
