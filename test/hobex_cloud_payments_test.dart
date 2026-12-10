@@ -130,6 +130,22 @@ void main() {
       expect(callCount(), 1, reason: 'muss beim direkten Erfolg reichen');
     });
 
+    // hobex (Rundschreiben an die Integrationspartner, Dezember 2026): "0"
+    // UND "00" sind Erfolg. Als Ablehnung gelesen, meldete "00" einer
+    // belasteten Karte "nichts belastet, Wiederholung gefahrlos".
+    test('Ergebniscode "00" -> approved, nicht declined', () async {
+      final (:api, :callCount) = apiWith([
+        () => http.Response(
+            '{"status":"success","data":${receiptJson(responseCode: '00', transactionId: 'TX-1b')}}',
+            200, headers: const {'kasseneck-api-version': 'v3'}),
+      ]);
+      final res =
+          await cloudPaymentsFor(api).pay(transactionId: 'TX-1b', amount: 25);
+      expect(res.outcome, CardPaymentOutcome.approved);
+      expect(res.mayRetrySafely, isFalse);
+      expect(callCount(), 1);
+    });
+
     test('Abbruch, danach sagt der Status genehmigt -> approved', () async {
       final (:api, :callCount) = apiWith([
         () => throw Exception('Verbindung weg'),

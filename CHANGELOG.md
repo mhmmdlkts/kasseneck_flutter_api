@@ -1,3 +1,9 @@
+## 11.39.1 (2026-12-10)
+
+Fix in the hobex cloud card payment (`HobexCloudPayments`), Dart only; npm has no counterpart (`hobexPay` there decides nothing about the code).
+
+- **`"00"` is approved, not declined.** hobex asked all integration partners in December 2026 to treat exactly `"0"` and `"00"` as a successful transaction and every other code as not successful. `HobexCloudPayments` compared the code literally with `'0'`, so a `"00"` became `declined` with `mayRetrySafely == true`, which tells the till that nothing was charged and a retry is safe, for a card that was charged. The code is now compared in the spelling of `HpsCodes.normalize`, the same rule `TransactionResponse.fromJson` already applies on the HPS path (`"00"` and `"0000"` are `"0"`). Every other code behaves as before. No new public symbols.
+
 ## 11.39.0 (2026-12-09)
 
 Twin of `@kreiseck/kasseneck-api` `1.48.0`: the register on a bad network (backend spec 2026-12-08-kasse-sitzung-netz). A register with a weak connection lost its session after 90 seconds without contact and threw the staff out, although nobody had taken the seat; there was also no record of the connection on site. Additive; every existing call, receipt and text behaves as before.
