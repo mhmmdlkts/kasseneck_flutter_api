@@ -41,8 +41,9 @@ class HobexCloudResult {
 /// dort): eine Zahlung, deren Ausgang geklaert statt geraten wird, mit
 /// derselben eisernen Regel -- [CardPaymentOutcome.declined] entsteht nur aus
 /// einer positiven Aussage, hier also ausschliesslich aus einem vorhandenen
-/// Ergebniscode ungleich `'0'`. Ein Transportfehler, ein Zeitablauf oder eine
-/// Antwort ohne Ergebniscode fuehren NIE zu declined, sondern zu
+/// Ergebniscode von hobex ungleich `'0'` (im Beleg oder in der bestaetigten
+/// Ablehnung des Backends, siehe unten). Ein Transportfehler, ein Zeitablauf
+/// oder eine Antwort ohne Ergebniscode fuehren NIE zu declined, sondern zu
 /// [CardPaymentOutcome.unresolved]. Genau diese Vermischung von Nichtwissen
 /// und Aussage hat am 24.08.2026 eine durchgelaufene Zahlung als Fehlschlag
 /// gemeldet und den Kunden ein zweites Mal belastet.
@@ -61,6 +62,11 @@ class HobexCloudResult {
 /// signalisiert "kenne ich nicht" nicht ueber einen Ergebniscode, sondern
 /// ueber `null` aus [KasseneckApi.hobexGetStatus] -- siehe unten. Ein
 /// Ergebniscode der Cloud ungleich `'0'` ist also unverkuerzt eine Ablehnung.
+///
+/// Die zweite positive Quelle fuer [CardPaymentOutcome.declined] ist die
+/// Fehlerhuelle `card_payment_declined` aus `hobexPayApi`: das Backend vergibt
+/// sie nur, wenn hobex die Ablehnung auch im Status bestaetigt (siehe
+/// [_confirmedDecline]). Jede andere Fehlerhuelle loest die Klaerung aus.
 ///
 /// [KasseneckApi.hobexGetStatus] unterscheidet zwei Ausgaenge, die hier
 /// unterschiedlich behandelt werden (siehe deren Doc-Kommentar): `null`
@@ -165,6 +171,8 @@ class HobexCloudPayments {
         reference: reference,
       );
     } catch (e) {
+      final declined = _confirmedDecline(e, transactionId, steps);
+      if (declined != null) return declined;
       // Bewusst JEDE Ausnahme, nicht nur einen bestimmten Typ: ein
       // Server-Fehler, ein Netzabbruch oder ein unlesbarer Rumpf duerfen die
       // Klaerung nur ausloesen, niemals an pay() vorbei als Fehlschlag nach
@@ -185,10 +193,10 @@ class HobexCloudPayments {
 
   /// Ordnet einen gelesenen Beleg ein. `null`, wenn er nichts entscheidet.
   ///
-  /// Die eiserne Regel steht GENAU HIER und nirgends sonst: nur ein
-  /// vorhandener, nicht-leerer `responseCode` ungleich `'0'` fuehrt zu
-  /// [CardPaymentOutcome.declined]. Ein fehlender Code heisst "laeuft noch",
-  /// nicht "abgelehnt".
+  /// Die eiserne Regel fuer einen Beleg: nur ein vorhandener, nicht-leerer
+  /// `responseCode` ungleich `'0'` fuehrt zu [CardPaymentOutcome.declined].
+  /// Ein fehlender Code heisst "laeuft noch", nicht "abgelehnt". Die einzige
+  /// andere Quelle fuer declined ist [_confirmedDecline].
   ///
   /// Verglichen wird in der Schreibweise von [HpsCodes.normalize], wie im
   /// HPS-Weg: hobex nennt "0" und "00" als Erfolg (Rundschreiben Dezember
@@ -210,6 +218,39 @@ class HobexCloudPayments {
           approved ? CardPaymentOutcome.approved : CardPaymentOutcome.declined,
       transactionId: id,
       receipt: receipt,
+      steps: List<String>.unmodifiable(steps),
+    );
+  }
+
+  /// Die Ablehnung, die das Backend bestaetigt hat, oder `null`.
+  ///
+  /// Das Backend antwortet mit dem Code [_declinedCode] nur, wenn hobex die
+  /// Zahlung mit einem Ergebniscode ungleich "0"/"00" beantwortet UND die
+  /// Statusabfrage sie als gescheitert fuehrt (`state` "FAILED"). Erst beides
+  /// zusammen heisst "nichts belastet"; bis dahin endete eine schlichte
+  /// Ablehnung (etwa 8004) erst nach dem ganzen Budget als
+  /// [CardPaymentOutcome.unresolved], weil der Status-Endpunkt eine Ablehnung
+  /// nicht ausliefert.
+  ///
+  /// Ein [_declinedCode] ohne hobex-Code in den Details, oder mit "0"/"00",
+  /// entscheidet nichts: dann wird wie bei jeder anderen Fehlerhuelle
+  /// geklaert. Die rohe `hobexPay` liest denselben Code weiter als Ausgang
+  /// unklar (`isOutcomeUnknown`), denn er entsteht nicht vor dem Anbieter.
+  HobexCloudResult? _confirmedDecline(
+    Object error,
+    String id,
+    List<String> steps,
+  ) {
+    if (error is! KasseneckApiError || error.code != _declinedCode) return null;
+    final code = error.details['responseCode'];
+    if (code is! String || code.isEmpty || HpsCodes.normalize(code) == '0') {
+      return null;
+    }
+    steps.add('Hobex: abgelehnt ($code)');
+    _emit(HpsEventKind.resolved, steps.last, id);
+    return HobexCloudResult(
+      outcome: CardPaymentOutcome.declined,
+      transactionId: id,
       steps: List<String>.unmodifiable(steps),
     );
   }
@@ -325,6 +366,10 @@ class HobexCloudPayments {
     return call().timeout(left);
   }
 }
+
+/// Code des Backends fuer eine Ablehnung, die hobex doppelt bestaetigt hat
+/// (Zahlungsantwort und Status), siehe `HobexCloudPayments._confirmedDecline`.
+const String _declinedCode = 'card_payment_declined';
 
 /// Euro-Betrag in ganze Cent; ein Bruchteils-Cent oder ein Wert unter
 /// [mindestens] Cent ist ein Aufruffehler.
