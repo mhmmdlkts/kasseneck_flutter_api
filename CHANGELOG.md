@@ -1,3 +1,11 @@
+## 11.39.2 (2026-12-10)
+
+Fix in the hobex cloud card payment (`HobexCloudPayments`), Dart only; npm has no counterpart.
+
+- **A plain decline is `declined`, not `unresolved`.** Until now a declined card (for example hobex code 8004) ended as `unresolved` after the whole resolve budget: the backend answered the payment with an error envelope without a code, and the status endpoint does not return a failed transaction. The backend (`hobexPayApi`) now answers a decline with the code `card_payment_declined` and hobex's `responseCode` and `responseText` in `data`, but only when hobex confirms it twice: the payment answer carries a code other than `"0"`/`"00"`, and the status lists the transaction as `FAILED`. `HobexCloudPayments.pay` reads exactly that as `declined` (`mayRetrySafely == true`) without a status poll. Such a result has no `receipt` (`HobexCloudResult.receipt == null`); until now every `declined` carried one. The code without a hobex code in `data`, or with `"0"`/`"00"`, decides nothing and is resolved like every other error envelope.
+- The raw `hobexPay` is unchanged: `card_payment_declined` is not in `paymentCallRejectedCodes`, because it arises at the provider, not before it, so `isOutcomeUnknown` stays `true` for it. A decline that arrives after the client's own timeout is still `unresolved`: the status endpoint is unchanged.
+- No new public symbols.
+
 ## 11.39.1 (2026-12-10)
 
 Fix in the hobex cloud card payment (`HobexCloudPayments`), Dart only; npm has no counterpart (`hobexPay` there decides nothing about the code).

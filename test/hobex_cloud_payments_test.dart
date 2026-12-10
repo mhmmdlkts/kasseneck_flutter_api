@@ -183,6 +183,80 @@ void main() {
       expect(callCount(), 1);
     });
 
+    // Das Backend lehnt mit festem Code ab, wenn hobex die Zahlung mit einem
+    // Fehlercode beantwortet UND der Status sie als gescheitert fuehrt
+    // (state FAILED). Antwort wie am hobex-Simulator gemessen (8004).
+    String declinedEnvelope(Object? responseCode) => '{"status":"error",'
+        '"message":"Die Kartenzahlung wurde abgelehnt.",'
+        '"code":"card_payment_declined",'
+        '"data":{"code":"card_payment_declined",'
+        '${responseCode == null ? '' : '"responseCode":${responseCode is String ? '"$responseCode"' : responseCode},'}'
+        '"responseText":"Transaction cancelled by PinPad"}}';
+
+    test('bestaetigte Ablehnung (card_payment_declined, 8004) -> declined ohne Klaerung',
+        () async {
+      final (:api, :callCount) = apiWith([
+        () => http.Response(declinedEnvelope('8004'), 200,
+            headers: const {'kasseneck-api-version': 'v3'}),
+      ]);
+      final res =
+          await cloudPaymentsFor(api).pay(transactionId: 'TX-4d', amount: 99);
+      expect(res.outcome, CardPaymentOutcome.declined);
+      expect(res.mayRetrySafely, isTrue);
+      expect(res.transactionId, 'TX-4d');
+      expect(res.steps.last, 'Hobex: abgelehnt (8004)');
+      expect(res.receipt, isNull, reason: 'die Fehlerhuelle traegt keinen Beleg');
+      expect(callCount(), 1, reason: 'die Ablehnung ist bestaetigt, keine Statusabfrage');
+    });
+
+    test('card_payment_declined ohne hobex-Code -> weiter geklaert, nicht declined',
+        () async {
+      for (final code in <Object?>[null, '""', 8004]) {
+        final (:api, :callCount) = apiWith([
+          () => http.Response(declinedEnvelope(code == '""' ? '' : code), 200,
+              headers: const {'kasseneck-api-version': 'v3'}),
+          () => http.Response(
+              '{"status":"success","data":${receiptJson(responseCode: '0', transactionId: 'TX-4e')}}',
+              200, headers: const {'kasseneck-api-version': 'v3'}),
+        ]);
+        final res =
+            await cloudPaymentsFor(api).pay(transactionId: 'TX-4e', amount: 99);
+        expect(res.outcome, CardPaymentOutcome.approved, reason: 'Code: $code');
+        expect(callCount(), 2, reason: 'Code: $code');
+      }
+    });
+
+    test('card_payment_declined mit Code "0"/"00" (Widerspruch) -> weiter geklaert',
+        () async {
+      for (final code in ['0', '00']) {
+        final (:api, :callCount) = apiWith([
+          () => http.Response(declinedEnvelope(code), 200,
+              headers: const {'kasseneck-api-version': 'v3'}),
+          () => http.Response(
+              '{"status":"success","data":${receiptJson(responseCode: '0', transactionId: 'TX-4f')}}',
+              200, headers: const {'kasseneck-api-version': 'v3'}),
+        ]);
+        final res =
+            await cloudPaymentsFor(api).pay(transactionId: 'TX-4f', amount: 99);
+        expect(res.outcome, CardPaymentOutcome.approved, reason: 'Code: $code');
+        expect(callCount(), 2, reason: 'Code: $code');
+      }
+    });
+
+    test('Fehlerhuelle ohne Code -> weiter geklaert, nie declined', () async {
+      final (:api, :callCount) = apiWith([
+        () => http.Response(
+            '{"status":"error","message":"Error hobex details 2","data":null}',
+            200, headers: const {'kasseneck-api-version': 'v3'}),
+        () => http.Response('{"status":"success","data":{}}', 200,
+            headers: const {'kasseneck-api-version': 'v3'}),
+      ]);
+      final res = await cloudPaymentsFor(api, budget: const Duration(seconds: 5))
+          .pay(transactionId: 'TX-4g', amount: 99);
+      expect(res.outcome, CardPaymentOutcome.unresolved);
+      expect(callCount(), greaterThan(1));
+    });
+
     test('leerer Ergebniscode -> weiter geklaert, nicht declined', () async {
       // Ein "responseCode": "" ist kein Ergebniscode -- die isEmpty-Zeile in
       // _fromReceipt muss ihn wie einen fehlenden behandeln, sonst wird ein
