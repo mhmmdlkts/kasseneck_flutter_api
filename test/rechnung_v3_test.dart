@@ -218,6 +218,7 @@ void _rechnungssicht(Object? r, String pfad, {required bool detail}) {
   }
   _feldmenge(spur['einvoice'], EInvoiceStatus.fields, '$pfad.einvoice');
   _feldmenge(spur['brand'], Invoice.brandFields, '$pfad.brand');
+  _feldmenge(spur['deliveryAddress'], DeliveryAddress.fields, '$pfad.deliveryAddress');
   _feldmenge(spur['vatIdProof'], InvoiceVatIdProof.fields, '$pfad.vatIdProof');
   _feldmenge((spur['vatIdProof'] as _Spur?)?['supplyDateProof'], InvoiceSupplyDateProof.fields, '$pfad.vatIdProof.supplyDateProof');
   _feldmenge(spur['vatIdRisk'], InvoiceVatIdRisk.fields, '$pfad.vatIdRisk');
@@ -260,6 +261,7 @@ void _feldmengenDesFalls(Map<String, dynamic> fall) {
         }
         _feldmenge(v['einvoice'], EInvoiceStatus.fields, '$p.preview.einvoice');
         _feldmenge(v['brand'], Invoice.brandFields, '$p.preview.brand');
+        _feldmenge(v['deliveryAddress'], DeliveryAddress.fields, '$p.preview.deliveryAddress');
       } else {
         IssueResult.fromJson(d);
         _feldmenge(d, IssueResult.fields, p);

@@ -94,6 +94,9 @@ const List<String> invoiceErrorCodes = [
   'foreign_vat_kind_not_supported',
   'mixed_tax_scheme',
   'customer_address_required',
+  // Seit 11.40 (Vertrag 1.49.0): Lieferadresse an Kunde oder Rechnung unvollstaendig oder falsch,
+  // `errors` je Unterfeld. Hinten angehaengt.
+  'invalid_delivery_address',
 ];
 
 /// Fehlercodes, die nicht die Rechnung, sondern die Anfrage betreffen:
