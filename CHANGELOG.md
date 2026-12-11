@@ -1,3 +1,12 @@
+## 11.41.0 (2026-12-11)
+
+Department and attention line on customers, twin of npm 1.50.0 (backend spec 2026-12-11-rechnung-sprache-empfaenger). Reason: invoices to larger companies often have to name a department or a person ("z. H." / "Attn."), and until now that only fitted into the name or a free-text note. Additive and only under `/v3`; nothing existing changes.
+
+- `CustomerInput` takes `department` and `attention` (each up to 100 characters; a leading "z. H." or "Attn." in `attention` is dropped by the server). When updating, `{'department': null}` or an empty text clears the field.
+- `Customer` and `InvoiceRecipient` carry `department` and `attention` (`null` without one); the invoice keeps the values frozen at issue.
+- New error code `invalid_recipient` (with `errors` per field), appended at the end of `invoiceErrorCodes`.
+- Contract files 1.50.0 pulled from the npm package.
+
 ## 11.40.0 (2026-12-10)
 
 Delivery addresses on customers and invoices, twin of npm 1.49.0 (backend keck#1164). Reason: goods often go to a building site or branch rather than to the billing address, and the invoice has to say where. Additive and only under `/v3`; nothing existing changes.

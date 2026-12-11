@@ -35,7 +35,7 @@ final Set<String> woerter = _liste('''
   abort abortable aborted above accept accepted account acquirer action actions active add
   added address addresses affiliate after agent align all allocation allocations allowed allows always amount
   amounts and applies approval approved april area article articles as ask asks assert
-  assign at attempt attempts attribute attributes august auth authority authorization authorized auto availability available average background
+  assign at attempt attempts attention attribute attributes august auth authority authorization authorized auto availability available average background
   backoff bad bank banner barcode base batch before behavior below between binary bit
   bits blank block blocked blocks body bold bolt book bookable booking border both
   brand brands breakdown buckets budget build builder bundle business busy by
@@ -49,7 +49,7 @@ final Set<String> woerter = _liste('''
   connection consecutive consumed contains contrast copy correction cost costs count counter country covered
   create created credit currency cursor custom customer customers cut daily
   damaged danger dark data date day days deactivate debtor december decimal decimals
-  declined decommissioned default defaults defective delete deleted deliveries delivery delta denied density depth
+  declined decommissioned default defaults defective delete deleted deliveries delivery delta denied density department depth
   description detail details device devices diagnosis differs digits
   dimensions direct directory disabled discount discover discovered discovery
   container context deposit deposits derived filling learn learned match point premises returns reusable use usual
