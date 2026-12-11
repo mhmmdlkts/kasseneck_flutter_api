@@ -238,6 +238,8 @@ class CustomerInput {
     this.externalId,
     this.language,
     this.deliveryAddresses,
+    this.department,
+    this.attention,
   });
 
   factory CustomerInput.fromJson(Map<String, dynamic> j) => CustomerInput(
@@ -260,6 +262,8 @@ class CustomerInput {
         deliveryAddresses: j['deliveryAddresses'] is List
             ? [for (final e in _liste(j, 'deliveryAddresses')) CustomerDeliveryAddressInput.fromJson(e)]
             : null,
+        department: _text(j, 'department'),
+        attention: _text(j, 'attention'),
       );
 
   /// `private` oder `company`.
@@ -295,6 +299,15 @@ class CustomerInput {
   /// Beim Aendern (`updateCustomer`) leert auch `{'deliveryAddresses': null}`.
   final List<CustomerDeliveryAddressInput>? deliveryAddresses;
 
+  /// Seit 11.41: Abteilung, unter dem Namen gedruckt (hoechstens 100 Zeichen).
+  /// `null` schickt nichts; beim Aendern (`updateCustomer`) loescht
+  /// `{'department': null}` oder ein leerer Text.
+  final String? department;
+
+  /// Seit 11.41: Ansprechperson, gedruckt als „z. H. …" bzw. „Attn. …"
+  /// (hoechstens 100 Zeichen; ein mitgeschicktes „z. H." oder „Attn." entfaellt).
+  final String? attention;
+
   Map<String, dynamic> toJson() {
     final j = <String, dynamic>{'type': type, 'name': name, 'country': country};
     _setzen(j, 'legalForm', legalForm);
@@ -311,6 +324,8 @@ class CustomerInput {
     _setzen(j, 'externalId', externalId);
     _setzen(j, 'language', language);
     _setzen(j, 'deliveryAddresses', deliveryAddresses?.map((e) => e.toJson()).toList());
+    _setzen(j, 'department', department);
+    _setzen(j, 'attention', attention);
     return j;
   }
 }
@@ -335,6 +350,8 @@ class Customer {
     this.externalId,
     this.language = 'de',
     this.deliveryAddresses = const [],
+    this.department,
+    this.attention,
     this.createdAt,
     this.updatedAt,
   });
@@ -360,6 +377,8 @@ class Customer {
         deliveryAddresses: j['deliveryAddresses'] is List
             ? [for (final e in _liste(j, 'deliveryAddresses')) CustomerDeliveryAddress.fromJson(e)]
             : const [],
+        department: _text(j, 'department'),
+        attention: _text(j, 'attention'),
         createdAt: _text(j, 'createdAt'),
         updatedAt: _text(j, 'updatedAt'),
       );
@@ -386,6 +405,12 @@ class Customer {
 
   /// Gespeicherte Lieferadressen (seit 11.40); ohne Angabe leer.
   final List<CustomerDeliveryAddress> deliveryAddresses;
+
+  /// Abteilung (seit 11.41); ohne `null`.
+  final String? department;
+
+  /// Ansprechperson ohne „z. H." (seit 11.41); ohne `null`.
+  final String? attention;
   final String? createdAt;
   final String? updatedAt;
 }
@@ -1251,6 +1276,8 @@ class InvoiceRecipient {
     this.vatId,
     this.shortCode,
     this.email,
+    this.department,
+    this.attention,
   });
 
   factory InvoiceRecipient.fromJson(Map<String, dynamic> j) => InvoiceRecipient(
@@ -1265,10 +1292,13 @@ class InvoiceRecipient {
         shortCode: _text(j, 'shortCode'),
         email: _text(j, 'email'),
         isAuthority: j['isAuthority'] == true,
+        department: _text(j, 'department'),
+        attention: _text(j, 'attention'),
       );
 
   static const fields = {
     'name', 'type', 'street', 'houseNumber', 'zip', 'city', 'country', 'vatId', 'shortCode', 'email', 'isAuthority',
+    'department', 'attention',
   };
 
   final String name;
@@ -1288,6 +1318,12 @@ class InvoiceRecipient {
 
   /// Behörde: die Rechnung geht als E-Rechnung hinaus.
   final bool isAuthority;
+
+  /// Abteilung, beim Ausstellen eingefroren (seit 11.41); ohne `null`.
+  final String? department;
+
+  /// Ansprechperson ohne „z. H.", beim Ausstellen eingefroren (seit 11.41); ohne `null`.
+  final String? attention;
 }
 
 /// Eine Rechnung oder Gutschrift. Die Felder unter „Detail" liefert nur

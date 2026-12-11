@@ -97,6 +97,9 @@ const List<String> invoiceErrorCodes = [
   // Seit 11.40 (Vertrag 1.49.0): Lieferadresse an Kunde oder Rechnung unvollstaendig oder falsch,
   // `errors` je Unterfeld. Hinten angehaengt.
   'invalid_delivery_address',
+  // Seit 11.41 (Vertrag 1.50.0): Abteilung oder z. H. am Kunden falsch (`department`, `attention`),
+  // `errors` je Feld. Hinten angehaengt.
+  'invalid_recipient',
 ];
 
 /// Fehlercodes, die nicht die Rechnung, sondern die Anfrage betreffen:
