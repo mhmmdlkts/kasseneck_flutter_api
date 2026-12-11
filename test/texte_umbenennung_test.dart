@@ -65,6 +65,8 @@ const _gekuerztNach10 = {
 
 const _nach10 = (
   messages: {
+    // Drucker am PC, Connect 1.6.0 (npm 1.51.0)
+    'connect.raw_unsupported', 'connect.system_printer_offline', 'connect.system_printer_gone',
     // Hinweiszeile bei schlechtem Netz (npm 1.48.0)
     'network.offline_retrying',
     'network.outcome_unknown', 'server.connection_disturbed', 'server.response_unreadable',
@@ -182,6 +184,9 @@ const _nach10 = (
     'delivery.code_learned',
   },
   labels: {
+    // Drucker am PC, Connect 1.6.0 (npm 1.51.0)
+    'devices.system_printers', 'devices.system_printer', 'devices.system_printer_usb', 'devices.system_printers_more',
+    'devices.system_printers_hint', 'devices.system_printers_none', 'devices.system_queue', 'printer.usb_via_connect',
     // Bildschirm wach halten (npm 1.48.0)
     'settings.keep_screen_on', 'settings.keep_screen_on_always', 'settings.keep_screen_on_signed_in', 'settings.keep_screen_on_never',
     'register.device_unnamed', 'login.locked_seconds', 'split.remaining_with_rounding',

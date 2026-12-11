@@ -1,3 +1,10 @@
+## 11.42.0 (noch nicht veröffentlicht)
+
+Texts for printers on the PC, twin of npm 1.51.0 (backend spec 2026-12-11-connect-usb-drucker, Kasseneck Connect 1.6.0). Reason: Connect 1.6.0 prints USB receipt printers through the Windows print queue, and the browser POS needs the words for it. All new texts are browser only (`only: [PosSurface.web]`); the app shows none of them, and nothing existing changes.
+
+- Messages `connect.raw_unsupported`, `connect.system_printer_offline`, `connect.system_printer_gone`; labels `devices.system_printers`, `devices.system_printer`, `devices.system_printer_usb`, `devices.system_printers_more`, `devices.system_printers_hint`, `devices.system_printers_none`, `devices.system_queue` and `printer.usb_via_connect`.
+- Contract files 1.51.0 pulled from the locally packed npm tarball; text catalog and character-set layout follow it. After npm 1.51.0 is published, pull again from the registry (`tool/zwillinge.sh pruefen` stays red until then).
+
 ## 11.41.0 (2026-12-11)
 
 Department and attention line on customers, twin of npm 1.50.0 (backend spec 2026-12-11-rechnung-sprache-empfaenger). Reason: invoices to larger companies often have to name a department or a person ("z. H." / "Attn."), and until now that only fitted into the name or a free-text note. Additive and only under `/v3`; nothing existing changes.
