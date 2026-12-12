@@ -43,6 +43,8 @@ export 'src/printing/code_table_test_sheet.dart'
         codeTableTestSheetBytes,
         codeTableTestSheetChars,
         codeTableReferenceImage;
+export 'src/printing/printer_check_sheet.dart'
+    show printerCheckSheet, printerCheckSheetBytes, nextPrinterCheckNumber;
 export 'src/printing/code_table_preview.dart' show codeTablePreviewText;
 export 'src/printing/raster/raster_image.dart' show RasterImage;
 export 'services/printer_service.dart' show KeckPrinterService, CustomPrintJob;

@@ -208,4 +208,27 @@ void main() {
     expect(labelText('devices.settings_applied', {'width': '80 mm'}), '80 mm – Einstellungen übernommen');
     expect(labelText('devices.address_port', {'ip': '192.168.1.50', 'port': 8080}), '192.168.1.50 · Port 8080');
   });
+
+  test('Drucker findet sich: Vorschlag, Prüfzahl und Übernahme sagen auf beiden Kassen dasselbe', () {
+    const beschriftungen = {
+      'devices.connect_printer': 'Verbinden',
+      'devices.suggestion_off': 'Nicht mehr fragen',
+      'devices.manual_setup': 'Von Hand einrichten',
+      'devices.no_receipt_came': 'Kein Bon gekommen',
+      'settings.printer_suggestion': 'Drucker vorschlagen',
+      'printer.check_title': 'Kasseneck – Drucker verbinden',
+    };
+    beschriftungen.forEach((k, v) => expect(labelText(k), v, reason: k));
+    expect(labelText('devices.printer_found_at', {'address': '192.168.0.52'}), 'Drucker gefunden · 192.168.0.52');
+    expect(labelText('devices.printers_found', {'n': 2}), '2 Drucker gefunden');
+    expect(labelText('devices.search_again'), 'Neu suchen');
+    const meldungen = {
+      'print.check_number_question': 'Welche Zahl steht auf dem Bon?',
+      'print.check_number_wrong': 'Die Zahl passt nicht.',
+      'print.printer_connected': 'Drucker verbunden.',
+      'print.printer_inherited': 'Drucker vom vorigen Gerät übernommen.',
+      'print.printer_new_address': 'Drucker gefunden · neue Adresse?',
+    };
+    meldungen.forEach((k, v) => expect(messageText(k), v, reason: k));
+  });
 }

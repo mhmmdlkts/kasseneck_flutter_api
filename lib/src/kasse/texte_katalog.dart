@@ -1,12 +1,12 @@
 // ERZEUGT aus test/fixtures/vertrag/pos-texts.json
-// (@kreiseck/kasseneck-api 1.53.0). Nicht von Hand aendern;
+// (@kreiseck/kasseneck-api 1.54.0). Nicht von Hand aendern;
 // neu erzeugen: dart run tool/texte_erzeugen.dart
 // dart format off
 
 part of 'texte.dart';
 
 /// Version des Vertrags, aus dem dieser Katalog erzeugt ist.
-const String posTextsVersion = '1.53.0';
+const String posTextsVersion = '1.54.0';
 
 /// Was die Kasse selbst sagt: ein Satz je Schluessel (`bereich.name`), gleich wie im Web.
 const Map<String, PosText> posMessages = {
@@ -321,6 +321,11 @@ const Map<String, PosText> posMessages = {
   'print.wizard_nothing_arrived': PosText('Nichts gekommen? Drucker an, Papier drin, richtiges Gerät gewählt?'),
   'print.wizard_saved': PosText('{name} ist eingerichtet.', placeholders: ['name']),
   'print.wizard_cancelled': PosText('Nichts gespeichert.'),
+  'print.check_number_question': PosText('Welche Zahl steht auf dem Bon?'),
+  'print.check_number_wrong': PosText('Die Zahl passt nicht.'),
+  'print.printer_connected': PosText('Drucker verbunden.'),
+  'print.printer_inherited': PosText('Drucker vom vorigen Gerät übernommen.'),
+  'print.printer_new_address': PosText('Drucker gefunden · neue Adresse?'),
   'codetable.question': PosText('In welcher Zeile steht kein falsches Zeichen?'),
   'codetable.question_hint': PosText('Lücken sind in Ordnung.'),
   'codetable.instruction': PosText('Die Zeile, in der KEIN falsches Zeichen steht. Eine Lücke ist in Ordnung. Passen mehrere, die mit den wenigsten Lücken.'),
@@ -1231,6 +1236,13 @@ const Map<String, PosText> posLabels = {
   'devices.system_printers_none_mac': PosText('Kein Drucker am Mac gefunden. Ist der Drucker eingeschaltet und unter „Drucker & Scanner“ hinzugefügt?', only: [PosSurface.web]),
   'devices.system_printers_update': PosText('USB-Drucker am Computer gehen ab Kasseneck Connect 1.6.0 – bitte Connect aktualisieren.', only: [PosSurface.web]),
   'devices.system_queue': PosText('Warteschlange', only: [PosSurface.web]),
+  'devices.connect_printer': PosText('Verbinden'),
+  'devices.suggestion_off': PosText('Nicht mehr fragen'),
+  'devices.manual_setup': PosText('Von Hand einrichten'),
+  'devices.no_receipt_came': PosText('Kein Bon gekommen'),
+  'devices.printer_found_at': PosText('Drucker gefunden · {address}', placeholders: ['address']),
+  'settings.printer_suggestion': PosText('Drucker vorschlagen'),
+  'printer.check_title': PosText('Kasseneck – Drucker verbinden'),
   'terminal.change_in_panel': PosText('Im Panel ändern'),
   'connect.pair': PosText('Koppeln', only: [PosSurface.web]),
   'connect.unpair': PosText('Entkoppeln', only: [PosSurface.web]),
