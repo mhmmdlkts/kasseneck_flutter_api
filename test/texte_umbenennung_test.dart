@@ -425,8 +425,6 @@ const _nach10 = (
     'width', 'ip', 'port',
     // Fassung der Kasse (npm 1.39.0)
     'version',
-    // Drucker findet sich (npm 1.54.0)
-    'address',
   },
 );
 
