@@ -1,4 +1,4 @@
-## 11.45.0 - not released yet
+## 11.45.0 (2026-12-12)
 
 Texts for "Drucker findet sich", twin of npm 1.54.0 (backend spec 2026-12-11-drucker-findet-sich-design). Reason: the POS finds a receipt printer on its own, proposes it, and only keeps it after the cashier has typed the number from a check receipt; both surfaces need the same words. Additive; both surfaces (no `only`), nothing existing changes.
 
