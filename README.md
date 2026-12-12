@@ -122,7 +122,7 @@ answers `cashregister_token_missing`. An empty token counts as no token.
 
 ## Upgrading from 9.x
 
-10.0 is a breaking release. The [CHANGELOG](CHANGELOG.md) lists every change
+10.0 is a breaking release. The [CHANGELOG of 10.x](doc/changelog-10.0-to-11.4.md) lists every change
 under "Migrating from 9.x"; [`doc/migration-10.md`](doc/migration-10.md) has
 the complete table of renamed names (old name, new name, file). The short
 version:

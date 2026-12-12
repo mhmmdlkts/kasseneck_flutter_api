@@ -1,6 +1,6 @@
 # Changelog: 9.1.0 and older
 
-Moved out of `CHANGELOG.md`, which pub.dev limits to 256 KB. Newer versions are in `CHANGELOG.md`.
+Moved out of `CHANGELOG.md`, which pub.dev limits to 256 KB. Newer versions are in [changelog-10.0-to-11.4.md](changelog-10.0-to-11.4.md) and `CHANGELOG.md`.
 
 ## 9.1.0
 
