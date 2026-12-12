@@ -50,15 +50,23 @@ void main() {
   }
 
   test('Zeilen wie der Prueffall des npm-Pakets (Bildschirm)', () {
-    for (final name in ['mm80', 'mm58']) {
+    for (final name in ['mm80', 'mm58', 'mm58-umbruch']) {
       expect(jsonDecode(jsonEncode(blatt(fall(name)).toJson())), lines[name]['sheet'], reason: name);
     }
   });
 
   test('Bytes wie der Prueffall des npm-Pakets (Papier): 80 mm mit Linie, 58 mm ohne', () {
-    for (final name in ['mm80', 'mm58']) {
+    for (final name in ['mm80', 'mm58', 'mm58-umbruch']) {
       expect(hexZeilen(bytes(fall(name))), File('$vertrag/printer-check-sheet.$name.hex').readAsStringSync(), reason: name);
     }
+  });
+
+  test('Umbruch: langer Modellname und Hinweis brechen auf 58 mm in mehrere Zeilen', () {
+    expect(texte(fall('mm58-umbruch')), [
+      labelText('printer.check_title'), '', '47', '', 'Ä Ö Ü ä ö ü ß €',
+      'Bonblitz Kassendrucker Serie 58', 'Modell X', '|${'-' * 30}|',
+      'Linie in einer Zeile? Sonst 58', 'mm wählen.',
+    ]);
   });
 
   test('Ueberschrift aus dem Textkatalog, Zahl doppelt gross, Pruefzeile mit Umlauten', () {
