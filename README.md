@@ -308,6 +308,49 @@ final receipt = await client.sell(
 alive. Nothing on this path is retried automatically: a receipt is not safely
 repeatable.
 
+**Re-pairing keeps the printer.** Pass `installationId` to
+`pairRegisterDevice`: a UUID v4 the register creates once per installation and
+keeps across unpairing (not a secret; the server checks its form and ignores
+one that is not a UUID v4). On the register path the result then says in
+`PairedRegisterDevice.inherited` what the server took over from an earlier
+device of the same register: `'printer'` (the printer of a device of the same
+kind), `'all'` (the same installation came back and got its device settings
+again, without card terminal and card provider) or `null` (nothing).
+`pairingInherited` lists the values; a missing or unreadable value reads as
+`null` and never fails the pairing.
+
+**A device with a new address.** Two calls report quietly that a device on
+site answers under a new address. They take the device credentials, no
+session, go to the register path only and are safe to repeat (the same
+address again answers `changed: false`). `reportMyTerminalAddress` does it for
+the card terminal (`tid`, answer `ReportedTerminalAddress(changed)`),
+`reportMyPrinterAddress` for the network printer the register found again
+under the same serial number. The server moves IP and port at this device and
+at every other active device of the same register with the same printer, and
+never writes the serial itself:
+
+```dart
+import 'package:kasseneck_api/register.dart';
+
+try {
+  final moved = await RegisterClient().reportMyPrinterAddress(
+    ownerUid: device.ownerUid,
+    deviceId: device.deviceId,
+    deviceSecret: device.deviceSecret,
+    serial: 'X5ZT000123',
+    host: '192.168.1.60',
+    port: 9100,
+  );
+  // moved.devices counts this device too: 2 = this one and one more moved, 0 = nothing changed.
+} on KasseneckApiError catch (e) {
+  if (!isRegisterError(e, 'printer_serial_mismatch')) rethrow; // a different printer answers there
+}
+```
+
+The other codes are `invalid_printer_address` (not an address in the own
+network), `too_many_changes` (at most 20 changes per device and Vienna day)
+and `device_not_paired`.
+
 ## The /v3 wire: marker, fail closed, unknown outcome
 
 **Marker.** Every request to a Kasseneck base carries
@@ -793,6 +836,16 @@ if (patch.isNotEmpty) await settings.saveBusiness(patch);
   width and the till should confirm it with a test print. Only entries approved
   after a complete device test count; entries and test cases are the same as in
   the npm package (`printer-catalog.json`).
+- **What the printer tells about itself.** Optional settings have no default
+  and come only when stored. `printerModel` and `printerSerial`
+  (`posDeviceOptionalTexts`: printable ASCII, up to 64 characters, `''`
+  resets; `isPosPrinterIdentityText`) and `printerIdentitySource`
+  (`PosPrinterIdentitySource.escpos` from the printer's status query, `.mdns`
+  from its announcement in the network). Store them with the printer's
+  address, both from the same device, so `reportMyPrinterAddress` can
+  recognise the printer later. The business setting `printerSuggestionOff`
+  stops the register from suggesting printers it found;
+  `posPrinterSuggestionOff(business)` is `false` when it is missing.
 
 ## Error handling
 

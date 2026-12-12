@@ -12,11 +12,12 @@ library;
 import 'fehler.dart';
 
 /// Die Codes der Anmeldung, gleich `registerErrorCodes` im Vertrag
-/// (`surface.json`): Fehlerfälle der neun Anmelde-Endpunkte und ihre
-/// Handler-Codes, dazu Anmelde- und Randcodes (ohne den Partner-Zugang) und
-/// der Paketcode `route_missing`. Ein Code, der hier nicht steht, bleibt über
-/// [KasseneckApiError.code] lesbar; die Kasse braucht dafür einen
-/// Rückfallzweig.
+/// (`surface.json`): Fehlerfaelle der Anmelde- und Melde-Endpunkte von
+/// `RegisterClient`, darunter `reportMyTerminalAddress` und
+/// `reportMyPrinterAddress`, und ihre Handler-Codes, dazu Anmelde- und
+/// Randcodes (ohne den Partner-Zugang) und der Paketcode `route_missing`.
+/// Ein Code, der hier nicht steht, bleibt ueber [KasseneckApiError.code]
+/// lesbar; die Kasse braucht dafuer einen Rueckfallzweig.
 const List<String> registerErrorCodes = [
   'account_not_found',
   'action_confirmation_required',
@@ -35,6 +36,7 @@ const List<String> registerErrorCodes = [
   'device_takeover_required',
   'dialect_mismatch',
   'internal_translation_error',
+  'invalid_printer_address',
   'invalid_terminal_address',
   'licenses_exhausted',
   'live_not_enabled',
@@ -51,6 +53,7 @@ const List<String> registerErrorCodes = [
   'pairing_code_used',
   'pairing_failed',
   'password_change_required',
+  'printer_serial_mismatch',
   'register_user_no_business',
   'register_user_not_allowed',
   'register_user_not_found',

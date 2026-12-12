@@ -178,6 +178,8 @@ abstract final class Aufrufe {
   static const reportMyRegisterClient = 'reportMyRegisterClient';
   // Verbindungsprotokoll der Kasse (npm 1.48.0, Kassen-Sitzung): nur ueber den Kassenweg.
   static const reportRegisterConnectionLog = 'reportRegisterConnectionLog';
+  // Neue Adresse des Netzwerk-Druckers still melden (npm 1.52.0, Ausweis des Geraets): nur ueber den Kassenweg.
+  static const reportMyPrinterAddress = 'reportMyPrinterAddress';
   // Kartenterminal-Zugang zentral (KasseneckApi, nur /v3 mit api_key).
   static const registerTerminalDevice = 'registerTerminalDevice';
   static const getTerminalAccess = 'getTerminalAccess';
@@ -353,6 +355,7 @@ abstract final class Aufrufe {
     reportMyTerminalAddress,
     reportMyRegisterClient,
     reportRegisterConnectionLog,
+    reportMyPrinterAddress,
     registerTerminalDevice,
     getTerminalAccess,
     claimTerminal,

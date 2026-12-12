@@ -156,6 +156,9 @@ const Set<String> _wiederholbar = {
   'reportTerminalReady',
   // Neue Terminal-Adresse melden (npm 1.39.0): dieselbe Adresse noch einmal aendert nichts (`changed: false`).
   'reportMyTerminalAddress',
+  // Neue Drucker-Adresse melden (npm 1.52.0, 'repeatable'): dieselbe Adresse noch einmal aendert nichts
+  // (`changed: false`, `devices: 0`); der Tageszaehler zaehlt nur echte Aenderungen.
+  'reportMyPrinterAddress',
   // Laufende Fassung melden (npm 1.39.0): dieselbe Kennung noch einmal schreibt nichts (`written: false`).
   'reportMyRegisterClient',
   // Verbindungsprotokoll (npm 1.48.0, 'repeatable'): bucht nichts und verfaellt nach 30 Tagen; eine Wiederholung
