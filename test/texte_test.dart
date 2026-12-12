@@ -225,8 +225,8 @@ void main() {
     const meldungen = {
       'print.check_number_question': 'Welche Zahl steht auf dem Bon?',
       'print.check_number_wrong': 'Die Zahl passt nicht.',
-      'print.printer_connected': 'Drucker verbunden',
-      'print.printer_inherited': 'Drucker vom vorigen Gerät übernommen',
+      'print.printer_connected': 'Drucker verbunden.',
+      'print.printer_inherited': 'Drucker vom vorigen Gerät übernommen.',
       'print.printer_new_address': 'Drucker gefunden · neue Adresse?',
     };
     meldungen.forEach((k, v) => expect(messageText(k), v, reason: k));
