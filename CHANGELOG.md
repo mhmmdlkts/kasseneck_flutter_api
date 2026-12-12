@@ -13,7 +13,7 @@ Check receipt for connecting a printer, twin of npm 1.54.0. Reason: the POS only
 - **Model:** control characters (`0x00` to `0x1F`, `0x7F`) become spaces before anything else; after it is made printable and ASCII, at most 64 characters are printed (64 × "ß" prints 64 × "s", not 128), so a model from the device never reaches the printer as a command (`ESC p` would open the drawer).
 - `nextPrinterCheckNumber(previous, {random})` is uniform over 10 to 99 and never the previous one; a `previous` outside 10 to 99 excludes nothing. A `random` value below 0 or from 1 on is clamped to the range; one that is not finite throws `RangeError` (before, NaN threw `UnsupportedError`).
 - Checked against the files of the contract 1.54.0, byte for byte the same bytes and lines as npm: `expected/printer-check-sheet.mm80.hex` (80 mm with ruler), `printer-check-sheet.mm58.hex` (58 mm without), `printer-check-sheet.mm58-umbruch.hex` (long model, wraps), `printer-check-sheet.mm58-pc437.hex` (PC437, a model as wide as the line that grows when made printable) and `printer-check-sheet.lines.json` with all four cases.
-- Contract files 1.54.0 pulled from the locally packed npm tarball; `tool/zwillinge.sh pruefen` stays red until npm 1.54.0 is published.
+- Contract files 1.54.0 pulled from the registry (the published tarball is the one packed before, shasum `ca0c1d2d`); `tool/zwillinge.sh pruefen` is green.
 - **Contract 1.54.0** also carries the `/v3` export of backend keck#1184: a register user without the right `sell` may not search, read or change customers, so `searchMyCustomers`, `saveMyCustomer`, `listMyCustomerNotes`, `addMyCustomerNote` and `lookupMyCustomerVatId` can answer `not_permitted`. `posErrorCodes` already has it; no code changes.
 
 ## 11.44.0 (2026-12-12)
