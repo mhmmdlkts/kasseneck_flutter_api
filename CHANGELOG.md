@@ -3,7 +3,14 @@
 Texts for "Drucker findet sich", twin of npm 1.54.0 (backend spec 2026-12-12-drucker-findet-sich). Reason: the POS finds a receipt printer on its own, proposes it, and only keeps it after the cashier has typed the number from a check receipt; both surfaces need the same words. Additive; both surfaces (no `only`), nothing existing changes.
 
 - Labels `devices.connect_printer`, `devices.suggestion_off`, `devices.manual_setup`, `devices.no_receipt_came`, `devices.printer_found_at` (`{address}`), `settings.printer_suggestion` and `printer.check_title`; messages `print.check_number_question`, `print.check_number_wrong`, `print.printer_connected`, `print.printer_inherited` and `print.printer_new_address`.
-- Text catalog regenerated (`dart run tool/texte_erzeugen.dart`) from the contract file copied byte for byte from the npm worktree; its `version` stays 1.51.0 until npm 1.54.0 is packed.
+- Text catalog regenerated (`dart run tool/texte_erzeugen.dart`) from the contract file of npm 1.54.0.
+
+Check receipt for connecting a printer, twin of npm 1.54.0. Reason: the POS only keeps a found printer after the cashier has typed the number from a check receipt, and the web POS and the app have to print exactly the same bytes. Additive.
+
+- `printerCheckSheet(...)` returns the sheet in the line model of the receipt sheet (`ReceiptSheet`), `printerCheckSheetBytes(...)` the ESC/POS bytes of the same lines. Named parameters `number`, `paperSize`, `codePage` (a `CodeTableId`), `model` (`null` leaves the line out) and `checkLine`, the same names as npm's `PrinterCheckSheetInput`. Order: headline (`printer.check_title`), blank line, the number centered in bold and double width and height, blank line, the check line `Ä Ö Ü ä ö ü ß €` in the printer's code page, model, and with `checkLine` the ruler `|---|` with its hint, cut.
+- `nextPrinterCheckNumber(previous, {random})` is uniform over 10 to 99 and never the previous one; a `previous` outside 10 to 99 excludes nothing.
+- Checked against the files `expected/printer-check-sheet.{mm58,mm80}.hex` and `.lines.json` of the contract 1.54.0 (byte for byte the same bytes and lines as npm).
+- Contract files 1.54.0 pulled from the locally packed npm tarball; `tool/zwillinge.sh pruefen` stays red until npm 1.54.0 is published.
 
 ## 11.44.0 (2026-12-12)
 

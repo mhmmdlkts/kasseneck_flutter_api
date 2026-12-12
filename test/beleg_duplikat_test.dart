@@ -59,7 +59,7 @@ Object? _erwartet(ReceiptLayout erst, String zeit) {
 final List<String> _goldens = (Directory('$_vertrag/expected')
         .listSync()
         .map((e) => e.uri.pathSegments.last)
-        .where((d) => d.endsWith('.lines.json') && !d.startsWith('code-table-'))
+        .where((d) => d.endsWith('.lines.json') && !d.startsWith('code-table-') && !d.startsWith('printer-check-'))
         .map((d) => d.substring(0, d.length - '.lines.json'.length))
         .toList())
   ..sort();
