@@ -1,6 +1,7 @@
 /// Die Anfragen der schreibenden Lager-API (Backend Stufe 5b): Artikel
 /// anlegen, aendern und stilllegen, Bestand buchen und Ware reservieren;
-/// Variantengruppen (Stufe 5c, seit 10.5); Inventur (Lager-Kern Stufe 3, seit 10.7) –
+/// Variantengruppen (Stufe 5c, seit 10.5); Inventur (Lager-Kern Stufe 3, seit 10.7);
+/// Abgang mit Empfaenger und Vorschau (Ware ausbuchen, seit 11.43) –
 /// Zwilling der Anfragetypen in `src/inventory/typen.ts` im JS-Paket.
 ///
 /// **Jede schreibende Anfrage traegt `idempotencyKey`** (1–120 Zeichen,
@@ -479,9 +480,21 @@ class TransferStockRequest {
   };
 }
 
-/// Abgang (`recordStockLoss`: Bruch, Schwund, Entnahme …). Ueberzieht nie
-/// (`exceeds_stock`). `reason: 'other'` braucht [note] (`note_required`),
-/// `reason: 'withdrawal'` braucht [withdrawalType] (`withdrawal_type_required`).
+/// Abgang (`recordStockLoss`: Bruch, Schwund, Betriebsverbrauch, Entnahme …).
+/// Ueberzieht nicht (`exceeds_stock`, Mengen je Position ueber
+/// `inventoryStockExcesses`), ausser mit [allowNegativeStock].
+/// `reason: 'other'` braucht [note] (`note_required`), `reason: 'withdrawal'`
+/// braucht [withdrawalType] (`withdrawal_type_required`).
+///
+/// Seit 11.43 traegt eine Entnahme ihren Empfaenger ([recipient]) und wer
+/// gebucht hat ([performedBy]); der Server rechnet daraus die Umsatzsteuer und
+/// die Geschenkgrenze. Vor dem Senden geprueft wird nur die Form
+/// (`recipient.kind` nicht leer, `externalSystem` und `externalId` nur
+/// zusammen, `performedBy` mit beiden Kennungen); welche Art zu welcher
+/// Entnahme passt und ob eine Kennung dem Konto gehoert, entscheidet der Server
+/// (`recipient_not_allowed`, `recipient_kind_mismatch`,
+/// `recipient_id_required`, `customer_not_found`, `register_user_not_found`).
+/// Fuer die Vorschau: [StockLossPreviewRequest].
 class RecordStockLossRequest {
   const RecordStockLossRequest({
     required this.idempotencyKey,
@@ -491,6 +504,9 @@ class RecordStockLossRequest {
     this.condition,
     this.locationId,
     this.note,
+    this.recipient,
+    this.performedBy,
+    this.allowNegativeStock,
   });
 
   final String idempotencyKey;
@@ -507,14 +523,149 @@ class RecordStockLossRequest {
   final List<StockItem> items;
   final String? note;
 
+  /// Wem die Ware gegeben wurde; nur bei einer Entnahme
+  /// (`recipient_not_allowed`). Bei `staff` und `gift` erwartet: fehlt er, wird
+  /// trotzdem gebucht (Hinweis `recipient_missing`), ein Geschenk ist dann
+  /// immer steuerpflichtig. Seit 11.43.
+  final StockLossRecipientInput? recipient;
+
+  /// Wer bucht (Person im eigenen System); steht an der Bewegung und im
+  /// Monatsbericht. Seit 11.43.
+  final StockLossPerformerInput? performedBy;
+
+  /// `true`: mehr ausbuchen, als im System ist (nur im Zustand `sellable`);
+  /// der Rest wird als Fehlmenge vermerkt (Hinweis `exceeded_stock`). Ohne
+  /// Angabe weist der Server das mit `exceeds_stock` ab. Seit 11.43.
+  final bool? allowNegativeStock;
+
   Map<String, dynamic> toJson() => {
     'idempotencyKey': idempotencyKey,
-    'reason': reason,
-    'withdrawalType': ?withdrawalType,
-    'condition': ?condition,
-    'locationId': ?locationId,
-    'items': [for (final p in items) p.toJson()],
-    'note': ?note,
+    ..._abgang(reason, withdrawalType, condition, locationId, items, note, recipient, performedBy, allowNegativeStock),
+  };
+}
+
+/// Vorschau eines Abgangs (`previewStockLoss`, am Draht `recordStockLoss` mit
+/// `dryRun: true`, seit 11.43): dieselben Felder wie [RecordStockLossRequest],
+/// der Schluessel ist freigestellt. Ein mitgesendeter Schluessel wird nur auf
+/// seine Form geprueft und nicht verbraucht; das Schreibrecht braucht die
+/// Vorschau trotzdem.
+class StockLossPreviewRequest {
+  const StockLossPreviewRequest({
+    this.idempotencyKey,
+    required this.reason,
+    required this.items,
+    this.withdrawalType,
+    this.condition,
+    this.locationId,
+    this.note,
+    this.recipient,
+    this.performedBy,
+    this.allowNegativeStock,
+  });
+
+  final String? idempotencyKey;
+  final String reason;
+  final String? withdrawalType;
+  final String? condition;
+  final String? locationId;
+  final List<StockItem> items;
+  final String? note;
+  final StockLossRecipientInput? recipient;
+  final StockLossPerformerInput? performedBy;
+  final bool? allowNegativeStock;
+
+  /// Ohne `dryRun`; das setzt `previewStockLoss` selbst.
+  Map<String, dynamic> toJson() => {
+    'idempotencyKey': ?idempotencyKey,
+    ..._abgang(reason, withdrawalType, condition, locationId, items, note, recipient, performedBy, allowNegativeStock),
+  };
+}
+
+Map<String, dynamic> _abgang(
+  String reason,
+  String? withdrawalType,
+  String? condition,
+  String? locationId,
+  List<StockItem> items,
+  String? note,
+  StockLossRecipientInput? recipient,
+  StockLossPerformerInput? performedBy,
+  bool? allowNegativeStock,
+) => {
+  'reason': reason,
+  'withdrawalType': ?withdrawalType,
+  'condition': ?condition,
+  'locationId': ?locationId,
+  'items': [for (final p in items) p.toJson()],
+  'note': ?note,
+  'recipient': ?recipient?.toJson(),
+  'performedBy': ?performedBy?.toJson(),
+  'allowNegativeStock': ?allowNegativeStock,
+};
+
+/// Empfaenger einer Entnahme (seit 11.43). Gleiche Kennung = gleiche Person:
+/// die Geschenkgrenze und die Personal-Liste zaehlen je Kennung.
+/// [externalSystem] und [externalId] nur gemeinsam.
+class StockLossRecipientInput {
+  const StockLossRecipientInput({
+    required this.kind,
+    this.registerUserId,
+    this.customerId,
+    this.externalSystem,
+    this.externalId,
+    this.name,
+  });
+
+  /// Ein Wert aus `stockLossRecipientKinds`.
+  final String kind;
+
+  /// Kassenbenutzer des Kontos (`register_user_not_found`); bei `staff`.
+  final String? registerUserId;
+
+  /// Kunde des Kontos (`customer_not_found`); bei `customer` und `other`, nicht
+  /// zusammen mit der externen Kennung.
+  final String? customerId;
+
+  /// Eigenes System, 1–40 Zeichen `[a-z0-9_-]`.
+  final String? externalSystem;
+
+  /// Kennung im eigenen System, 1–128 Zeichen.
+  final String? externalId;
+
+  /// Name, 1–120 Zeichen; erscheint im Monatsbericht.
+  final String? name;
+
+  Map<String, dynamic> toJson() => {
+    'kind': kind,
+    'registerUserId': ?registerUserId,
+    'customerId': ?customerId,
+    'externalSystem': ?externalSystem,
+    'externalId': ?externalId,
+    'name': ?name,
+  };
+}
+
+/// Wer bucht (seit 11.43): die Kennung im eigenen System, beide Teile Pflicht.
+class StockLossPerformerInput {
+  const StockLossPerformerInput({required this.externalSystem, required this.externalId, this.name, this.registerUserId});
+
+  /// 1–40 Zeichen `[a-z0-9_-]`.
+  final String externalSystem;
+
+  /// 1–128 Zeichen.
+  final String externalId;
+
+  /// 1–120 Zeichen.
+  final String? name;
+
+  /// Kassenbenutzer des Kontos, falls die Person einer ist.
+  final String? registerUserId;
+
+  Map<String, dynamic> toJson() => {
+    'externalSystem': externalSystem,
+    'externalId': externalId,
+    'name': ?name,
+    'registerUserId': ?registerUserId,
   };
 }
 

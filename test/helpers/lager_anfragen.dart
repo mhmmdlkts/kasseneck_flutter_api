@@ -117,6 +117,30 @@ TransferStockRequest umbuchung(Map<String, dynamic> p) => TransferStockRequest(
       note: p['note'] as String?,
     );
 
+StockLossRecipientInput? _empfaenger(Object? w) {
+  if (w == null) return null;
+  final e = (w as Map).cast<String, dynamic>();
+  return StockLossRecipientInput(
+    kind: e['kind'] as String,
+    registerUserId: e['registerUserId'] as String?,
+    customerId: e['customerId'] as String?,
+    externalSystem: e['externalSystem'] as String?,
+    externalId: e['externalId'] as String?,
+    name: e['name'] as String?,
+  );
+}
+
+StockLossPerformerInput? _person(Object? w) {
+  if (w == null) return null;
+  final g = (w as Map).cast<String, dynamic>();
+  return StockLossPerformerInput(
+    externalSystem: g['externalSystem'] as String,
+    externalId: g['externalId'] as String,
+    name: g['name'] as String?,
+    registerUserId: g['registerUserId'] as String?,
+  );
+}
+
 RecordStockLossRequest abgang(Map<String, dynamic> p) => RecordStockLossRequest(
       idempotencyKey: _schluessel(p),
       reason: p['reason'] as String,
@@ -125,6 +149,23 @@ RecordStockLossRequest abgang(Map<String, dynamic> p) => RecordStockLossRequest(
       locationId: p['locationId'] as String?,
       items: _stueck(p['items']),
       note: p['note'] as String?,
+      recipient: _empfaenger(p['recipient']),
+      performedBy: _person(p['performedBy']),
+      allowNegativeStock: p['allowNegativeStock'] as bool?,
+    );
+
+/// Vorschau eines Abgangs; `dryRun` setzt `previewStockLoss` selbst.
+StockLossPreviewRequest abgangVorschau(Map<String, dynamic> p) => StockLossPreviewRequest(
+      idempotencyKey: p['idempotencyKey'] as String?,
+      reason: p['reason'] as String,
+      withdrawalType: p['withdrawalType'] as String?,
+      condition: p['condition'] as String?,
+      locationId: p['locationId'] as String?,
+      items: _stueck(p['items']),
+      note: p['note'] as String?,
+      recipient: _empfaenger(p['recipient']),
+      performedBy: _person(p['performedBy']),
+      allowNegativeStock: p['allowNegativeStock'] as bool?,
     );
 
 ChangeStockConditionRequest zustand(Map<String, dynamic> p) => ChangeStockConditionRequest(
@@ -277,7 +318,8 @@ Future<Object?> schreibAufruf(InventoryClient l, String endpunkt, Map<String, dy
     case 'transferStock':
       return l.transferStock(umbuchung(p));
     case 'recordStockLoss':
-      return l.recordStockLoss(abgang(p));
+      // Wie beim Wareneingang: die Vorschau (dryRun) ist ein eigener Aufruf.
+      return p['dryRun'] == true ? l.previewStockLoss(abgangVorschau(p)) : l.recordStockLoss(abgang(p));
     case 'changeStockCondition':
       return l.changeStockCondition(zustand(p));
     case 'reverseStockMovement':

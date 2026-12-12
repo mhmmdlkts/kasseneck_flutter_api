@@ -33,7 +33,7 @@ final _vertrag = jsonDecode(File('test/fixtures/vertrag/surface.json').readAsStr
 const _anmeldung = [
   'pairRegisterDevice', 'listRegisterUsersForDevice', 'listRegisterSessionsForDevice', 'registerUserLogin',
   'registerPinLogin', 'renewRegisterSession', 'endRegisterSession', 'unpairRegisterDevice', 'reportMyTerminalAddress',
-  'reportMyRegisterClient',
+  'reportMyRegisterClient', 'reportMyPrinterAddress',
 ];
 const _kassenAufrufe = [
   'listMyArticleGroups', 'listMyArticles', 'getKasseSettings', 'setMyKasseSettings', 'setMyKasseLogo',
@@ -295,6 +295,7 @@ Future<_Lauf?> _rufe(String endpunkt, Map<String, dynamic> fall) async {
           takeover: p['takeover'] == true,
           client: _clientInfo(p['client']),
           geo: _geo(p['geo']),
+          installationId: p['installationId'] as String?,
         );
       case 'listRegisterUsersForDevice':
         return register.listRegisterUsersForDevice(
@@ -313,6 +314,15 @@ Future<_Lauf?> _rufe(String endpunkt, Map<String, dynamic> fall) async {
             deviceId: _s(p['deviceId']),
             deviceSecret: _s(p['deviceSecret']),
             tid: _s(p['tid']),
+            host: _s(p['host']),
+            port: p['port'] as int);
+      case 'reportMyPrinterAddress':
+        if (p['port'] is! int) throw const _NichtDarstellbar();
+        return register.reportMyPrinterAddress(
+            ownerUid: _s(p['ownerUid']),
+            deviceId: _s(p['deviceId']),
+            deviceSecret: _s(p['deviceSecret']),
+            serial: _s(p['serial']),
             host: _s(p['host']),
             port: p['port'] as int);
       case 'reportMyRegisterClient':
@@ -843,15 +853,16 @@ void main() {
       }
     });
 
-    test('alle 78 Endpunkte des Vertrags sind abgedeckt (Belegwelt in receipt_v3_test)', () {
+    test('alle 79 Endpunkte des Vertrags sind abgedeckt (Belegwelt in receipt_v3_test)', () {
       final hier = {
         ..._anmeldung, ..._kassenAufrufe, ..._weitere, ..._inventur, ..._lieferung, ..._schicht, ..._gutschein,
         ..._ausgaben, ..._dep, ..._kasseninfo, ..._connect, ..._leergut, ..._kartenleser, ..._verbindung,
       };
       // 55 seit reportMyTerminalAddress und reportMyRegisterClient (npm 1.39.0), 68 seit den dreizehn
       // Kartenleser-Aufrufen (SumUp Solo, npm 1.43.0), 69 seit getCardSdkToken (Tap to Pay, npm 1.45.0),
-      // 77 seit den acht Aufrufen der Lieferungen (npm 1.47.0), 78 seit dem Verbindungsprotokoll (npm 1.48.0).
-      expect((_vertrag['calls']['pos'] as List), hasLength(78));
+      // 77 seit den acht Aufrufen der Lieferungen (npm 1.47.0), 78 seit dem Verbindungsprotokoll (npm 1.48.0),
+      // 79 seit reportMyPrinterAddress (npm 1.52.0).
+      expect((_vertrag['calls']['pos'] as List), hasLength(79));
       final belegwelt = {'listMyReceipts', 'getReceipt', 'sendReceiptEmail'};
       expect({...hier, ...belegwelt}, (_vertrag['calls']['pos'] as List).toSet());
     });
@@ -1520,6 +1531,7 @@ void main() {
             (RegisterCashregisterState.fields, const {'stockLocationId', 'deposit', 'cardTips'}),
         'listRegisterSessionsForDevice': (RegisterSessionOverview.fields, const {}),
         'reportMyTerminalAddress': (const {'changed'}, const {}),
+        'reportMyPrinterAddress': (const {'changed', 'devices'}, const {}),
         'reportMyRegisterClient': (const {'written'}, const {}),
         'listRegisterSessionsForDevice.sessions[]': (RegisterSession.fields, const {}),
         'registerUserLogin': (RegisterUserSession.fields, const {}),

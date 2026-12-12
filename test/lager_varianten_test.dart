@@ -110,13 +110,13 @@ void main() {
         _erfolg({'variantGroups': [_schuerze], 'nextCursor': 'c1'}),
         _erfolg({
           'variantGroups': [
-            {..._schuerze, 'id': 'auto99'}
+            {..._schuerze, 'id': 'auto104'}
           ],
           'nextCursor': null,
         }),
       ]);
-      final g = await lager.getVariantGroup('auto61');
-      expect(_gesendet(anfragen[0]), {'variantGroupId': 'auto61'});
+      final g = await lager.getVariantGroup('auto66');
+      expect(_gesendet(anfragen[0]), {'variantGroupId': 'auto66'});
       expect(g.toJson(), _schuerze);
       final seite = await lager.listVariantGroups();
       expect(_gesendet(anfragen[1]), isEmpty);
@@ -125,7 +125,7 @@ void main() {
       final ids = [
         await for (final x in lager.iterateVariantGroups(active: true, updatedSince: DateTime.utc(2026, 10, 6, 8), limit: 1)) x.id
       ];
-      expect(ids, ['auto61', 'auto99']);
+      expect(ids, ['auto66', 'auto104']);
       expect(_gesendet(anfragen[2]), {'active': true, 'updatedSince': '2026-10-06T08:00:00.000Z', 'limit': 1});
       expect(_gesendet(anfragen[3]), {'active': true, 'updatedSince': '2026-10-06T08:00:00.000Z', 'limit': 1, 'cursor': 'c1'});
       for (final falsch in [0, 201]) {
@@ -148,13 +148,13 @@ void main() {
     test('listArticles(variantGroupId:) liest die Varianten als Artikel; variantAttributes nach Schluessel sortiert', () async {
       final c = _fall('list_articles_by_variant_group');
       final (:lager, :anfragen) = _client([_vertrag('list_articles_by_variant_group')]);
-      final seite = await lager.listArticles(variantGroupId: 'auto61', limit: 3);
+      final seite = await lager.listArticles(variantGroupId: 'auto66', limit: 3);
       expect(_gesendet(anfragen.single), c['params']);
       expect([for (final a in seite.articles) a.toJson()], _daten('list_articles_by_variant_group')['articles']);
       expect(seite.nextCursor, _daten('list_articles_by_variant_group')['nextCursor']);
       expect(seite.articles, isNotEmpty);
       for (final a in seite.articles) {
-        expect(a.variantGroupId, 'auto61');
+        expect(a.variantGroupId, 'auto66');
         final schluessel = a.variantAttributes!.keys.toList();
         expect(schluessel, [...schluessel]..sort(), reason: '${a.id}: Schluessel sortiert');
       }
@@ -165,7 +165,7 @@ void main() {
 
     test('jedes Feld der Gruppen-Schemata kommt im gelesenen Modell an', () async {
       final (:lager, anfragen: _) = _client([_vertrag('get_variant_group')]);
-      final g = (await lager.getVariantGroup('auto61')).toJson();
+      final g = (await lager.getVariantGroup('auto66')).toJson();
       final schemata = _vokabular['schemas'] as Map;
       for (final name in ['createVariantGroup', 'updateVariantGroup', 'getVariantGroup']) {
         for (final k in _schluessel(((schemata[name] as Map)['data'] as Map)['variantGroup'])) {
@@ -214,7 +214,7 @@ void main() {
       final b = await lager.addVariant(anfrage);
       expect(_gesendet(anfragen[0]), _gesendet(anfragen[1]));
       expect(a.toJson(), b.toJson());
-      expect(a.variantGroupId, 'auto69');
+      expect(a.variantGroupId, 'auto74');
       expect(a.variantAttributes, {'farbe': 'grün'});
     });
   });
@@ -250,35 +250,35 @@ void main() {
             l.addVariant(const AddVariantRequest(idempotencyKey: 'k', variantGroupId: ' ', variantAttributes: {'farbe': 'rot'})),
         'addVariant minStockByLocation ausserhalb 2^53': (l) => l.addVariant(const AddVariantRequest(
             idempotencyKey: 'k',
-            variantGroupId: 'auto69',
+            variantGroupId: 'auto74',
             variantAttributes: {'farbe': 'rot'},
             minStockByLocation: {'haupt': 9007199254740992})),
         'updateVariantGroup ohne Feld': (l) =>
-            l.updateVariantGroup(const UpdateVariantGroupRequest(idempotencyKey: 'k', variantGroupId: 'auto61')),
+            l.updateVariantGroup(const UpdateVariantGroupRequest(idempotencyKey: 'k', variantGroupId: 'auto66')),
         'updateVariantGroup ohne variantGroupId': (l) =>
             l.updateVariantGroup(const UpdateVariantGroupRequest(idempotencyKey: 'k', variantGroupId: '', name: 'Schürze')),
         'updateVariantGroup active true': (l) =>
-            l.updateVariantGroup(const UpdateVariantGroupRequest(idempotencyKey: 'k', variantGroupId: 'auto61', active: true)),
+            l.updateVariantGroup(const UpdateVariantGroupRequest(idempotencyKey: 'k', variantGroupId: 'auto66', active: true)),
         'updateVariantGroup active false mit Name': (l) => l.updateVariantGroup(const UpdateVariantGroupRequest(
-            idempotencyKey: 'k', variantGroupId: 'auto61', active: false, name: 'Schürze alt')),
+            idempotencyKey: 'k', variantGroupId: 'auto66', active: false, name: 'Schürze alt')),
         'updateVariantGroup active false mit addAttributeValues': (l) => l.updateVariantGroup(const UpdateVariantGroupRequest(
             idempotencyKey: 'k',
-            variantGroupId: 'auto61',
+            variantGroupId: 'auto66',
             active: false,
             addAttributeValues: {
               'groesse': ['XL']
             })),
         'updateVariantGroup active false mit clearDefaults': (l) => l.updateVariantGroup(const UpdateVariantGroupRequest(
-            idempotencyKey: 'k', variantGroupId: 'auto61', active: false, clearDefaults: true)),
+            idempotencyKey: 'k', variantGroupId: 'auto66', active: false, clearDefaults: true)),
         'updateVariantGroup defaults und clearDefaults': (l) => l.updateVariantGroup(const UpdateVariantGroupRequest(
             idempotencyKey: 'k',
-            variantGroupId: 'auto61',
+            variantGroupId: 'auto66',
             defaults: VariantGroupDefaultsInput(unitPriceCents: 2590),
             clearDefaults: true)),
         'updateVariantGroup defaults.unitPriceCents gesetzt und geleert': (l) => l.updateVariantGroup(
             const UpdateVariantGroupRequest(
                 idempotencyKey: 'k',
-                variantGroupId: 'auto61',
+                variantGroupId: 'auto66',
                 defaults: VariantGroupDefaultsInput(unitPriceCents: 2590, clear: {'unitPriceCents'}))),
       };
       for (final MapEntry(key: grund, value: rufe) in faelle.entries) {
@@ -323,7 +323,7 @@ void main() {
         () => lager.createVariantGroup(CreateVariantGroupRequest(
             idempotencyKey: 'k2', name: 'Servietten', attributes: [VariantAttribute(key: 'reihe', label: 'Reihe', values: werte(31))])),
         () => lager.updateVariantGroup(UpdateVariantGroupRequest(
-            idempotencyKey: 'k3', variantGroupId: 'auto61', addAttributeValues: {'groesse': werte(40)})),
+            idempotencyKey: 'k3', variantGroupId: 'auto66', addAttributeValues: {'groesse': werte(40)})),
       ];
       for (final v in versuche) {
         expect(isInventoryError(await _fang(v()), 'validation'), isTrue);
@@ -340,25 +340,25 @@ void main() {
       final (:lager, :anfragen) = _client([g, g, g, g, _erfolg({'article': _daten('add_variant')['article']})]);
       await lager.updateVariantGroup(const UpdateVariantGroupRequest(
         idempotencyKey: 'shop-gruppe-3001-v',
-        variantGroupId: 'auto61',
+        variantGroupId: 'auto66',
         defaults: VariantGroupDefaultsInput(stockTracked: true, clear: {'unitPriceCents'}),
       ));
       expect(_gesendet(anfragen[0]), {
         'idempotencyKey': 'shop-gruppe-3001-v',
-        'variantGroupId': 'auto61',
+        'variantGroupId': 'auto66',
         'defaults': {'unitPriceCents': null, 'stockTracked': true},
       });
       await lager.updateVariantGroup(
-          const UpdateVariantGroupRequest(idempotencyKey: 'shop-gruppe-3001-w', variantGroupId: 'auto61', clearDefaults: true));
-      expect(_gesendet(anfragen[1]), {'idempotencyKey': 'shop-gruppe-3001-w', 'variantGroupId': 'auto61', 'defaults': null});
+          const UpdateVariantGroupRequest(idempotencyKey: 'shop-gruppe-3001-w', variantGroupId: 'auto66', clearDefaults: true));
+      expect(_gesendet(anfragen[1]), {'idempotencyKey': 'shop-gruppe-3001-w', 'variantGroupId': 'auto66', 'defaults': null});
       await lager.createVariantGroup(gruppeAnlegen(_params('create_variant_group_matrix')));
       expect(_gesendet(anfragen[2]), _params('create_variant_group_matrix'));
       final mitFalse = {..._params('create_variant_group_variants'), 'createMatrix': false};
       await lager.createVariantGroup(gruppeAnlegen(mitFalse));
       expect(_gesendet(anfragen[3]), mitFalse, reason: 'nur createMatrix true schliesst variants aus');
       await lager.addVariant(const AddVariantRequest(
-          idempotencyKey: 'shop-variante-1', variantGroupId: 'auto69', variantAttributes: {'farbe': 'grün'}));
-      expect(_gesendet(anfragen[4]), {'idempotencyKey': 'shop-variante-1', 'variantGroupId': 'auto69', 'variantAttributes': {'farbe': 'grün'}});
+          idempotencyKey: 'shop-variante-1', variantGroupId: 'auto74', variantAttributes: {'farbe': 'grün'}));
+      expect(_gesendet(anfragen[4]), {'idempotencyKey': 'shop-variante-1', 'variantGroupId': 'auto74', 'variantAttributes': {'farbe': 'grün'}});
     });
 
     test('active: false allein geht hinaus (Stilllegen), jede Wiederholung ebenso', () async {
@@ -369,7 +369,7 @@ void main() {
       final b = await lager.updateVariantGroup(anfrage);
       expect(a.active, isFalse);
       expect(a.toJson(), b.toJson());
-      expect(_gesendet(anfragen[0]), {'idempotencyKey': 'shop-gruppe-3002-aus', 'variantGroupId': 'auto69', 'active': false});
+      expect(_gesendet(anfragen[0]), {'idempotencyKey': 'shop-gruppe-3002-aus', 'variantGroupId': 'auto74', 'active': false});
     });
   });
 
@@ -415,9 +415,9 @@ void main() {
         final (:lager, anfragen: _) = _client([
           _erfolg({'variantGroup': {..._schuerze, ...kaputt}})
         ]);
-        expect(await _fang(lager.getVariantGroup('auto61')), _antwortfehler, reason: jsonEncode(kaputt));
+        expect(await _fang(lager.getVariantGroup('auto66')), _antwortfehler, reason: jsonEncode(kaputt));
       }
-      expect(await _fang(_client([_erfolg({})]).lager.getVariantGroup('auto61')), _antwortfehler);
+      expect(await _fang(_client([_erfolg({})]).lager.getVariantGroup('auto66')), _antwortfehler);
       expect(await _fang(_client([_erfolg({'variantGroups': {}})]).lager.listVariantGroups()), _antwortfehler);
       expect(await _fang(_client([_erfolg({'variantGroups': [_schuerze], 'nextCursor': 7})]).lager.listVariantGroups()),
           _antwortfehler);
@@ -439,17 +439,17 @@ void main() {
           }
         }),
       ]);
-      expect((await lager.getVariantGroup('auto61')).defaults.toJson(), isEmpty);
-      final g = await lager.getVariantGroup('auto61');
+      expect((await lager.getVariantGroup('auto66')).defaults.toJson(), isEmpty);
+      final g = await lager.getVariantGroup('auto66');
       expect(g.defaults.toJson(), {'unitPriceCents': 2490, 'groupId': 'textil'});
       expect(g.defaults.unit, isNull);
       // Wie im JS-Zwilling: 2490.0 ist eine Ganzzahl (JSON kennt keinen Unterschied).
-      expect((await lager.getVariantGroup('auto61')).defaults.unitPriceCents, 2490);
+      expect((await lager.getVariantGroup('auto66')).defaults.unitPriceCents, 2490);
     });
 
     test('die gelesenen Listen sind unveraenderlich', () async {
       final (:lager, anfragen: _) = _client([_vertrag('get_variant_group')]);
-      final g = await lager.getVariantGroup('auto61');
+      final g = await lager.getVariantGroup('auto66');
       expect(() => g.attributes.add(const VariantAttribute(key: 'x', label: 'X', values: ['1'])), throwsUnsupportedError);
       expect(() => g.attributes.first.values.add('XXL'), throwsUnsupportedError);
       expect(() => g.variants.first.variantAttributes['farbe'] = 'gelb', throwsUnsupportedError);
@@ -463,7 +463,7 @@ void main() {
       final e = await _fang(schreibAufruf(
           _client([_vertrag('error_add_variant_exists')]).lager, 'addVariant', _params('error_add_variant_exists')));
       expect(isInventoryError(e, 'variant_already_exists'), isTrue);
-      expect((e! as KasseneckApiError).details['articleId'], 'auto70');
+      expect((e! as KasseneckApiError).details['articleId'], 'auto75');
       expect((e as KasseneckApiError).details['field'], 'variantAttributes');
       final e2 = await _fang(schreibAufruf(_client([_vertrag('error_add_variant_invalid_attributes')]).lager, 'addVariant',
           _params('error_add_variant_invalid_attributes')));
@@ -527,7 +527,7 @@ void main() {
 
     test('zwei Zustellungen derselben Gruppe ordnet updatedAt, nicht die Ankunft', () {
       final gelesen = [
-        for (final e in ereignisse.where((e) => ((e['body'] as Map)['data'] as Map)['id'] == 'auto69'))
+        for (final e in ereignisse.where((e) => ((e['body'] as Map)['data'] as Map)['id'] == 'auto74'))
           parseInventoryWebhookEvent(jsonEncode(e['body']))! as InventoryVariantGroupEvent,
       ];
       expect(gelesen.length, greaterThan(1));
@@ -537,8 +537,8 @@ void main() {
         final alt = stand[e.data.id];
         if (alt == null || (e.data.updatedAt ?? '').compareTo(alt.updatedAt ?? '') > 0) stand[e.data.id] = e.data;
       }
-      expect(stand['auto69']!.active, isFalse);
-      expect(stand['auto69']!.updatedAt, '2026-10-06T08:02:50.000Z');
+      expect(stand['auto74']!.active, isFalse);
+      expect(stand['auto74']!.updatedAt, '2026-10-06T08:03:04.000Z');
     });
   });
 }

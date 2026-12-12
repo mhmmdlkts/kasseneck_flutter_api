@@ -36,7 +36,7 @@ const String kPublicBaseUrl = 'https://api.kasseneck.at/v3';
 const String kPosBaseUrl = 'https://kasse.kasseneck.at/api/v3';
 
 /// Version dieses Pakets, wie in `pubspec.yaml` (ein Test haelt beide gleich).
-const String kPackageVersion = '11.42.0';
+const String kPackageVersion = '11.43.0';
 
 const String _versionKopf = 'Kasseneck-Api-Version';
 const String _clientKopf = 'Kasseneck-Client';
@@ -176,12 +176,13 @@ const Set<String> unknownOutcomeCalls = {
 };
 
 /// Aufrufe, die das Backend mit `dryRun: true` als Probelauf ausfuehrt, ohne
-/// etwas zu schreiben: `issueInvoice` (`previewInvoice`) und `receiveGoods`
-/// (`previewGoodsReceipt`). Beide Handler pruefen streng
+/// etwas zu schreiben: `issueInvoice` (`previewInvoice`), `receiveGoods`
+/// (`previewGoodsReceipt`) und seit 11.43 `recordStockLoss`
+/// (`previewStockLoss`). Alle drei Handler pruefen streng
 /// `p.dryRun === true`. Nur fuer sie senkt ein gesendetes `dryRun: true` den
 /// Ausgang auf `rejected`; bei jedem anderen Aufruf liefe das Feld am Handler
 /// vorbei, und der Vorgang waere echt.
-const Set<String> dryRunCalls = {'issueInvoice', 'receiveGoods'};
+const Set<String> dryRunCalls = {'issueInvoice', 'receiveGoods', 'recordStockLoss'};
 
 /// Produkte, die das Backend in `Kasseneck-Client` zaehlt (Positivliste).
 const Set<String> _clientProdukte = {'kasse-web', 'kasse-app', 'kasseneck-api', 'kasseneck_api'};

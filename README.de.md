@@ -12,7 +12,7 @@ Die vollständige Dokumentation steht im englischen README:
 
 ```yaml
 dependencies:
-  kasseneck_api: ^11.42.0
+  kasseneck_api: ^11.43.0
 ```
 
 Voraussetzungen: Dart SDK `^3.12.1`, Flutter `>=3.44.0`, ein Kasseneck-API-Schlüssel
@@ -68,7 +68,7 @@ gutschreiben, Zahlung nachtragen,
 Kunden anlegen und ändern, Kassen-Einstellungen und Logo, Kopplung,
 Lagerstandort der Kasse, Druckjob und Belegmail (Liste
 `unknownOutcomeCalls` im Vertrag). Lesen, die Probeläufe
-(`previewGoodsReceipt`, `previewInvoice`), die Anmeldung an der Kasse und
+(`previewGoodsReceipt`, `previewStockLoss`, `previewInvoice`), die Anmeldung an der Kasse und
 `createPaymentLinkStripe` bleiben `rejected`. Ein Aufruf mit
 `idempotencyKey` darf dann mit **demselben** Schlüssel erneut hinaus (er
 wirkt genau einmal, ein neuer Schlüssel buchte doppelt); ohne Schlüssel erst

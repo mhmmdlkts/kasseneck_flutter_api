@@ -94,7 +94,10 @@ class RegisterGeo {
 class PairedRegisterDevice {
   /// Die Felder der Antwort `/v3`, die dieses Modell liest (Feldmengen-Waechter
   /// in test/kasse_v3_test.dart gegen `v3/antworten/kasse.json`).
-  static const Set<String> fields = {'deviceId', 'deviceSecret', 'ownerUid', 'cashregisterId', 'companyName', 'cashregisterLabel', 'testEnvironment'};
+  static const Set<String> fields = {
+    'deviceId', 'deviceSecret', 'ownerUid', 'cashregisterId', 'companyName', 'cashregisterLabel', 'testEnvironment',
+    'inherited',
+  };
 
   const PairedRegisterDevice({
     required this.ownerUid,
@@ -104,6 +107,7 @@ class PairedRegisterDevice {
     required this.companyName,
     required this.cashregisterLabel,
     this.testEnvironment = false,
+    this.inherited,
   });
 
   /// Kunde, unter dem das Gerät hängt.
@@ -126,7 +130,24 @@ class PairedRegisterDevice {
 
   /// Bezeichnung der Kasse — Anzeige, kann leer sein.
   final String cashregisterLabel;
+
+  /// Was der Server bei dieser Kopplung von einem Vorgaenger derselben Kasse
+  /// uebernommen hat ([pairingInherited]); `null` = nichts. Die Kasse kann es
+  /// kurz anzeigen („Drucker uebernommen“). Nur unter `/api/v3`; eine
+  /// fehlende oder unlesbare Angabe ist `null`, nie ein Fehler: der
+  /// Kopplungs-Code ist dann schon verbraucht. Ein kuenftiger Wert des Servers
+  /// kommt als Text durch. Kein Teil des Ausweises: ein aus dem Speicher
+  /// gebautes Geraet laesst es weg.
+  final String? inherited;
 }
+
+/// Was eine Kopplung von einem Vorgaenger derselben Kasse uebernehmen kann
+/// ([PairedRegisterDevice.inherited], Zwilling von `PAIRING_INHERITED`):
+/// `printer` = nur den Drucker eines Geraets derselben Art (Kassen-App oder
+/// Browser), bevorzugt des Geraets, das zuletzt damit gedruckt hat; `all` =
+/// dieselbe Installation (`installationId`) kam wieder und erhaelt ihre
+/// Geraete-Einstellungen ohne Kartenterminal und Kartenanbieter zurueck.
+const List<String> pairingInherited = ['printer', 'all'];
 
 /// Art eines Kassen-Benutzers. Ein künftiger, hier unbekannter Wert gilt als
 /// [person] — beim Lesen ist dieses Paket tolerant.
@@ -542,6 +563,26 @@ class ReportedTerminalAddress {
   String toString() => 'ReportedTerminalAddress(changed: $changed)';
 }
 
+/// Antwort von [RegisterClient.reportMyPrinterAddress]: ob der Server eine
+/// Adresse geaendert hat (`false` = war schon so) und an wie vielen Geraeten.
+/// [devices] zaehlt das meldende Geraet mit: dieselbe Kasse mit zwei Geraeten am
+/// selben Drucker liefert `2`, wenn beide umgestellt wurden; ohne Aenderung `0`.
+class ReportedPrinterAddress {
+  const ReportedPrinterAddress({required this.changed, required this.devices});
+  final bool changed;
+  final int devices;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReportedPrinterAddress && other.changed == changed && other.devices == devices;
+
+  @override
+  int get hashCode => Object.hash(changed, devices);
+
+  @override
+  String toString() => 'ReportedPrinterAddress(changed: $changed, devices: $devices)';
+}
+
 /// Antwort von [RegisterClient.reportMyRegisterClient]: ob der Server die
 /// Kennung geschrieben hat (`false` = unverändert und jung genug).
 class ReportedRegisterClient {
@@ -637,12 +678,21 @@ class RegisterClient {
   /// [takeover] gilt nur für dauerhafte Kopplungs-Codes: die tragen immer nur
   /// **ein** Gerät. Ist schon eines gekoppelt, antwortet das Backend
   /// abweisend; erst mit `takeover: true` wird das andere Gerät entkoppelt.
+  ///
+  /// [installationId] ist die Kennung dieser Installation (UUID v4), die die
+  /// Kasse einmal erzeugt und ueber eine Neukopplung hinweg behaelt; kein
+  /// Geheimnis. Kommt dieselbe Installation an dieselbe Kasse zurueck, uebernimmt
+  /// der Server ihre Einstellungen ([PairedRegisterDevice.inherited]). Die Form
+  /// prueft der Server: eine Kennung, die keine UUID v4 ist, uebergeht er still,
+  /// die Kopplung gelingt dann ohne diese Uebernahme. Ohne Angabe geht das Feld
+  /// nicht hinaus.
   Future<PairedRegisterDevice> pairRegisterDevice({
     required String code,
     String? label,
     RegisterClientInfo? client,
     RegisterGeo? geo,
     bool takeover = false,
+    String? installationId,
   }) async {
     const name = Aufrufe.pairRegisterDevice;
     _pflicht(name, 'code', code);
@@ -652,7 +702,10 @@ class RegisterClient {
       'label': ?label,
       if (client != null) 'client': client.toJson(),
       if (geo != null) 'geo': geo.toJson(),
+      'installationId': ?installationId,
     });
+    // Unlesbares ist null und nie ein Fehler: der Code ist hier schon verbraucht.
+    final geerbt = daten['inherited'];
     return PairedRegisterDevice(
       deviceId: _pflichtfeld(name, daten, 'deviceId'),
       deviceSecret: _pflichtfeld(name, daten, 'deviceSecret'),
@@ -661,6 +714,7 @@ class RegisterClient {
       companyName: _text(daten['companyName']),
       cashregisterLabel: _text(daten['cashregisterLabel']),
       testEnvironment: daten['testEnvironment'] == true,
+      inherited: geerbt is String && geerbt.isNotEmpty ? geerbt : null,
     );
   }
 
@@ -783,6 +837,62 @@ class RegisterClient {
       throw const KasseneckValidationError(name, 'Antwort enthaelt kein changed', 'response');
     }
     return ReportedTerminalAddress(changed: geaendert);
+  }
+
+  /// Meldet still, dass der Netzwerk-Drucker dieses Geraets unter einer neuen
+  /// Adresse antwortet (nur Kassenweg `/api/v3`; Ausweis des Geraets wie bei
+  /// [reportMyTerminalAddress], keine Sitzung einer Person noetig; Zwilling von
+  /// npm 1.52.0). [serial] ist die Seriennummer, die der Drucker ueber sich
+  /// verraet (ESC/POS-Abfrage oder mDNS); sie geht wie uebergeben hinaus, der
+  /// Server vergleicht sie mit der gespeicherten `printerSerial` ohne
+  /// Gross-/Kleinschreibung und Leerzeichen.
+  ///
+  /// Der Server schreibt nur IP und Port des Druckers, nie die Seriennummer,
+  /// und nur, wenn an diesem Geraet ein eingeschalteter Netzwerk-Drucker mit
+  /// dieser Seriennummer gespeichert ist. Andere aktive Geraete derselben Kasse
+  /// mit demselben Drucker stellt er gleich mit um; jede Aenderung steht im
+  /// Kassen-Protokoll. Antwort: [ReportedPrinterAddress.devices] zaehlt das
+  /// meldende Geraet mit. Wiederholen ist gefahrlos: dieselbe Adresse noch
+  /// einmal meldet `changed: false`. Die Kasse zeigt dazu nichts an.
+  ///
+  /// Fehlercodes: `printer_serial_mismatch` (kein solcher Drucker an diesem
+  /// Geraet), `invalid_printer_address` (keine Adresse im eigenen Netz),
+  /// `too_many_changes` (hoechstens 20 Aenderungen je Geraet und Wiener Tag),
+  /// dazu `device_not_paired`. Geprueft wird hier nur die Form; die Adresse
+  /// beurteilt der Server.
+  Future<ReportedPrinterAddress> reportMyPrinterAddress({
+    required String ownerUid,
+    required String deviceId,
+    required String deviceSecret,
+    required String serial,
+    required String host,
+    required int port,
+  }) async {
+    const name = Aufrufe.reportMyPrinterAddress;
+    _ausweisPflicht(name, ownerUid, deviceId, deviceSecret);
+    _pflicht(name, 'serial', serial);
+    _pflicht(name, 'host', host);
+    if (port < 1 || port > 65535) {
+      throw const KasseneckValidationError(name, 'port muss eine ganze Zahl von 1 bis 65535 sein', 'request');
+    }
+    final daten = await _rufen(name, {
+      'ownerUid': ownerUid,
+      'deviceId': deviceId,
+      'deviceSecret': deviceSecret,
+      'serial': serial,
+      'host': host,
+      'port': port,
+    });
+    final geaendert = daten['changed'];
+    if (geaendert is! bool) {
+      throw const KasseneckValidationError(name, 'Antwort enthaelt kein changed', 'response');
+    }
+    // Ganzzahl im sicheren JavaScript-Bereich wie npm (`Number.isSafeInteger`), nicht negativ.
+    final geraete = daten['devices'];
+    if (geraete is! num || geraete != geraete.truncateToDouble() || geraete < 0 || geraete > 9007199254740991) {
+      throw const KasseneckValidationError(name, 'Antwort enthaelt kein gueltiges devices', 'response');
+    }
+    return ReportedPrinterAddress(changed: geaendert, devices: geraete.toInt());
   }
 
   /// Meldet still, welche Fassung der Kasse auf diesem Gerät läuft (nur

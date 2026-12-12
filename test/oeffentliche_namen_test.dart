@@ -131,6 +131,9 @@ final Set<String> woerter = _liste('''
   suggestions interim given part narrow wide
   deprecation truncated
   additional basis factor inbound ledger operations resolution revision
+  allowance box current exceeds excess excesses gift gifts losses months people performed performer reduction retaxed
+  retro taxable versions
+  identity inherited installation suggestion
 ''');
 
 /// Technische Kuerzel und Einzelbuchstaben (Farbkanaele, Groessen S/M/L,
@@ -143,7 +146,7 @@ final Set<String> kuerzel = _liste('''
   micros millis min mm ms n ok params pc pct pdf perms pin pos pre pro q qr
   qrcode r ref res rgb rgba s scep sdk sdp sec sepa sig sms src sub t tcp tid
   tids ttl tx tz uid uint upc url usb vat vu w wifi wpc x xl xml y zip
-  sha bp
+  sha bp mdns
 ''');
 
 /// Produkt- und Firmennamen.

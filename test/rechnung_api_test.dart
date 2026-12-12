@@ -1218,11 +1218,11 @@ void main() {
           'invoice': _rechnung,
           'replayed': false,
           'notice': [
-            {'code': 'reservation_expired', 'reservationId': 'auto43', 'message': 'Die Reservierung war schon abgelaufen.'},
+            {'code': 'reservation_expired', 'reservationId': 'auto48', 'message': 'Die Reservierung war schon abgelaufen.'},
           ],
         }),
         _fehler('Die Reservierung passt nicht zur Position.', 'reservation_mismatch',
-            {'field': 'items[0].reservationId', 'reservationId': 'auto43'}),
+            {'field': 'items[0].reservationId', 'reservationId': 'auto48'}),
       ]);
       const anfrage = IssueInvoiceRequest(
         idempotencyKey: 'shop-rechnung-1001',
@@ -1231,7 +1231,7 @@ void main() {
         stockLocationId: 'haupt',
         items: [
           IssueInvoiceItemInput(
-              description: 'Roggenbrot', quantity: 2, unitPriceCents: 450, vatRate: 10, articleId: 'roggenbrot', reservationId: 'auto43'),
+              description: 'Roggenbrot', quantity: 2, unitPriceCents: 450, vatRate: 10, articleId: 'roggenbrot', reservationId: 'auto48'),
           InvoiceItemInput(description: 'Versand', quantity: 1, unitPriceCents: 490, vatRate: 20),
         ],
       );
@@ -1248,13 +1248,13 @@ void main() {
             'unitPriceCents': 450,
             'vatRate': 10,
             'articleId': 'roggenbrot',
-            'reservationId': 'auto43',
+            'reservationId': 'auto48',
           },
           {'description': 'Versand', 'quantity': 1, 'unitPriceCents': 490, 'vatRate': 20},
         ],
       });
       expect(r.notice.single.code, 'reservation_expired');
-      expect(r.notice.single.reservationId, 'auto43');
+      expect(r.notice.single.reservationId, 'auto48');
       expect(invoiceNoticeCodes, contains(r.notice.single.code));
       final e = await api.issueInvoice(anfrage).then<Object?>((_) => null, onError: (Object e) => e);
       expect(invoiceErrorCode(e), 'reservation_mismatch');

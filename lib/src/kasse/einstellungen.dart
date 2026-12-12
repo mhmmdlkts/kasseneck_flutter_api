@@ -274,6 +274,18 @@ enum PosKeepScreenOn implements PosSettingValue {
   final String value;
 }
 
+/// Woher die Kennung des Druckers an diesem Geraet stammt
+/// (`device.printerIdentitySource`): [escpos] = Statusabfrage am Drucker,
+/// [mdns] = Ankuendigung im Netz. Ohne Katalog: innen und aussen dieselben
+/// Werte (Zwilling von `PRINTER_IDENTITY_SOURCE`).
+enum PosPrinterIdentitySource implements PosSettingValue {
+  escpos,
+  mdns;
+
+  @override
+  String get value => name;
+}
+
 enum PosCheckoutMode implements PosSettingValue {
   page,
   panel;
@@ -564,6 +576,7 @@ class PosBusinessSettings {
     this.tipCardKeptByDefault,
     this.tipCardKeptMode,
     this.tipSelfPayout,
+    this.printerSuggestionOff,
     this.sumupMerchantCode,
     this.unknownValues = const {},
   });
@@ -716,6 +729,11 @@ class PosBusinessSettings {
   /// [posTipSelfPayout].
   final bool? tipSelfPayout;
 
+  /// Gefundene Drucker nicht vorschlagen: `true` = die Kasse schlaegt nie einen
+  /// Drucker vor. Optional wie [tipKeptByDefault]; `null` heisst, sie schlaegt
+  /// vor. Lesen ueber [posPrinterSuggestionOff].
+  final bool? printerSuggestionOff;
+
   /// SumUp-Händlernummer, an die der Betrieb gebunden ist (Spec
   /// 2026-11-14-sumup-kasse); `null`, solange keine gebunden ist. Der Server
   /// nimmt eine andere Nummer erst nach dem Lösen (`null`) an
@@ -859,6 +877,7 @@ class PosBusinessSettings {
       tipCardKeptByDefault: raw['tipCardKeptByDefault'] is bool ? raw['tipCardKeptByDefault'] as bool : null,
       tipCardKeptMode: _wahlOptional(raw, 'tipCardKeptMode', PosTipKeptMode.values, fremd),
       tipSelfPayout: raw['tipSelfPayout'] is bool ? raw['tipSelfPayout'] as bool : null,
+      printerSuggestionOff: raw['printerSuggestionOff'] is bool ? raw['printerSuggestionOff'] as bool : null,
       sumupMerchantCode: isPosSumupMerchantCode(raw['sumupMerchantCode']) ? raw['sumupMerchantCode'] as String : null,
       unknownValues: Map.unmodifiable(fremd),
     );
@@ -923,6 +942,7 @@ class PosBusinessSettings {
         'tipCardKeptByDefault': ?tipCardKeptByDefault,
         'tipCardKeptMode': ?tipCardKeptMode?.value,
         'tipSelfPayout': ?tipSelfPayout,
+        'printerSuggestionOff': ?printerSuggestionOff,
         'sumupMerchantCode': ?sumupMerchantCode,
         ...unknownValues,
       };
@@ -958,6 +978,9 @@ class PosDeviceSettings {
     this.cartWidth,
     this.keepScreenOn,
     this.printerHint,
+    this.printerModel,
+    this.printerSerial,
+    this.printerIdentitySource,
     this.terminalIp = '',
     this.terminalPort = 8080,
     this.terminalTid = '',
@@ -1029,6 +1052,22 @@ class PosDeviceSettings {
   /// wenn es gespeichert ist; `null` heisst an. Lesen ueber [posPrinterHint],
   /// Schreiben `true`/`false` ([posDeviceOptionalSwitches]).
   final bool? printerHint;
+
+  /// Modell, das der Drucker ueber sich verraet (druckbarer ASCII-Text,
+  /// hoechstens 64 Zeichen, '' = keines). Optional und ohne Standardwert: der
+  /// Server sendet das Feld nur, wenn es gespeichert ist. Gehoert zur Adresse
+  /// des Druckers und kommt immer vom selben Geraet wie sie
+  /// ([posDeviceOptionalTexts]).
+  final String? printerModel;
+
+  /// Seriennummer, die der Drucker ueber sich verraet (Form wie
+  /// [printerModel]). Daran erkennt der Server den Drucker wieder, wenn die
+  /// Kasse eine neue Adresse meldet (`RegisterClient.reportMyPrinterAddress`).
+  final String? printerSerial;
+
+  /// Woher Modell und Seriennummer stammen; optional wie [cartWidth], ein
+  /// unbekannter Wert bleibt woertlich in [unknownValues].
+  final PosPrinterIdentitySource? printerIdentitySource;
   final String terminalIp;
   final int terminalPort;
 
@@ -1048,7 +1087,10 @@ class PosDeviceSettings {
   /// Siehe [PosBusinessSettings.merge]; `shortcuts` wird je Aktion gemischt.
   PosDeviceSettings merge(Map<String, dynamic> patch) {
     _pruefeAenderung(
-        'device', patch, {..._geraetSchluessel, ...posDeviceOptionalFields, ...posDeviceOptionalSwitches, ...posDeviceOptionalChoices}, legacyDeviceKeys);
+        'device',
+        patch,
+        {..._geraetSchluessel, ...posDeviceOptionalFields, ...posDeviceOptionalSwitches, ...posDeviceOptionalChoices, ...posDeviceOptionalTexts},
+        legacyDeviceKeys);
     // Die optionale Lade hat keinen Standardwert, den `_mische` fortschreiben
     // koennte: sie wird getrennt gefuehrt, `null` entfernt die Zuordnung.
     final lade = patch.containsKey('drawerId') ? patch['drawerId'] : drawerId;
@@ -1061,6 +1103,9 @@ class PosDeviceSettings {
     // Ebenso „Bildschirm wach“: `null` entfernt die Einstellung.
     final wach = patch.containsKey('keepScreenOn') ? patch['keepScreenOn'] : toJson()['keepScreenOn'];
     _pruefeWahlfeld('device', 'keepScreenOn', wach);
+    // Ebenso die Quelle der Drucker-Kennung.
+    final quelle = patch.containsKey('printerIdentitySource') ? patch['printerIdentitySource'] : toJson()['printerIdentitySource'];
+    _pruefeWahlfeld('device', 'printerIdentitySource', quelle);
     // Die optionalen Schalter ebenso: nur Wahrheitswert, `null` entfernt sie.
     final aktuell = toJson();
     final schalter = <String, Object?>{
@@ -1071,14 +1116,25 @@ class PosDeviceSettings {
         throw ArgumentError('device.${e.key}: true oder false erwartet');
       }
     }
-    final weg = {'drawerId', ...posDeviceOptionalSwitches, ...posDeviceOptionalChoices};
+    // Die Drucker-Kennung: `null` entfernt sie, '' bleibt als gueltiger Text stehen.
+    final texte = <String, Object?>{
+      for (final k in posDeviceOptionalTexts) k: patch.containsKey(k) ? patch[k] : aktuell[k],
+    };
+    for (final e in texte.entries) {
+      if (e.value != null && !isPosPrinterIdentityText(e.value)) {
+        throw ArgumentError('device.${e.key}: druckbarer ASCII-Text, hoechstens 64 Zeichen, erwartet');
+      }
+    }
+    final weg = {'drawerId', ...posDeviceOptionalSwitches, ...posDeviceOptionalChoices, ...posDeviceOptionalTexts};
     final json = _mische(toJson()..removeWhere((k, _) => weg.contains(k)), {...patch}..removeWhere((k, _) => weg.contains(k)));
     return PosDeviceSettings.fromJson({
       ...json,
       'drawerId': lade,
       'cartWidth': ?breite,
       'keepScreenOn': ?wach,
+      'printerIdentitySource': ?quelle,
       for (final e in schalter.entries) e.key: ?e.value,
+      for (final e in texte.entries) e.key: ?e.value,
     });
   }
 
@@ -1115,6 +1171,9 @@ class PosDeviceSettings {
       cartWidth: _wahlOptional(raw, 'cartWidth', PosCartWidth.values, fremd),
       keepScreenOn: _wahlOptional(raw, 'keepScreenOn', PosKeepScreenOn.values, fremd),
       printerHint: raw['printerHint'] is bool ? raw['printerHint'] as bool : null,
+      printerModel: isPosPrinterIdentityText(raw['printerModel']) ? raw['printerModel'] as String : null,
+      printerSerial: isPosPrinterIdentityText(raw['printerSerial']) ? raw['printerSerial'] as String : null,
+      printerIdentitySource: _wahlOptional(raw, 'printerIdentitySource', PosPrinterIdentitySource.values, fremd),
       terminalIp: _text(g['terminalIp'], s.terminalIp),
       terminalPort: _ganz(g, 'terminalPort', 1, 65535, s.terminalPort, fremd),
       terminalTid: _text(g['terminalTid'], s.terminalTid),
@@ -1151,6 +1210,9 @@ class PosDeviceSettings {
         'cartWidth': ?cartWidth?.value,
         'keepScreenOn': ?keepScreenOn?.value,
         'printerHint': ?printerHint,
+        'printerModel': ?printerModel,
+        'printerSerial': ?printerSerial,
+        'printerIdentitySource': ?printerIdentitySource?.value,
         'terminalIp': terminalIp,
         'terminalPort': terminalPort,
         'terminalTid': terminalTid,
@@ -1332,6 +1394,7 @@ final Map<String, List<Object>> posDeviceValues = Map.unmodifiable({
   'terminalType': _werte(PosTerminalType.values),
   'cartWidth': _werte(PosCartWidth.values),
   'keepScreenOn': _werte(PosKeepScreenOn.values),
+  'printerIdentitySource': _werte(PosPrinterIdentitySource.values),
 });
 
 List<Object> _werte(List<PosSettingValue> werte) => List.unmodifiable([for (final w in werte) w.value]);
@@ -1533,12 +1596,29 @@ const List<String> posDeviceOptionalFields = ['drawerId'];
 /// `false` oder `null` (entfernen); fehlt `printerHint`, gilt an.
 const List<String> posDeviceOptionalSwitches = ['printerHint'];
 
+/// Optionale Geraete-Texte: was der Drucker ueber sich verraet (Zwilling von
+/// `POS_DEVICE_OPTIONAL_TEXTS`, Backend `GERAET_OPTIONAL.druckerModell` und
+/// `.druckerSerie`). Ohne Standardwert, der Server sendet sie nur, wenn sie
+/// gespeichert sind, auch als ''. Gelesen nur in der Form
+/// [isPosPrinterIdentityText]; der Schreibweg nimmt nur diese Form (kein
+/// `null`: '' setzt die Kennung zurueck).
+const List<String> posDeviceOptionalTexts = ['printerModel', 'printerSerial'];
+
+/// Druckbares ASCII (Leerzeichen bis Tilde), 0 bis 64 Zeichen (Backend `kennungstext`).
+final RegExp _druckerKennungstext = RegExp(r'^[\x20-\x7E]{0,64}$');
+
+/// Hat [value] die Form einer Drucker-Kennung (Modell, Seriennummer)?
+bool isPosPrinterIdentityText(Object? value) => value is String && _druckerKennungstext.hasMatch(value);
+
 /// Optionale Betriebs-Schalter: ohne Standardwert, der Server sendet sie nur,
 /// wenn sie gespeichert sind (Zwilling von `POS_BUSINESS_OPTIONAL_FIELDS`).
 /// Gelesen nur als Wahrheitswert; fehlt einer, gilt sein wirksamer Standard
 /// ([posTipKeptByDefault]: aus, [posCustomDiscountAllowed]: an,
-/// [posTipCardKeptByDefault]: aus, [posTipSelfPayout]: an).
-const List<String> posBusinessOptionalFields = ['tipKeptByDefault', 'customDiscountAllowed', 'tipCardKeptByDefault', 'tipSelfPayout'];
+/// [posTipCardKeptByDefault]: aus, [posTipSelfPayout]: an,
+/// [posPrinterSuggestionOff]: aus).
+const List<String> posBusinessOptionalFields = [
+  'tipKeptByDefault', 'customDiscountAllowed', 'tipCardKeptByDefault', 'tipSelfPayout', 'printerSuggestionOff',
+];
 
 /// Optionale Betriebs-Kennungen (Zwilling von `POS_BUSINESS_OPTIONAL_IDS`):
 /// ohne Standardwert, der Server sendet sie nur, wenn sie gesetzt sind.
@@ -1584,8 +1664,9 @@ List<PosDiscountPreset>? _vorlagenLesen(Object? wert) {
 /// Ganzzahl im sicheren JavaScript-Bereich (`Number.isSafeInteger`).
 bool _sicherGanz(Object? w) => w is num && w == w.truncateToDouble() && w.abs() <= 9007199254740991;
 
-/// Optionale Geraete-Einstellungen mit Wertemenge (`POS_DEVICE_OPTIONAL_CHOICES`).
-const List<String> posDeviceOptionalChoices = ['cartWidth', 'keepScreenOn'];
+/// Optionale Geraete-Einstellungen mit Wertemenge (`POS_DEVICE_OPTIONAL_CHOICES`);
+/// `printerIdentitySource` ohne Katalog, Werte [PosPrinterIdentitySource].
+const List<String> posDeviceOptionalChoices = ['cartWidth', 'keepScreenOn', 'printerIdentitySource'];
 
 /// Wirksame Trinkgeld-Arten: die gespeicherten, sonst alle drei
 /// (Zwilling von `posTipKinds`).
@@ -1609,6 +1690,10 @@ PosCartWidth posCartWidth(PosDeviceSettings? device) => device?.cartWidth ?? Pos
 /// Wirksame Einstellung „Bildschirm wach“; ohne Angabe
 /// [PosKeepScreenOn.signedIn] (Zwilling von `posKeepScreenOn`).
 PosKeepScreenOn posKeepScreenOn(PosDeviceSettings? device) => device?.keepScreenOn ?? PosKeepScreenOn.signedIn;
+
+/// Schlaegt die Kasse gefundene Drucker nie vor? Fehlt die Einstellung, gilt
+/// nein: sie schlaegt vor (Zwilling von `posPrinterSuggestionOff`).
+bool posPrinterSuggestionOff(PosBusinessSettings? business) => business?.printerSuggestionOff == true;
 
 /// Hinweis „Drucker antwortet nicht“ an den Druckknoepfen an? Fehlt die
 /// Einstellung, gilt ja (Zwilling von `posPrinterHint`).

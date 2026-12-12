@@ -2,7 +2,8 @@
 /// lesen, Konto-Webhooks verwalten (Backend Stufe 5a), Artikel anlegen und
 /// aendern, Bestand buchen und Ware reservieren (Stufe 5b), Variantengruppen
 /// (Stufe 5c, seit 10.5), Inventur (Lager-Kern Stufe 3, seit 10.7), Lieferungen
-/// (Wareneingang gegen erwartete Lieferung, seit 11.38) – Zwilling von
+/// (Wareneingang gegen erwartete Lieferung, seit 11.38), Ware ausbuchen
+/// (Empfaenger, Vorschau, Abgangsliste, Monatsbericht, seit 11.43) – Zwilling von
 /// `createInventoryClient` im JS-Paket `@kreiseck/kasseneck-api/inventory`.
 ///
 /// **Geprueft wird hier nur, was ohne Netz sicher falsch ist** (leere Kennung,
@@ -448,14 +449,38 @@ class InventoryClient {
     return vorgang(name, await _transport.call(name, p));
   }
 
-  /// Bucht einen Abgang (Bruch, Schwund, Diebstahl, Entnahme …); ueberzieht
-  /// nie (`exceeds_stock`).
+  /// Bucht einen Abgang (Bruch, Schwund, Diebstahl, Betriebsverbrauch,
+  /// Entnahme …). Ueberzieht nicht (`exceeds_stock`, Mengen je Position ueber
+  /// [inventoryStockExcesses]), ausser mit `allowNegativeStock: true`
+  /// (Hinweis `exceeded_stock`). Eine Entnahme traegt seit 11.43 ihren
+  /// Empfaenger und wer gebucht hat; der Server rechnet daraus die
+  /// Umsatzsteuer und die Geschenkgrenze. Fuer die Vorschau:
+  /// [previewStockLoss].
   Future<StockOperation> recordStockLoss(RecordStockLossRequest request) async {
     const name = Aufrufe.recordStockLoss;
     final p = request.toJson();
     _schreiben(name, p);
     pruefePositionen(name, p['items']);
+    _abgangAngaben(name, p);
     return vorgang(name, await _transport.call(name, p));
+  }
+
+  /// Vorschau eines Abgangs (`recordStockLoss` mit `dryRun: true`, seit
+  /// 11.43): dieselbe Pruefung und Rechnung wie die Buchung, geschrieben wird
+  /// nichts. Je Position vorhanden und ueberzogen, Umsatzsteuer, bei einem
+  /// Geschenk der Stand der Geschenkgrenze. Eine Position mit zu wenig Bestand
+  /// rechnet der Server, als waere `allowNegativeStock` gesetzt
+  /// (`exceedsStock: true`). Werte nur mit dem Recht `costs`. Ein
+  /// `idempotencyKey` ist freigestellt und wird nicht verbraucht; nach einem
+  /// Zeitlimit bleibt der Ausgang `rejected`. Fehler tragen den Aufrufnamen
+  /// `recordStockLoss`.
+  Future<StockLossPreview> previewStockLoss(StockLossPreviewRequest request) async {
+    const name = Aufrufe.recordStockLoss;
+    final p = request.toJson();
+    _schreiben(name, p, schluesselPflicht: false);
+    pruefePositionen(name, p['items']);
+    _abgangAngaben(name, p);
+    return abgangVorschau(name, await _transport.call(name, {...p, 'dryRun': true}));
   }
 
   /// Bucht Ware zwischen `sellable` und `defective` um; ueberzieht nie (`exceeds_stock`).
@@ -1052,6 +1077,113 @@ class InventoryClient {
     return codeGelernt(name, await _transport.call(name, p));
   }
 
+  // ---- Ware ausbuchen: Abgaenge lesen und Monatsbericht (seit 11.43) ------------
+  //
+  // Werte (`…Cents`, die Quelle des Entnahmewerts) nur mit dem Recht `costs`
+  // (Konto-Schalter `lagerApi.kosten`); der Monatsbericht nur mit ihm
+  // (`inventory_api_not_enabled`). Lesen: nach einem Zeitlimit darf derselbe
+  // Aufruf wiederholt werden.
+
+  /// Abgaenge eines Zeitraums (hoechstens [stockLossPeriodMaxDays] Tage,
+  /// prueft der Server), neueste zuerst; [from] und [to] gehen als ISO 8601
+  /// UTC hinaus. [reason] aus `stockLossReasons`, [withdrawalType] aus
+  /// `withdrawalTypes`, [recipientKey] in der Form von
+  /// `StockLoss.recipientKey` (`staff:<id>` findet auch die Abgaenge unter der
+  /// damit verknuepften externen Kennung und umgekehrt).
+  Future<StockLossPage> listStockLosses({
+    required DateTime from,
+    required DateTime to,
+    String? reason,
+    String? withdrawalType,
+    String? recipientKey,
+    int? limit,
+    String? cursor,
+  }) async {
+    const name = Aufrufe.listStockLosses;
+    final daten = await _transport.call(
+        name,
+        _abfrage(name, {
+          'from': _zeit(from),
+          'to': _zeit(to),
+          'reason': reason,
+          'withdrawalType': withdrawalType,
+          'recipientKey': recipientKey,
+          'limit': limit,
+          'cursor': cursor,
+        }));
+    return StockLossPage(losses: liste(name, daten, 'losses', abgang), nextCursor: naechsterCursor(name, daten));
+  }
+
+  /// Alle Abgaenge des Zeitraums, Seite fuer Seite ueber `nextCursor`.
+  Stream<StockLoss> iterateStockLosses({
+    required DateTime from,
+    required DateTime to,
+    String? reason,
+    String? withdrawalType,
+    String? recipientKey,
+    int? limit,
+    String? cursor,
+  }) =>
+      _seitenweise(Aufrufe.listStockLosses, cursor, (c) async {
+        final s = await listStockLosses(
+          from: from,
+          to: to,
+          reason: reason,
+          withdrawalType: withdrawalType,
+          recipientKey: recipientKey,
+          limit: limit,
+          cursor: c,
+        );
+        return (eintraege: s.losses, nextCursor: s.nextCursor);
+      });
+
+  /// Der Monatsbericht der Abgaenge als Daten (`getStockLossReport`, Format
+  /// json): Voranmeldung, Einzelliste, Geschenke je Empfaenger, Personal,
+  /// Summe zum Lagerwert, nachtraegliche Aenderungen, Hinweise. Gesendet wird
+  /// nur [month] (Wiener Monat `YYYY-MM`).
+  ///
+  /// Der Server rechnet den ganzen Monat am Stueck (bis zu 120 s): [timeout]
+  /// gilt fuer diesen Aufruf anstelle des Zeitlimits des Clients, in beide
+  /// Richtungen; Vorgabe [stockLossReportTimeout].
+  Future<StockLossReport> getStockLossReport({required String month, Duration? timeout}) async {
+    const name = Aufrufe.getStockLossReport;
+    final frist = _berichtAngaben(month, timeout);
+    switch (await _transport.callFileOrData(name, {'month': month}, timeout: frist)) {
+      case FileOrDataFile():
+        throw antwortfehler(name, 'Antwort ist eine Datei statt des Berichts als Daten');
+      case FileOrDataPayload(:final data):
+        return abgangsBericht(name, data);
+    }
+  }
+
+  /// Der Monatsbericht als Datei (am Draht `getStockLossReport` mit
+  /// `format`): [format] aus `stockLossReportFileFormats` (`pdf`, `csv`). Die
+  /// Bytes kommen unveraendert (die CSV beginnt mit BOM), Name und Inhaltstyp
+  /// aus der Antwort, sonst `stock-losses-<Monat>.<format>` und der Typ des
+  /// Formats. Zeitlimit wie bei [getStockLossReport].
+  Future<StockLossReportFile> downloadStockLossReport({
+    required String month,
+    required String format,
+    Duration? timeout,
+  }) async {
+    const name = Aufrufe.getStockLossReport;
+    final frist = _berichtAngaben(month, timeout);
+    if (!stockLossReportFileFormats.contains(format)) {
+      throw anfragefehler(name, 'format muss pdf oder csv sein (den Bericht als Daten liefert getStockLossReport)');
+    }
+    switch (await _transport.callFileOrData(name, {'month': month, 'format': format}, timeout: frist)) {
+      case FileOrDataFile(:final bytes, :final fileName, :final contentType):
+        return StockLossReportFile(
+          format: format,
+          bytes: bytes,
+          fileName: fileName ?? 'stock-losses-$month.$format',
+          contentType: contentType ?? (format == 'pdf' ? 'application/pdf' : 'text/csv; charset=utf-8'),
+        );
+      case FileOrDataPayload():
+        throw antwortfehler(name, 'Antwort enthaelt keine Datei');
+    }
+  }
+
   // ---- Hilfen -------------------------------------------------------------------
 
   /// Was jede schreibende Anfrage vor dem Senden erfuellen muss: ein gueltiger
@@ -1059,6 +1191,38 @@ class InventoryClient {
   static void _schreiben(String name, Map<String, dynamic> p, {bool schluesselPflicht = true}) {
     pruefeSchluessel(name, p, pflicht: schluesselPflicht);
     pruefeGanzzahlen(name, p);
+  }
+
+  /// Empfaenger und gebucht von eines Abgangs: nur die Form, an der
+  /// Drahtform wie im JS-Zwilling. Ob die Art des Empfaengers zur Entnahme
+  /// passt, ob eine Kennung fehlt oder dem Konto gehoert, prueft der Server.
+  static void _abgangAngaben(String name, Map<String, dynamic> p) {
+    if (p['recipient'] case final Map<String, dynamic> e) {
+      final art = e['kind'];
+      if (art is! String || art.trim().isEmpty) {
+        throw anfragefehler(name, 'recipient.kind fehlt (owner, staff, customer oder other)');
+      }
+      final system = e.containsKey('externalSystem');
+      final id = e.containsKey('externalId');
+      if (system && !id) throw anfragefehler(name, 'recipient.externalId fehlt (nur zusammen mit recipient.externalSystem)');
+      if (id && !system) throw anfragefehler(name, 'recipient.externalSystem fehlt (nur zusammen mit recipient.externalId)');
+    }
+    if (p['performedBy'] case final Map<String, dynamic> g) {
+      kennung(name, 'performedBy.externalSystem', g['externalSystem']);
+      kennung(name, 'performedBy.externalId', g['externalId']);
+    }
+  }
+
+  static final RegExp _monat = RegExp(r'^\d{4}-(0[1-9]|1[0-2])$');
+
+  /// Monat und Zeitlimit des Monatsberichts; was ohne Netz sicher falsch ist,
+  /// geht nicht hinaus. Liefert das Zeitlimit des Aufrufs.
+  static Duration _berichtAngaben(String month, Duration? timeout) {
+    const name = Aufrufe.getStockLossReport;
+    if (!_monat.hasMatch(month)) throw anfragefehler(name, 'month muss ein Monat JJJJ-MM sein');
+    final frist = timeout ?? stockLossReportTimeout;
+    if (frist <= Duration.zero) throw anfragefehler(name, 'timeout muss positiv sein');
+    return frist;
   }
 
   static Article _artikel(String name, Map<String, dynamic> daten) => artikel(Ort(name, 'article'), daten['article']);

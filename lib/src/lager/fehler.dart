@@ -9,7 +9,7 @@
 library;
 
 import '../register/fehler.dart';
-import 'lesen.dart' show fehlmengen;
+import 'lesen.dart' show fehlmengen, ueberzogeneMengen;
 import 'modelle.dart';
 import 'vertrag.dart';
 
@@ -64,6 +64,16 @@ int? inventoryRetryAfterSec(Object? error) {
 List<InventoryShortfall> inventoryShortfalls(Object? error) {
   if (inventoryErrorCode(error) != 'insufficient_available') return const [];
   return fehlmengen((error as KasseneckApiError).details['details']);
+}
+
+/// Die Positionen, die ein Abgang, eine Umbuchung oder ein Zustandswechsel
+/// ueberziehen wuerde (`exceeds_stock`, `details['errors']`, seit 11.43): je
+/// Artikel und Standort angefragt und vorhanden, in Tausendstel. Leer, wenn
+/// der Fehler ein anderer ist. Gebucht wurde nichts; ein Abgang laesst sich mit
+/// `allowNegativeStock` trotzdem buchen (Hinweis `exceeded_stock`).
+List<InventoryStockExcess> inventoryStockExcesses(Object? error) {
+  if (inventoryErrorCode(error) != 'exceeds_stock') return const [];
+  return ueberzogeneMengen((error as KasseneckApiError).details['errors']);
 }
 
 final Set<String> _hinweise = {...inventoryWarningCodes};

@@ -1,5 +1,6 @@
 /// Der Vertrag der Lager-API (Backend Stufe 5a lesen, 5b schreiben und
-/// reservieren, 5c Varianten, Lager-Kern Stufe 3 Inventur, Lieferungen) als Listen – Zwilling von `src/inventory/vertrag.ts` im
+/// reservieren, 5c Varianten, Lager-Kern Stufe 3 Inventur, Lieferungen, Ware
+/// ausbuchen) als Listen – Zwilling von `src/inventory/vertrag.ts` im
 /// JS-Paket `@kreiseck/kasseneck-api`.
 ///
 /// `test/lager_api_test.dart` vergleicht jede Liste in beide Richtungen mit
@@ -8,8 +9,10 @@
 /// `tool/zwillinge.sh`). Wer hier etwas aendert, aendert zuerst das JS-Paket.
 library;
 
-/// Die 52 Endpunkte (14 aus 5a, 13 aus 5b, 5 aus 5c, 12 der Inventur, seit
-/// 11.38 die 8 der Lieferungen), in der Reihenfolge von `endpoints.public`.
+/// Die 54 Endpunkte (14 aus 5a, 13 aus 5b, 5 aus 5c, 12 der Inventur, seit
+/// 11.38 die 8 der Lieferungen, seit 11.43 die 2 der Abgaenge), in der
+/// Reihenfolge von `endpoints.public`. Die Abgaenge stehen dort am Ende der
+/// Liste, nicht neben den uebrigen Lager-Endpunkten.
 const List<String> inventoryEndpoints = [
   'getArticle',
   'listArticles',
@@ -63,6 +66,8 @@ const List<String> inventoryEndpoints = [
   'voidInboundDeliveryCount',
   'closeInboundDelivery',
   'learnArticleCode',
+  'listStockLosses',
+  'getStockLossReport',
 ];
 
 /// Art eines Standorts (Katalog `STANDORT_TYP`).
@@ -229,6 +234,20 @@ const int inventoryListLimitMax = 200;
 /// `webhook_event_not_available` – ein Ereignis, dessen Modul dem Konto fehlt
 /// (`receipt.*` ohne Registrierkasse, `stock.*` u. a. ohne Lager), laesst sich
 /// nicht abonnieren; mit `field: events`.
+///
+/// Seit 11.43 die Codes der Abgaenge (Ware ausbuchen), im Vertrag vor
+/// `code_not_found` eingefuegt: `recipient_not_allowed` (ein Empfaenger gehoert
+/// nur zu einer Entnahme), `recipient_kind_mismatch` (die Art des Empfaengers
+/// passt nicht zur Art der Entnahme), `recipient_id_required` (Personal, Kunde
+/// oder Sonstige ohne Kennung), `purchase_price_required` (Entnahme privat,
+/// Personal oder Geschenk ohne Einkaufspreis und ohne Lagerwert: nichts
+/// gebucht), `customer_not_found` (`recipient.customerId` ist kein Kunde des
+/// Kontos) und `gift_limit_entries` (mehr als 500 Geschenke an einen Empfaenger
+/// im Jahr). `register_user_not_found` (`registerUserId` ist kein
+/// Kassenbenutzer des Kontos) steht wie bisher bei
+/// [inventoryRequestErrorCodes], weil ihn auch die Anmeldung kennt.
+/// `exceeds_stock` traegt die Mengen je Position, siehe
+/// `inventoryStockExcesses`.
 const List<String> inventoryErrorCodes = [
   'validation',
   'invalid_cursor',
@@ -330,6 +349,12 @@ const List<String> inventoryErrorCodes = [
   'serial_articles_not_supported',
   'invalid_expiry',
   'invoice_not_found',
+  'recipient_not_allowed',
+  'recipient_kind_mismatch',
+  'recipient_id_required',
+  'purchase_price_required',
+  'customer_not_found',
+  'gift_limit_entries',
   'code_not_found',
 ];
 
@@ -390,6 +415,14 @@ const List<String> inventoryRequestErrorCodes = [
 /// Seit 11.38 `booking_failed` am Abschluss einer Lieferung: ein Teil wurde
 /// fachlich abgewiesen und nicht gebucht (Code der Abweisung in `reason`); die
 /// Mengen bleiben offen, ein `complete` endet dann als `partial`.
+///
+/// Seit 11.43 die Hinweise eines Abgangs: `exceeded_stock` (mit
+/// `allowNegativeStock` mehr ausgebucht als im System war;
+/// `InventoryWarning.missingQuantity` nennt die Fehlmenge in Tausendstel),
+/// `recipient_missing` (Entnahme fuer Personal oder als Geschenk ohne
+/// Empfaenger gebucht: bitte nachtragen, wem die Ware gegeben wurde) und
+/// `recipient_link_conflict` (der Kassenbenutzer ist schon mit einer anderen
+/// externen Kennung verknuepft; gezaehlt wurde auf die mitgeschickte).
 const List<String> inventoryWarningCodes = [
   'insufficient_stock',
   'below_minimum',
@@ -400,6 +433,9 @@ const List<String> inventoryWarningCodes = [
   'not_booked',
   'recount_uncounted',
   'booking_failed',
+  'exceeded_stock',
+  'recipient_missing',
+  'recipient_link_conflict',
 ];
 
 /// Bestandsart eines Artikels (`stockKind`): `quantity` = Menge, `serial` =
@@ -409,12 +445,95 @@ const List<String> inventoryWarningCodes = [
 const List<String> stockKinds = ['quantity', 'serial'];
 
 /// Grund eines Abgangs (`RecordStockLossRequest.reason`, Katalog
-/// `LAGER_ABGANG_GRUND`). `other` braucht `note`.
-const List<String> stockLossReasons = ['breakage', 'shrinkage', 'theft', 'expired', 'withdrawal', 'disposal', 'other'];
+/// `LAGER_ABGANG_GRUND`). `other` braucht `note`. Seit 11.43 hinten
+/// `internal_use`: Verbrauch im eigenen Betrieb (keine Umsatzsteuer, kein
+/// Empfaenger).
+const List<String> stockLossReasons = [
+  'breakage',
+  'shrinkage',
+  'theft',
+  'expired',
+  'withdrawal',
+  'disposal',
+  'other',
+  'internal_use',
+];
 
 /// Art einer Entnahme (`withdrawalType`, Katalog `LAGER_ENTNAHME_ART`); Pflicht
 /// bei `reason: 'withdrawal'`, sonst nicht erlaubt.
 const List<String> withdrawalTypes = ['private', 'staff', 'gift', 'sample'];
+
+// ---- Ware ausbuchen (seit 11.43) ------------------------------------------------
+
+/// Art des Empfaengers einer Entnahme (`recipient.kind`, Katalog
+/// `LAGER_EMPFAENGER_ART`). `owner` nur bei `private` (ohne Kennung), `staff`
+/// bei `staff` (mit `registerUserId` und/oder `externalSystem` + `externalId`),
+/// `customer` und `other` bei `gift` und `sample` (mit `customerId` **oder**
+/// `externalSystem` + `externalId`, nie beidem). Welche Art zu welcher Entnahme
+/// passt, prueft der Server (`recipient_kind_mismatch`, `recipient_not_allowed`).
+const List<String> stockLossRecipientKinds = ['owner', 'staff', 'customer', 'other'];
+
+/// Woher der Entnahmewert einer Entnahme kommt (`withdrawalValueSource`,
+/// Katalog `LAGER_ENTNAHME_QUELLE`): `purchase_price` (Einkaufspreis im
+/// Zeitpunkt der Entnahme), `stock_value` (kein Einkaufspreis, Naeherung aus
+/// dem Lagerwert: „Preis fehlt“), `none` (nur Muster ohne Wert) und `entered`
+/// (im Kundenbereich eingegeben).
+const List<String> withdrawalValueSources = ['purchase_price', 'stock_value', 'none', 'entered'];
+
+/// Warum eine Entnahme keine Umsatzsteuer traegt (`reasonWithoutTax`, Katalog
+/// `LAGER_GRUND_OHNE_STEUER`): `below_gift_limit` (Geschenk unter der Grenze je
+/// Empfaenger und Jahr), `small_business` (Kleinunternehmer) und `sample`
+/// (Muster, nicht steuerbar).
+const List<String> stockLossReasonsWithoutTax = ['below_gift_limit', 'small_business', 'sample'];
+
+/// Art einer Steuerzeile im Monatsbericht (`laterChanges[].kind`, Katalog
+/// `LAGER_STEUERZEILE_ART`): `withdrawal` (die Entnahme selbst), `retaxation`
+/// (Nachversteuerung eines frueheren Geschenks, als die Grenze ueberschritten
+/// wurde) und `reversal` (Gegenzeile eines Stornos).
+const List<String> stockLossTaxLineKinds = ['withdrawal', 'retaxation', 'reversal'];
+
+/// Wer einen Abgang gebucht hat (`report.items[].performedBy.kind`, Katalog
+/// `LAGER_AKTEUR_ART`): Inhaber, Kassenbenutzer, Admin, die Lager-API, das
+/// System oder die App.
+const List<String> stockLossActorKinds = ['owner', 'register_user', 'admin', 'api', 'system', 'app'];
+
+/// Hinweise im Monatsbericht (`report.notices[]`, Katalog
+/// `LAGER_BERICHT_HINWEIS`): `provisional` (laufender Monat), `before_start`
+/// (Abgaenge vor dem Start, Steuer nicht von Kasseneck gerechnet),
+/// `changed_later` (nach Monatsende geaendert: Voranmeldung berichtigen),
+/// `correction_box_090` (negative Summe, Berichtigung in Kennzahl 090),
+/// `vat_rate_missing`, `box_missing`, `price_missing` (Entnahmewert aus dem
+/// Lagerwert), `exceeded_stock` (mehr ausgebucht als im System),
+/// `gifts_income_tax` (Kundengeschenke sind ertragsteuerlich meist nicht
+/// abzugsfaehig) und `staff_allowance` (Freibetrag fuer Personal).
+const List<String> stockLossReportNotices = [
+  'provisional',
+  'before_start',
+  'changed_later',
+  'correction_box_090',
+  'vat_rate_missing',
+  'box_missing',
+  'price_missing',
+  'exceeded_stock',
+  'gifts_income_tax',
+  'staff_allowance',
+];
+
+/// Formate des Monatsberichts als Datei (`getStockLossReport` mit `format`;
+/// `InventoryClient.downloadStockLossReport`). Das dritte Format des Servers,
+/// `json`, liefert `InventoryClient.getStockLossReport` als Daten. Kein
+/// Katalog des Vokabulars.
+const List<String> stockLossReportFileFormats = ['pdf', 'csv'];
+
+/// Hoechstens so viele Tage zwischen `from` und `to` bei `listStockLosses`;
+/// prueft der Server (`validation` an `to`).
+const int stockLossPeriodMaxDays = 366;
+
+/// Zeitlimit des Monatsberichts je Aufruf, wenn keines angegeben ist: der
+/// Server rechnet bis zu 120 s am Stueck (PDF mit vielen Abgaengen), dazu die
+/// Uebertragung. Das Zeitlimit des Clients gilt fuer den Bericht nicht, weder
+/// kuerzer noch laenger. Zwilling von `STOCK_LOSS_REPORT_TIMEOUT_MS` (130000).
+const Duration stockLossReportTimeout = Duration(seconds: 130);
 
 /// Art von Nebenkosten eines Wareneingangs (`landedCosts[].type`, Katalog
 /// `LAGER_NEBENKOSTEN_ART`). `discount` und `cash_discount` mindern den Wert.

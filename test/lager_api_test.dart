@@ -139,6 +139,14 @@ void main() {
         'stocktakeTypes': stocktakeTypes,
         'inboundDeliveryCloseTypes': inboundDeliveryCloseTypes,
         'inboundDeliveryStatuses': inboundDeliveryStatuses,
+        // Ware ausbuchen (seit 11.43).
+        'stockLossActorKinds': stockLossActorKinds,
+        'stockLossReasonsWithoutTax': stockLossReasonsWithoutTax,
+        'stockLossRecipientKinds': stockLossRecipientKinds,
+        'stockLossReportFileFormats': stockLossReportFileFormats,
+        'stockLossReportNotices': stockLossReportNotices,
+        'stockLossTaxLineKinds': stockLossTaxLineKinds,
+        'withdrawalValueSources': withdrawalValueSources,
       };
       expect(hier.keys.toSet(), listen.keys.toSet());
       for (final e in hier.entries) {
@@ -146,20 +154,24 @@ void main() {
       }
     });
 
-    test('inventoryEndpoints: die 52 Endpunkte (5a, 5b, 5c, Inventur, Lieferungen) in endpoints.public, in Vertragsreihenfolge, alle in Aufrufe.alle', () {
+    test('inventoryEndpoints: die 52 zusammenhaengenden Endpunkte (5a, 5b, 5c, Inventur, Lieferungen) in endpoints.public, '
+        'dahinter die zwei der Abgaenge, in Vertragsreihenfolge, alle in Aufrufe.alle', () {
       final namen = (_vokabular['names'] as Map).cast<String, String>();
       final oeffentlich = [for (final n in (_vokabular['endpoints'] as Map)['public'] as List) namen[n] ?? n as String];
       final start = oeffentlich.indexOf('getArticle');
       expect(start, greaterThan(0));
-      expect(inventoryEndpoints, oeffentlich.sublist(start, start + 52));
-      expect(inventoryEndpoints, hasLength(52));
+      expect(inventoryEndpoints.sublist(0, 52), oeffentlich.sublist(start, start + 52));
+      expect(inventoryEndpoints, hasLength(54));
+      // Seit 11.43 (Ware ausbuchen): die zwei Lese-Aufrufe stehen im Vertrag am Ende der Liste, hier hinter den Lieferungen.
+      expect(inventoryEndpoints.sublist(52), ['listStockLosses', 'getStockLossReport']);
+      expect(inventoryEndpoints.sublist(52), oeffentlich.sublist(oeffentlich.length - 2));
       expect(inventoryEndpoints[13], 'listWebhookDeliveries');
       expect(inventoryEndpoints[26], 'listReservations');
       expect(inventoryEndpoints[31], 'addVariant');
       expect(inventoryEndpoints.sublist(32).first, 'createStocktake');
       expect(inventoryEndpoints[43], 'getStocktakePdf');
       // Seit 11.38 die acht der Lieferungen dahinter.
-      expect(inventoryEndpoints.sublist(44), [
+      expect(inventoryEndpoints.sublist(44, 52), [
         'listInboundDeliveries', 'getInboundDelivery', 'listInboundDeliveryCounts', 'startInboundDelivery',
         'recordInboundDeliveryCounts', 'voidInboundDeliveryCount', 'closeInboundDelivery', 'learnArticleCode',
       ]);
@@ -196,6 +208,18 @@ void main() {
       expect(inboundDeliveryStatuses, paramWerte('listInboundDeliveries', 'status'));
       expect(inboundDeliveryCloseTypes, paramWerte('closeInboundDelivery', 'type'));
       expect(inventoryWarningCodes, (_vokabular['warningCodes'] as Map)['inventory']);
+      // Ware ausbuchen (11.43): Betriebsverbrauch hinten an den Gruenden, dazu die neuen Kataloge.
+      expect(stockLossReasons.last, 'internal_use', reason: 'neuer Grund hinten (gespeicherte Reihenfolgen bleiben gueltig)');
+      expect(stockLossRecipientKinds, werte('LAGER_EMPFAENGER_ART'));
+      expect(withdrawalValueSources, werte('LAGER_ENTNAHME_QUELLE'));
+      expect(stockLossReasonsWithoutTax, werte('LAGER_GRUND_OHNE_STEUER'));
+      expect(stockLossTaxLineKinds, werte('LAGER_STEUERZEILE_ART'));
+      expect(stockLossActorKinds, werte('LAGER_AKTEUR_ART'));
+      expect(stockLossReportNotices, werte('LAGER_BERICHT_HINWEIS'));
+      expect(inventoryWarningCodes.sublist(inventoryWarningCodes.length - 3),
+          ['exceeded_stock', 'recipient_missing', 'recipient_link_conflict']);
+      // Die Dateiformate des Berichts sind kein Katalog: das dritte Format des Servers (json) liefert getStockLossReport als Daten.
+      expect(stockLossReportFileFormats, ['pdf', 'csv']);
       expect(stockMovementTypes, containsAll(['goods_receipt', 'takeover']));
       expect(stockMovementTypes, isNot(contains('receipt')));
       expect(stockMovementTypes.last, 'reservation', reason: 'neue Bewegungsart hinten (gespeicherte Reihenfolgen bleiben gueltig)');
@@ -205,7 +229,32 @@ void main() {
         'reason': {r'$catalog': 'LAGER_ABGANG_GRUND'},
         'withdrawalType': {r'$catalog': 'LAGER_ENTNAHME_ART'},
         'condition': {r'$catalog': 'LAGER_ZUSTAND'},
+        'recipient.kind': {r'$catalog': 'LAGER_EMPFAENGER_ART'},
       });
+      expect((schemata['recordStockLoss'] as Map)['werte'], {
+        'preview[].withdrawalValueSource': {r'$catalog': 'LAGER_ENTNAHME_QUELLE'},
+        'preview[].reasonWithoutTax': {r'$catalog': 'LAGER_GRUND_OHNE_STEUER'},
+      });
+      expect((schemata['listStockLosses'] as Map)['paramWerte'], {
+        'reason': {r'$catalog': 'LAGER_ABGANG_GRUND'},
+        'withdrawalType': {r'$catalog': 'LAGER_ENTNAHME_ART'},
+      });
+      for (final MapEntry(key: k, value: katalog) in {
+        'losses[].recipient.kind': 'LAGER_EMPFAENGER_ART',
+        'losses[].withdrawalValueSource': 'LAGER_ENTNAHME_QUELLE',
+        'losses[].reasonWithoutTax': 'LAGER_GRUND_OHNE_STEUER',
+      }.entries) {
+        expect(((schemata['listStockLosses'] as Map)['werte'] as Map)[k], {r'$catalog': katalog}, reason: k);
+      }
+      for (final MapEntry(key: k, value: katalog) in {
+        'report.items[].performedBy.kind': 'LAGER_AKTEUR_ART',
+        'report.laterChanges[].kind': 'LAGER_STEUERZEILE_ART',
+        'report.notices[]': 'LAGER_BERICHT_HINWEIS',
+        'report.items[].recipient.kind': 'LAGER_EMPFAENGER_ART',
+        'report.stockValue.byReason[].reason': 'LAGER_ABGANG_GRUND',
+      }.entries) {
+        expect(((schemata['getStockLossReport'] as Map)['werte'] as Map)[k], {r'$catalog': katalog}, reason: k);
+      }
       expect((schemata['receiveGoods'] as Map)['paramWerte'], {
         'allocation': {r'$catalog': 'LAGER_VERTEILUNG'},
         'landedCosts[].type': {r'$catalog': 'LAGER_NEBENKOSTEN_ART'},
@@ -241,7 +290,14 @@ void main() {
       final alle = ((_vokabular['errorCodes'] as Map)['all'] as List).cast<String>().toSet();
       expect(inventoryErrorCodes.where((c) => !alle.contains(c)), isEmpty);
       final katalog = ((_vokabular['errorCodes'] as Map)['inventory'] as List).cast<String>();
-      final vertrag = katalog.where((c) => c != 'register_user_not_allowed').toList();
+      // Beide Kassenbenutzer-Codes kommen auch aus der Anmeldung und stehen darum bei inventoryRequestErrorCodes
+      // (register_user_not_found seit 11.43 auch als Fehler eines Empfaengers oder von performedBy).
+      const anmeldung = {'register_user_not_allowed', 'register_user_not_found'};
+      for (final c in anmeldung) {
+        expect(katalog, contains(c), reason: '$c steht im Vertrag');
+        expect(inventoryRequestErrorCodes, contains(c), reason: c);
+      }
+      final vertrag = katalog.where((c) => !anmeldung.contains(c)).toList();
       expect(inventoryErrorCodes.toSet(), vertrag.toSet());
       // Die 12 Codes aus 10.3 stehen unveraendert vorn, dahinter (wie im Vertrag) webhook_event_not_available der
       // Beleg-Webhooks (11.21), dann 5b in Vertragsreihenfolge.
@@ -269,7 +325,10 @@ void main() {
         'inbound_delivery_not_found', 'inbound_delivery_closed', 'inbound_delivery_closing', 'inbound_delivery_has_bookings',
         'invoice_has_no_lines', 'invoice_already_linked', 'invoice_missing', 'position_not_found', 'count_already_booked',
         'deviation_not_found', 'deviation_already_resolved', 'price_required', 'invalid_code', 'too_many_codes',
-        'serial_articles_not_supported', 'invalid_expiry', 'invoice_not_found', 'code_not_found',
+        'serial_articles_not_supported', 'invalid_expiry', 'invoice_not_found',
+        // Ware ausbuchen (11.43), im Vertrag vor code_not_found eingefuegt.
+        'recipient_not_allowed', 'recipient_kind_mismatch', 'recipient_id_required', 'purchase_price_required',
+        'customer_not_found', 'gift_limit_entries', 'code_not_found',
       ]);
       // Hinweise sind nie Fehler.
       for (final w in inventoryWarningCodes) {
@@ -309,6 +368,8 @@ void main() {
       expect(variantMatrixMax, 100);
       expect(variantGroupActiveMax, 250);
       expect(inboundDeliveryCountsMax, 50);
+      expect(stockLossPeriodMaxDays, 366);
+      expect(stockLossReportTimeout, const Duration(seconds: 130));
       expect(kInventoryBaseUrl, 'https://api.kasseneck.at/v3');
     });
   });
@@ -374,6 +435,18 @@ void main() {
           return l.rotateWebhookSecret(p['webhookId'] as String);
         case 'listWebhookDeliveries':
           return l.listWebhookDeliveries(webhookId: p['webhookId'] as String?, limit: p['limit'] as int?);
+        case 'listStockLosses':
+          return l.listStockLosses(
+            from: zeit('from')!,
+            to: zeit('to')!,
+            reason: p['reason'] as String?,
+            withdrawalType: p['withdrawalType'] as String?,
+            recipientKey: p['recipientKey'] as String?,
+            limit: p['limit'] as int?,
+            cursor: p['cursor'] as String?,
+          );
+        case 'getStockLossReport':
+          return l.getStockLossReport(month: p['month'] as String);
         default:
           // Die schreibenden Aufrufe baut die Drahtform-Bruecke aus
           // helpers/lager_anfragen.dart (dieselbe, die lager_schreiben_test.dart nutzt).
@@ -499,11 +572,15 @@ void main() {
               ..._bewegung,
               'valueDeltaCents': -90,
               'consumedValueCents': 90,
+              'withdrawalValueCents': null,
+              'withdrawalValueSource': null,
               'lots': [{...((_bewegung['lots'] as List).first as Map), 'valueCents': 90}],
             }
           ],
           'nextCursor': null,
         }),
+        // Ein Abgang mit Empfaenger, gebucht von und Entnahmewert (Recht costs, seit 11.43).
+        _erfolg(_daten('list_stock_movements_losses_with_costs')),
         _erfolg({'webhooks': [_webhook], 'events': inventoryWebhookEvents}),
         _erfolg({'deliveries': [_zustellung]}),
       ]);
@@ -540,6 +617,16 @@ void main() {
       }
       for (final k in _schluessel((m['lots'] as List).first)) {
         expect(((b['lots'] as List).first as Map).containsKey(k), isTrue, reason: 'StockMovement.lots.$k');
+      }
+      final abgang = (await lager.listStockMovements()).movements[1].toJson();
+      for (final k in _schluessel(m)) {
+        expect(abgang.containsKey(k), isTrue, reason: 'StockMovement.$k (Abgang)');
+      }
+      for (final k in _schluessel(m['recipient'])) {
+        expect((abgang['recipient'] as Map).containsKey(k), isTrue, reason: 'StockMovement.recipient.$k');
+      }
+      for (final k in _schluessel(m['performedBy'])) {
+        expect((abgang['performedBy'] as Map).containsKey(k), isTrue, reason: 'StockMovement.performedBy.$k');
       }
       final w = (await lager.listWebhooks()).webhooks.first.toJson();
       for (final k in _schluessel(((schemata['listWebhooks'] as Map)['data']['webhooks'] as List).first)) {

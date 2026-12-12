@@ -11,7 +11,7 @@
 # Nachziehen: npm_version hochsetzen, `tool/zwillinge.sh ziehen`, `flutter test`.
 # Der Testlauf sagt dann genau, was fehlt.
 #
-npm_version: 1.51.0
+npm_version: 1.52.0
 
 # Alle benannten Abweichungen stehen in dieser Datei, in zwei Abschnitten und
 # unter derselben Strenge (test/zwillinge_liste.dart liest beide gleich):
@@ -29,6 +29,17 @@ npm_version: 1.51.0
 # `registerPerms.<recht>`, `device.<feld>`. Die alten Namen (aufrufe.*,
 # enums.druckerArt.*, tastenAktionen.*, geraet.*) übersetzt renames-1.0.json.
 #
+# Stand 1.52.0: Ware ausbuchen (Backend-Spec 2026-12-11-ware-ausbuchen-design). listStockLosses und
+# getStockLossReport stehen in calls.public (123), gedeckt durch InventoryClient (listStockLosses,
+# iterateStockLosses, getStockLossReport, downloadStockLossReport), ohne Eintrag hier.
+# previewStockLoss ist recordStockLoss mit dryRun (dryRunCalls). Neue Listen
+# inventory.stockLoss*/withdrawalValueSources, internal_use in stockLossReasons, sechs Codes in
+# inventoryErrorCodes, drei in inventoryWarningCodes. Dazu der Vertragsteil von „Drucker findet
+# sich“ (Backend keck#1178): reportMyPrinterAddress steht in calls.pos (79), gedeckt durch
+# RegisterClient, ohne Eintrag hier; printer_serial_mismatch und invalid_printer_address in
+# registerErrorCodes, neue Listen pos.posDeviceOptionalTexts und pos.printerIdentitySource. Gezogen
+# aus dem lokalen Tarball des noch unveroeffentlichten npm 1.52.0; nach der Veroeffentlichung
+# `tool/zwillinge.sh pruefen` gegen die Registry.
 # Stand 1.47.0: Lieferungen (Wareneingang gegen erwartete Lieferung, Backend keck#1149). Die acht
 # Aufrufe stehen in calls.public (Lager-API, InventoryClient) und als …My… in calls.pos (77), am
 # Kassenweg gedeckt durch RegisterReceiptClient (Dart 11.38.0), ohne Eintrag hier. Neue Listen

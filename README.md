@@ -70,7 +70,7 @@ library paths. Upgrading from 9.x is one breaking step; see
 
 ```yaml
 dependencies:
-  kasseneck_api: ^11.42.0
+  kasseneck_api: ^11.43.0
 ```
 
 ```bash
@@ -308,6 +308,49 @@ final receipt = await client.sell(
 alive. Nothing on this path is retried automatically: a receipt is not safely
 repeatable.
 
+**Re-pairing keeps the printer.** Pass `installationId` to
+`pairRegisterDevice`: a UUID v4 the register creates once per installation and
+keeps across unpairing (not a secret; the server checks its form and ignores
+one that is not a UUID v4). On the register path the result then says in
+`PairedRegisterDevice.inherited` what the server took over from an earlier
+device of the same register: `'printer'` (the printer of a device of the same
+kind), `'all'` (the same installation came back and got its device settings
+again, without card terminal and card provider) or `null` (nothing).
+`pairingInherited` lists the values; a missing or unreadable value reads as
+`null` and never fails the pairing.
+
+**A device with a new address.** Two calls report quietly that a device on
+site answers under a new address. They take the device credentials, no
+session, go to the register path only and are safe to repeat (the same
+address again answers `changed: false`). `reportMyTerminalAddress` does it for
+the card terminal (`tid`, answer `ReportedTerminalAddress(changed)`),
+`reportMyPrinterAddress` for the network printer the register found again
+under the same serial number. The server moves IP and port at this device and
+at every other active device of the same register with the same printer, and
+never writes the serial itself:
+
+```dart
+import 'package:kasseneck_api/register.dart';
+
+try {
+  final moved = await RegisterClient().reportMyPrinterAddress(
+    ownerUid: device.ownerUid,
+    deviceId: device.deviceId,
+    deviceSecret: device.deviceSecret,
+    serial: 'X5ZT000123',
+    host: '192.168.1.60',
+    port: 9100,
+  );
+  // moved.devices counts this device too: 2 = this one and one more moved, 0 = nothing changed.
+} on KasseneckApiError catch (e) {
+  if (!isRegisterError(e, 'printer_serial_mismatch')) rethrow; // a different printer answers there
+}
+```
+
+The other codes are `invalid_printer_address` (not an address in the own
+network), `too_many_changes` (at most 20 changes per device and Vienna day)
+and `device_not_paired`.
+
 ## The /v3 wire: marker, fail closed, unknown outcome
 
 **Marker.** Every request to a Kasseneck base carries
@@ -359,10 +402,11 @@ are:
   logo, pairing and unpairing, the stock location of a register, print jobs
   and receipt emails. There it is a network error, a timeout or HTTP 5xx
   after the request was sent, and an unreadable success body. Reading calls
-  and the dry runs (`previewGoodsReceipt`, `previewInvoice`) stay rejected,
-  and so do the register sign-in sessions and `createPaymentLinkStripe`: a
-  repeat books nothing. A dry run counts only when `dryRun` goes out exactly
-  as `true` on `receiveGoods` or `issueInvoice`;
+  and the dry runs (`previewGoodsReceipt`, `previewStockLoss`,
+  `previewInvoice`) stay rejected, and so do the register sign-in sessions
+  and `createPaymentLinkStripe`: a repeat books nothing. A dry run counts
+  only when `dryRun` goes out exactly as `true` on `receiveGoods`,
+  `recordStockLoss` or `issueInvoice`;
 - on the money calls `hobexPay`, `hobexRefund` and `stripeCaptureIntent`:
   **every error envelope**, including one without a code, unless its code is
   one of the explicit rejections below. The backend answers from its catch-all
@@ -792,6 +836,16 @@ if (patch.isNotEmpty) await settings.saveBusiness(patch);
   width and the till should confirm it with a test print. Only entries approved
   after a complete device test count; entries and test cases are the same as in
   the npm package (`printer-catalog.json`).
+- **What the printer tells about itself.** Optional settings have no default
+  and come only when stored. `printerModel` and `printerSerial`
+  (`posDeviceOptionalTexts`: printable ASCII, up to 64 characters, `''`
+  resets; `isPosPrinterIdentityText`) and `printerIdentitySource`
+  (`PosPrinterIdentitySource.escpos` from the printer's status query, `.mdns`
+  from its announcement in the network). Store them with the printer's
+  address, both from the same device, so `reportMyPrinterAddress` can
+  recognise the printer later. The business setting `printerSuggestionOff`
+  stops the register from suggesting printers it found;
+  `posPrinterSuggestionOff(business)` is `false` when it is missing.
 
 ## Error handling
 
@@ -1829,7 +1883,8 @@ unreadable answer; before: `rejected`). For writes and reservations,
 webhook calls (`createWebhook`, `updateWebhook`, `deleteWebhook`,
 `rotateWebhookSecret`, `sendWebhookTest`) take no key: read the state first
 (`listWebhooks`, for a test delivery `listWebhookDeliveries`) instead of
-sending again. `previewGoodsReceipt` and the reading calls stay `rejected`.
+sending again. `previewGoodsReceipt`, `previewStockLoss` and the reading
+calls stay `rejected`.
 
 ```dart
 final inventory = InventoryClient(apiKey: 'kr_live_…');
@@ -2210,6 +2265,114 @@ final closed = await inventory.closeInboundDelivery(CloseInboundDeliveryRequest(
   `inventoryErrorCodes`; `booking_failed` is in `inventoryWarningCodes`.
 - **Constants.** `inboundDeliveryStatuses`, `inboundDeliveryCloseTypes`,
   `inboundDeliveryCountsMax` (50, checked by the server, not the client).
+
+### Writing off stock
+
+Since 11.43 a loss carries who received the goods and who booked it, and
+Kasseneck computes the VAT of a withdrawal and the gift limit itself. Reasons
+are `stockLossReasons`: `breakage`, `shrinkage`, `theft`, `expired`,
+`withdrawal` (with `withdrawalType`: `private`, `staff`, `gift`, `sample`),
+`disposal`, `other` and, new, `internal_use` (used in the business). A
+connected app books, shows the preview and shares the monthly report; it
+never sends a value of its own.
+
+Example: Bäckerei Kornblum gives its regular customer Mirela Weinzierl two
+Kipferl; Livia Lindmayr books it from the shop's own app.
+
+```dart
+final inventory = InventoryClient(apiKey: Platform.environment['KASSENECK_API_KEY']!);
+const items = [StockItem(articleId: 'kipferl', quantity: 2000)];
+const recipient = StockLossRecipientInput(kind: 'customer', customerId: 'k1');
+const performedBy = StockLossPerformerInput(externalSystem: 'shop', externalId: 'm-3', name: 'Livia Lindmayr');
+
+// 1. Preview: computes like the booking, writes nothing, needs no key.
+final preview = await inventory.previewStockLoss(const StockLossPreviewRequest(
+  reason: 'withdrawal',
+  withdrawalType: 'gift',
+  items: items,
+  recipient: recipient,
+  performedBy: performedBy,
+));
+// preview.preview.first: taxable, reasonWithoutTax, vatRateBp; values only with the right costs
+// preview.giftLimit: exceeded, retroMonths, … for a gift with a recipient, else null
+
+// 2. Book with a key of your own; resend the same key after an unknown outcome.
+try {
+  await inventory.recordStockLoss(const RecordStockLossRequest(
+    idempotencyKey: 'shop-gift-41',
+    reason: 'withdrawal',
+    withdrawalType: 'gift',
+    items: items,
+    recipient: recipient,
+    performedBy: performedBy,
+  ));
+} on KasseneckApiError catch (error) {
+  if (!isInventoryError(error, 'exceeds_stock')) rethrow;
+  print(inventoryStockExcesses(error)); // articleId, locationId, requestedQuantity, availableQuantity
+  // book anyway on purpose: allowNegativeStock: true (warning exceeded_stock with missingQuantity)
+}
+
+// 3. The month: losses with their tax, and the report as data, PDF or CSV.
+final losses = await inventory.listStockLosses(from: DateTime.utc(2026, 9, 30, 22), to: DateTime.utc(2026, 10, 31, 23));
+final report = await inventory.getStockLossReport(month: '2026-10');
+final csv = await inventory.downloadStockLossReport(month: '2026-10', format: 'csv');
+// csv: format, bytes, fileName 'stock-losses-2026-10.csv', contentType; the bytes start with a BOM
+```
+
+- **Recipient.** `StockLossRecipientInput.kind` is `owner`, `staff`,
+  `customer` or `other` (`stockLossRecipientKinds`), with `registerUserId`
+  (staff), `customerId` (customer, other), or `externalSystem` together with
+  `externalId` (a person in your own system), and an optional `name`. Only a
+  withdrawal takes a recipient (`recipient_not_allowed`), and the kind has to
+  fit the withdrawal (`recipient_kind_mismatch`, `recipient_id_required`).
+  The same id is the same person: the gift limit and the staff list count per
+  id. A gift or staff withdrawal without a recipient is still booked, with
+  the warning `recipient_missing`; such a gift is always taxable.
+- **Performed by.** `StockLossPerformerInput` names the person in your system
+  (`externalSystem`, `externalId` required, `name`, `registerUserId`). The
+  server records it as stated and does not vouch for it; it appears on the
+  movement and in the report.
+- **Too little stock.** Without `allowNegativeStock` a loss never overdraws
+  (`exceeds_stock`; `inventoryStockExcesses(error)` gives the quantities per
+  line). With `allowNegativeStock: true` (state `sellable` only) the server
+  books the rest as missing: warning `exceeded_stock` with
+  `InventoryWarning.missingQuantity`, and the movement carries
+  `exceededStock` and `missingQuantity`.
+- **Preview.** `previewStockLoss` is `recordStockLoss` with `dryRun: true`:
+  the same checks and arithmetic, nothing written, the key optional and not
+  used up, a timeout stays `rejected`. A line short of stock is computed as
+  if `allowNegativeStock` were set (`exceedsStock: true`).
+  `RecordStockLossRequest` has no `dryRun`.
+- **Values.** `valueCents`, `withdrawalValueCents`, `withdrawalValueSource`,
+  `taxBaseCents`, `taxCents` and the gift limit amounts come only with the
+  right `costs`; without, they are absent (`hasValues`,
+  `hasWithdrawalValue`, `hasTaxValues` are `false`). Kasseneck sets the
+  withdrawal value (purchase price, else the stock value with the flag
+  "price missing"); the API takes none.
+- **Losses of a period.** `listStockLosses(from:, to:)` (both required, at
+  most `stockLossPeriodMaxDays` days, checked by the server; filter `reason`,
+  `withdrawalType`, `recipientKey`) returns `StockLoss`: the movement plus
+  `recipientKey`, `taxable`, `reasonWithoutTax`, `vatRateBp`, `taxMonth`,
+  `reversed` and, with `costs`, `taxBaseCents` and `taxCents`. A withdrawal
+  booked before the tax calculation started has `null` there: not computed,
+  never 0. `iterateStockLosses` follows `nextCursor`. `listStockMovements`
+  carries the same `reason`, `withdrawalType`, `note`, `recipient`,
+  `performedBy`, `exceededStock` and `missingQuantity` on every movement.
+- **Monthly report.** Only with `costs`. `getStockLossReport(month:)` returns
+  `StockLossReport`: VAT return lines by box (`vatReturn`), the item list,
+  gifts per recipient against the yearly gift limit, staff against the
+  allowance, the stock value by reason with the stocktake balance, tax lines
+  booked for the month after its end (`laterChanges`: correct the VAT
+  return), `notices` from `stockLossReportNotices` and a `checksum`. A
+  running month is `provisional`. `downloadStockLossReport(month:, format:)`
+  (`pdf` or `csv`) gives a `StockLossReportFile` with name and content type,
+  bytes unchanged. The server computes the whole month at once (up to
+  120 s): both calls have their own `timeout`, by default
+  `stockLossReportTimeout` (130 s); the client's timeout does not apply.
+- **Reversal.** A loss is reversed as a whole operation with
+  `reverseStockMovement`; book the correct part again. Tax lines are never
+  overwritten: a reversal or a later retaxation appears as a new line, in the
+  month it concerns, and under `laterChanges` once that month is over.
 
 ## RKSV details
 

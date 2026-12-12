@@ -256,6 +256,46 @@ StockMovement bewegung(Ort ort, Object? w) {
     hasValueDeltaCents: hatWert,
     consumedValueCents: hatVerbrauch ? _ganzzahlOderNull(ort, 'consumedValueCents', b['consumedValueCents']) : null,
     hasConsumedValueCents: hatVerbrauch,
+    // Ware ausbuchen (seit 11.43). Ein aelterer Server sendet diese Felder
+    // nicht: dort hatte kein Abgang Empfaenger, gebucht von oder Notiz am
+    // Draht, und keiner konnte ueberziehen.
+    reason: _textOderNull(b['reason']),
+    withdrawalType: _textOderNull(b['withdrawalType']),
+    note: _textOderNull(b['note']),
+    recipient: _bewegungsEmpfaenger(ort, b['recipient']),
+    performedBy: _bewegungsPerson(ort, b['performedBy']),
+    exceededStock: !b.containsKey('exceededStock') ? false : _wahrheitswert(ort, 'exceededStock', b['exceededStock']),
+    missingQuantity: !b.containsKey('missingQuantity') ? 0 : _ganzzahl(ort, 'missingQuantity', b['missingQuantity']),
+    withdrawalValueCents: _ganzzahlOderNull(ort, 'withdrawalValueCents', b['withdrawalValueCents']),
+    withdrawalValueSource: _textOderNull(b['withdrawalValueSource']),
+    hasWithdrawalValue: b.containsKey('withdrawalValueCents') || b.containsKey('withdrawalValueSource'),
+  );
+}
+
+/// Empfaenger an einer Abgangsbewegung; fehlt er, `null`. Etwas anderes als
+/// ein Objekt ist kaputt.
+StockMovementRecipient? _bewegungsEmpfaenger(Ort ort, Object? w) {
+  final e = _objektOderNull(ort, 'recipient', w);
+  if (e == null) return null;
+  return StockMovementRecipient(
+    kind: _textOderNull(e['kind']),
+    registerUserId: _textOderNull(e['registerUserId']),
+    customerId: _textOderNull(e['customerId']),
+    externalSystem: _textOderNull(e['externalSystem']),
+    externalId: _textOderNull(e['externalId']),
+    name: _textOderNull(e['name']),
+  );
+}
+
+/// Wer gebucht hat (`performedBy`); fehlt die Angabe, `null`.
+StockMovementPerformer? _bewegungsPerson(Ort ort, Object? w) {
+  final p = _objektOderNull(ort, 'performedBy', w);
+  if (p == null) return null;
+  return StockMovementPerformer(
+    externalSystem: _textOderNull(p['externalSystem']),
+    externalId: _textOderNull(p['externalId']),
+    name: _textOderNull(p['name']),
+    registerUserId: _textOderNull(p['registerUserId']),
   );
 }
 
@@ -352,7 +392,18 @@ InventoryWarning _warnung(Ort ort, Object? w) {
     articleId: _textOderNull(h['articleId']),
     locationId: _textOderNull(h['locationId']),
     message: h['message'] is String ? h['message'] as String : '',
+    // Nur exceeded_stock nennt eine Fehlmenge (seit 11.43); eine kaputte ist
+    // ein Antwortfehler, nie still 0.
+    missingQuantity: h.containsKey('missingQuantity') ? _ganzzahl(ort, 'missingQuantity', h['missingQuantity']) : null,
   );
+}
+
+/// Die Hinweise `data.warnings` einer Buchung oder Vorschau; fehlt die Liste,
+/// gibt es keine.
+List<InventoryWarning> _warnungen(String name, Map<String, dynamic> daten) {
+  final hinweise = daten['warnings'] ?? const [];
+  if (hinweise is! List) throw antwortfehler(name, 'Antwort ist unbrauchbar (data.warnings ist keine Liste)');
+  return List.unmodifiable([for (final (i, h) in hinweise.indexed) _warnung(Ort(name, 'warnings[$i]'), h)]);
 }
 
 /// Antwort einer Buchung; ohne `operationId` ist nicht belegt, dass gebucht
@@ -363,13 +414,11 @@ StockOperation vorgang(String name, Map<String, dynamic> daten) {
   final ort = Ort(name, '');
   final id = daten['operationId'];
   if (id is! String || id.isEmpty) throw antwortfehler(name, 'Antwort enthaelt keine Kennung (data.operationId fehlt)');
-  final hinweise = daten['warnings'] ?? const [];
-  if (hinweise is! List) throw antwortfehler(name, 'Antwort ist unbrauchbar (data.warnings ist keine Liste)');
   return StockOperation(
     operationId: id,
     movementIds: _kennungsliste(ort, 'movementIds', daten['movementIds']),
     lotIds: _kennungsliste(ort, 'lotIds', daten['lotIds']),
-    warnings: List.unmodifiable([for (final (i, h) in hinweise.indexed) _warnung(Ort(name, 'warnings[$i]'), h)]),
+    warnings: _warnungen(name, daten),
   );
 }
 
@@ -433,6 +482,20 @@ List<InventoryShortfall> fehlmengen(Object? roh) {
         if ((o['articleId'], o['locationId'], ganzzahlVon(o['requested']), ganzzahlVon(o['available']))
             case (final String articleId, final String locationId, final int requested, final int available))
           InventoryShortfall(articleId: articleId, locationId: locationId, requested: requested, available: available),
+  ]);
+}
+
+/// Die ueberzogenen Positionen aus `exceeds_stock` (`data.errors[]`). Ein
+/// kaputter Eintrag faellt weg, aus demselben Grund wie bei [fehlmengen].
+List<InventoryStockExcess> ueberzogeneMengen(Object? roh) {
+  if (roh is! List) return const [];
+  return List.unmodifiable([
+    for (final e in roh)
+      if (objekt(e) case final o?)
+        if ((o['articleId'], o['locationId'], ganzzahlVon(o['requestedQuantity']), ganzzahlVon(o['availableQuantity']))
+            case (final String articleId, final String locationId, final int angefragt, final int vorhanden))
+          InventoryStockExcess(
+              articleId: articleId, locationId: locationId, requestedQuantity: angefragt, availableQuantity: vorhanden),
   ]);
 }
 
@@ -1139,5 +1202,295 @@ ArticleCodeLearnResult codeGelernt(String name, Map<String, dynamic> daten) {
       created: _wahrheitswert(ort, 'created', c['created']),
     ),
     positions: liste(name, daten, 'positions', lieferungPosition),
+  );
+}
+
+// ---- Ware ausbuchen (seit 11.43) ------------------------------------------------
+//
+// Zwilling der Abgangs-Leser in `src/inventory/lesen.ts` im JS-Paket (1.52.0).
+// Ein Wahrheitswert, der `null` sein darf, heisst „nicht gerechnet“, nie
+// „steuerfrei“; was der Server nur mit dem Recht `costs` sendet, ist `null`
+// und fehlt in `toJson()`, wenn es fehlte.
+
+/// Ein Wahrheitswert, der `null` sein darf (nicht gerechnet); fehlt er, ebenfalls `null`.
+bool? _wahrheitswertOderNull(Ort ort, String feld, Object? w) => w == null ? null : _wahrheitswert(ort, feld, w);
+
+/// Eine Liste, die da sein muss, Eintrag fuer Eintrag gelesen.
+List<T> _pflichtListe<T>(Ort ort, String feld, Object? w, T Function(Ort ort, Object? eintrag) lesen) {
+  if (w is! List) throw antwortfehler(ort.name, 'Antwort ist unbrauchbar (data.${ort.pfad}.$feld ist keine Liste)');
+  return List.unmodifiable([for (final (i, e) in w.indexed) lesen(Ort(ort.name, '${ort.pfad}.$feld[$i]'), e)]);
+}
+
+/// Eine Liste von Ganzzahlen, die da sein muss (`ruleVersions`).
+List<int> _ganzzahlliste(Ort ort, String feld, Object? w) {
+  if (w is! List) throw antwortfehler(ort.name, 'Antwort ist unbrauchbar (data.${ort.pfad}.$feld ist keine Liste)');
+  return List.unmodifiable([for (final (i, x) in w.indexed) _ganzzahl(ort, '$feld[$i]', x)]);
+}
+
+/// Eine Position der Vorschau eines Abgangs.
+StockLossPreviewLine _abgangVorschauZeile(Ort ort, Object? w) {
+  final z = _eintrag(ort, w);
+  return StockLossPreviewLine(
+    articleId: _kennung(ort, 'articleId', z['articleId']),
+    quantity: _ganzzahl(ort, 'quantity', z['quantity']),
+    availableQuantity: _ganzzahl(ort, 'availableQuantity', z['availableQuantity']),
+    exceedsStock: _wahrheitswert(ort, 'exceedsStock', z['exceedsStock']),
+    // Fehlt bei einer ueberzogenen Position im Zustand defective.
+    taxable: _wahrheitswertOderNull(ort, 'taxable', z['taxable']),
+    reasonWithoutTax: _textOderNull(z['reasonWithoutTax']),
+    vatRateBp: _ganzzahlOderNull(ort, 'vatRateBp', z['vatRateBp']),
+    valueCents: _ganzzahlOderNull(ort, 'valueCents', z['valueCents']),
+    taxBaseCents: _ganzzahlOderNull(ort, 'taxBaseCents', z['taxBaseCents']),
+    taxCents: _ganzzahlOderNull(ort, 'taxCents', z['taxCents']),
+    hasValues: const ['valueCents', 'taxBaseCents', 'taxCents'].any(z.containsKey),
+    withdrawalValueCents: _ganzzahlOderNull(ort, 'withdrawalValueCents', z['withdrawalValueCents']),
+    withdrawalValueSource: _textOderNull(z['withdrawalValueSource']),
+    hasWithdrawalValue: z.containsKey('withdrawalValueCents') || z.containsKey('withdrawalValueSource'),
+  );
+}
+
+/// Stand der Geschenkgrenze; `null` ohne Geschenk. Betraege nur, wenn der Server sie sendet.
+StockLossGiftLimit? _geschenkGrenze(String name, Object? w) {
+  if (w == null) return null;
+  final g = objekt(w);
+  if (g == null) throw antwortfehler(name, 'Antwort ist unbrauchbar (data.giftLimit ist kein Objekt)');
+  final ort = Ort(name, 'giftLimit');
+  const betraege = ['limitCents', 'usedBeforeCents', 'usedAfterCents', 'retroTaxBaseCents', 'retroTaxCents'];
+  return StockLossGiftLimit(
+    exceeded: _wahrheitswert(ort, 'exceeded', g['exceeded']),
+    retroMonths: _textliste(ort, 'retroMonths', g['retroMonths']),
+    limitCents: _ganzzahlOderNull(ort, 'limitCents', g['limitCents']),
+    usedBeforeCents: _ganzzahlOderNull(ort, 'usedBeforeCents', g['usedBeforeCents']),
+    usedAfterCents: _ganzzahlOderNull(ort, 'usedAfterCents', g['usedAfterCents']),
+    retroTaxBaseCents: _ganzzahlOderNull(ort, 'retroTaxBaseCents', g['retroTaxBaseCents']),
+    retroTaxCents: _ganzzahlOderNull(ort, 'retroTaxCents', g['retroTaxCents']),
+    hasValues: betraege.any(g.containsKey),
+  );
+}
+
+/// Antwort der Vorschau eines Abgangs (`recordStockLoss` mit `dryRun: true`).
+StockLossPreview abgangVorschau(String name, Map<String, dynamic> daten) => StockLossPreview(
+      preview: liste(name, daten, 'preview', _abgangVorschauZeile),
+      giftLimit: _geschenkGrenze(name, daten['giftLimit']),
+      warnings: _warnungen(name, daten),
+    );
+
+/// Eine Zeile aus `listStockLosses`: die Bewegung und die Steuer der Entnahme.
+StockLoss abgang(Ort ort, Object? w) {
+  final b = _eintrag(ort, w);
+  final m = bewegung(ort, b);
+  return StockLoss(
+    id: m.id,
+    type: m.type,
+    articleId: m.articleId,
+    locationId: m.locationId,
+    condition: m.condition,
+    quantityDelta: m.quantityDelta,
+    reservedDelta: m.reservedDelta,
+    stockAfter: m.stockAfter,
+    operationId: m.operationId,
+    source: m.source,
+    viennaDay: m.viennaDay,
+    time: m.time,
+    lots: m.lots,
+    valueDeltaCents: m.valueDeltaCents,
+    hasValueDeltaCents: m.hasValueDeltaCents,
+    consumedValueCents: m.consumedValueCents,
+    hasConsumedValueCents: m.hasConsumedValueCents,
+    reason: m.reason,
+    withdrawalType: m.withdrawalType,
+    note: m.note,
+    recipient: m.recipient,
+    performedBy: m.performedBy,
+    exceededStock: m.exceededStock,
+    missingQuantity: m.missingQuantity,
+    withdrawalValueCents: m.withdrawalValueCents,
+    withdrawalValueSource: m.withdrawalValueSource,
+    hasWithdrawalValue: m.hasWithdrawalValue,
+    recipientKey: _textOderNull(b['recipientKey']),
+    taxable: _wahrheitswertOderNull(ort, 'taxable', b['taxable']),
+    reasonWithoutTax: _textOderNull(b['reasonWithoutTax']),
+    vatRateBp: _ganzzahlOderNull(ort, 'vatRateBp', b['vatRateBp']),
+    taxMonth: _textOderNull(b['taxMonth']),
+    reversed: _wahrheitswert(ort, 'reversed', b['reversed']),
+    taxBaseCents: _ganzzahlOderNull(ort, 'taxBaseCents', b['taxBaseCents']),
+    taxCents: _ganzzahlOderNull(ort, 'taxCents', b['taxCents']),
+    hasTaxValues: b.containsKey('taxBaseCents') || b.containsKey('taxCents'),
+  );
+}
+
+StockLossReportItem _berichtZeile(Ort ort, Object? w) {
+  final z = _eintrag(ort, w);
+  final e = _objektOderNull(ort, 'recipient', z['recipient']);
+  final p = _objektOderNull(ort, 'performedBy', z['performedBy']);
+  return StockLossReportItem(
+    movementId: _kennung(ort, 'movementId', z['movementId']),
+    operationId: _textOderNull(z['operationId']),
+    time: _textOderNull(z['time']),
+    viennaDay: _textOderNull(z['viennaDay']),
+    articleId: _textOderNull(z['articleId']),
+    articleName: _textOderNull(z['articleName']),
+    quantity: _ganzzahlOderNull(ort, 'quantity', z['quantity']),
+    condition: _textOderNull(z['condition']),
+    reason: _textOderNull(z['reason']),
+    withdrawalType: _textOderNull(z['withdrawalType']),
+    note: _textOderNull(z['note']),
+    recipient: e == null
+        ? null
+        : StockLossReportRecipient(
+            kind: _textOderNull(e['kind']), name: _textOderNull(e['name']), recipientKey: _textOderNull(e['recipientKey'])),
+    performedBy: p == null
+        ? null
+        : StockLossReportPerformer(
+            kind: _textOderNull(p['kind']),
+            name: _textOderNull(p['name']),
+            registerUserId: _textOderNull(p['registerUserId']),
+            externalSystem: _textOderNull(p['externalSystem']),
+            externalId: _textOderNull(p['externalId']),
+          ),
+    stockValueCents: _ganzzahlOderNull(ort, 'stockValueCents', z['stockValueCents']),
+    withdrawalValueCents: _ganzzahlOderNull(ort, 'withdrawalValueCents', z['withdrawalValueCents']),
+    withdrawalValueSource: _textOderNull(z['withdrawalValueSource']),
+    taxable: _wahrheitswertOderNull(ort, 'taxable', z['taxable']),
+    reasonWithoutTax: _textOderNull(z['reasonWithoutTax']),
+    vatRateBp: _ganzzahlOderNull(ort, 'vatRateBp', z['vatRateBp']),
+    box: _textOderNull(z['box']),
+    taxBaseCents: _ganzzahlOderNull(ort, 'taxBaseCents', z['taxBaseCents']),
+    taxCents: _ganzzahlOderNull(ort, 'taxCents', z['taxCents']),
+    retaxed: _wahrheitswert(ort, 'retaxed', z['retaxed']),
+    priceMissing: _wahrheitswert(ort, 'priceMissing', z['priceMissing']),
+    exceededStock: _wahrheitswert(ort, 'exceededStock', z['exceededStock']),
+    missingQuantity: _ganzzahl(ort, 'missingQuantity', z['missingQuantity']),
+    beforeStart: _wahrheitswert(ort, 'beforeStart', z['beforeStart']),
+    reversed: _wahrheitswert(ort, 'reversed', z['reversed']),
+  );
+}
+
+StockLossVatReturnLine _kennzahlZeile(Ort ort, Object? w) {
+  final z = _eintrag(ort, w);
+  return StockLossVatReturnLine(
+    box: _textOderNull(z['box']),
+    vatRateBp: _ganzzahlOderNull(ort, 'vatRateBp', z['vatRateBp']),
+    taxBaseCents: _ganzzahl(ort, 'taxBaseCents', z['taxBaseCents']),
+    taxCents: _ganzzahlOderNull(ort, 'taxCents', z['taxCents']),
+  );
+}
+
+StockLossLaterChange _nachtraeglicheZeile(Ort ort, Object? w) {
+  final z = _eintrag(ort, w);
+  return StockLossLaterChange(
+    lineId: _kennung(ort, 'lineId', z['lineId']),
+    kind: _textOderNull(z['kind']),
+    bookedAt: _textOderNull(z['bookedAt']),
+    movementId: _textOderNull(z['movementId']),
+    operationId: _textOderNull(z['operationId']),
+    articleId: _textOderNull(z['articleId']),
+    articleName: _textOderNull(z['articleName']),
+    withdrawalType: _textOderNull(z['withdrawalType']),
+    recipientKey: _textOderNull(z['recipientKey']),
+    vatRateBp: _ganzzahlOderNull(ort, 'vatRateBp', z['vatRateBp']),
+    box: _textOderNull(z['box']),
+    taxBaseCents: _ganzzahl(ort, 'taxBaseCents', z['taxBaseCents']),
+    taxCents: _ganzzahlOderNull(ort, 'taxCents', z['taxCents']),
+  );
+}
+
+StockLossGiftRecipient _geschenkEmpfaenger(Ort o, Object? w) {
+  final e = _eintrag(o, w);
+  return StockLossGiftRecipient(
+    recipientKey: _textOderNull(e['recipientKey']),
+    name: _textOderNull(e['name']),
+    monthCents: _ganzzahl(o, 'monthCents', e['monthCents']),
+    monthCount: _ganzzahl(o, 'monthCount', e['monthCount']),
+    yearToMonthEndCents: _ganzzahl(o, 'yearToMonthEndCents', e['yearToMonthEndCents']),
+    yearToMonthEndCount: _ganzzahl(o, 'yearToMonthEndCount', e['yearToMonthEndCount']),
+    overLimit: _wahrheitswert(o, 'overLimit', e['overLimit']),
+    currentYearCents: _ganzzahl(o, 'currentYearCents', e['currentYearCents']),
+  );
+}
+
+StockLossStaffMember _personal(Ort o, Object? w) {
+  final m = _eintrag(o, w);
+  return StockLossStaffMember(
+    recipientKey: _textOderNull(m['recipientKey']),
+    name: _textOderNull(m['name']),
+    monthSalesValueCents: _ganzzahl(o, 'monthSalesValueCents', m['monthSalesValueCents']),
+    monthStockValueCents: _ganzzahl(o, 'monthStockValueCents', m['monthStockValueCents']),
+    monthCount: _ganzzahl(o, 'monthCount', m['monthCount']),
+    yearSalesValueCents: _ganzzahl(o, 'yearSalesValueCents', m['yearSalesValueCents']),
+    yearStockValueCents: _ganzzahl(o, 'yearStockValueCents', m['yearStockValueCents']),
+    yearCount: _ganzzahl(o, 'yearCount', m['yearCount']),
+    overAllowance: _wahrheitswert(o, 'overAllowance', m['overAllowance']),
+  );
+}
+
+StockLossReasonTotal _grundSumme(Ort o, Object? w) {
+  final g = _eintrag(o, w);
+  return StockLossReasonTotal(
+    reason: _textOderNull(g['reason']),
+    count: _ganzzahl(o, 'count', g['count']),
+    stockValueCents: _ganzzahl(o, 'stockValueCents', g['stockValueCents']),
+  );
+}
+
+/// Der Monatsbericht (`getStockLossReport`, Format json): jede Zahl eine
+/// Ganzzahl, jeder Abschnitt da. Ein fehlender Abschnitt waere ein Bericht,
+/// der weniger sagt, als er vorgibt.
+StockLossReport abgangsBericht(String name, Map<String, dynamic> daten) {
+  final ort = Ort(name, 'report');
+  final r = _eintrag(ort, daten['report']);
+  final vOrt = ort.unter('vatReturn');
+  final gOrt = ort.unter('gifts');
+  final ohneOrt = gOrt.unter('withoutRecipient');
+  final pOrt = ort.unter('staff');
+  final lOrt = ort.unter('stockValue');
+  final iOrt = lOrt.unter('stocktake');
+  final voranmeldung = _eintrag(vOrt, r['vatReturn']);
+  final geschenke = _eintrag(gOrt, r['gifts']);
+  final ohneEmpfaenger = _eintrag(ohneOrt, geschenke['withoutRecipient']);
+  final personal = _eintrag(pOrt, r['staff']);
+  final lagerwert = _eintrag(lOrt, r['stockValue']);
+  final inventur = _eintrag(iOrt, lagerwert['stocktake']);
+  return StockLossReport(
+    business: _textOderNull(r['business']),
+    month: _kennung(ort, 'month', r['month']),
+    country: _textOderNull(r['country']),
+    createdAt: _textOderNull(r['createdAt']),
+    provisional: _wahrheitswert(ort, 'provisional', r['provisional']),
+    ruleVersions: _ganzzahlliste(ort, 'ruleVersions', r['ruleVersions']),
+    giftLimitCents: _ganzzahl(ort, 'giftLimitCents', r['giftLimitCents']),
+    vatReturn: StockLossVatReturn(
+      lines: _pflichtListe(vOrt, 'lines', voranmeldung['lines'], _kennzahlZeile),
+      taxCents: _ganzzahl(vOrt, 'taxCents', voranmeldung['taxCents']),
+      withoutRateCents: _ganzzahl(vOrt, 'withoutRateCents', voranmeldung['withoutRateCents']),
+      withoutBoxCents: _ganzzahl(vOrt, 'withoutBoxCents', voranmeldung['withoutBoxCents']),
+      correctionBox090Cents: _ganzzahl(vOrt, 'correctionBox090Cents', voranmeldung['correctionBox090Cents']),
+    ),
+    items: _pflichtListe(ort, 'items', r['items'], _berichtZeile),
+    gifts: StockLossGiftSummary(
+      year: _ganzzahl(gOrt, 'year', geschenke['year']),
+      limitCents: _ganzzahl(gOrt, 'limitCents', geschenke['limitCents']),
+      recipients: _pflichtListe(gOrt, 'recipients', geschenke['recipients'], _geschenkEmpfaenger),
+      withoutRecipient: StockLossGiftsWithoutRecipient(
+        count: _ganzzahl(ohneOrt, 'count', ohneEmpfaenger['count']),
+        stockValueCents: _ganzzahl(ohneOrt, 'stockValueCents', ohneEmpfaenger['stockValueCents']),
+      ),
+    ),
+    staff: StockLossStaffSummary(
+      year: _ganzzahl(pOrt, 'year', personal['year']),
+      allowanceCents: _ganzzahl(pOrt, 'allowanceCents', personal['allowanceCents']),
+      people: _pflichtListe(pOrt, 'people', personal['people'], _personal),
+    ),
+    stockValue: StockLossStockValue(
+      byReason: _pflichtListe(lOrt, 'byReason', lagerwert['byReason'], _grundSumme),
+      stocktake: StockLossStocktakeBalance(
+        count: _ganzzahl(iOrt, 'count', inventur['count']),
+        balanceCents: _ganzzahl(iOrt, 'balanceCents', inventur['balanceCents']),
+      ),
+      reductionCents: _ganzzahl(lOrt, 'reductionCents', lagerwert['reductionCents']),
+    ),
+    laterChanges: _pflichtListe(ort, 'laterChanges', r['laterChanges'], _nachtraeglicheZeile),
+    notices: _textliste(ort, 'notices', r['notices']),
+    checksum: _kennung(ort, 'checksum', r['checksum']),
   );
 }

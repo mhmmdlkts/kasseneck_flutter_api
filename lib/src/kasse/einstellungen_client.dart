@@ -118,12 +118,25 @@ class PosSettingsClient {
         throw KasseneckValidationError(name, 'device.${e.key}: true oder false erwartet', 'request');
       }
     }
-    final rest = {...patch}..removeWhere((k, _) => k == 'drawerId' || schalter.containsKey(k));
-    final gesendet = rest.isEmpty && (mitLade || schalter.isNotEmpty)
+    // Die Drucker-Kennung (`printerModel`, `printerSerial`): nur druckbares ASCII bis 64 Zeichen, '' setzt zurueck,
+    // `null` ist hier ein Fehler (wie im npm-Paket).
+    final texte = <String, Object?>{
+      for (final k in posDeviceOptionalTexts)
+        if (patch.containsKey(k)) k: patch[k],
+    };
+    for (final e in texte.entries) {
+      if (!isPosPrinterIdentityText(e.value)) {
+        throw KasseneckValidationError(name, 'device.${e.key}: druckbarer ASCII-Text, hoechstens 64 Zeichen, erwartet', 'request');
+      }
+    }
+    // Schalter und Texte stehen nicht in den Standardwerten, gegen die `_pruefeTeil` die Schluessel prueft.
+    final getrennt = {...schalter, ...texte};
+    final rest = {...patch}..removeWhere((k, _) => k == 'drawerId' || getrennt.containsKey(k));
+    final gesendet = rest.isEmpty && (mitLade || getrennt.isNotEmpty)
         ? <String, dynamic>{}
         : _pruefeTeil(name, 'device', rest, const PosDeviceSettings().toJson(), posDeviceValues,
             wahlfelder: posDeviceOptionalChoices);
-    gesendet.addAll(schalter);
+    gesendet.addAll(getrennt);
     if (mitLade) gesendet['drawerId'] = lade;
     if (gesendet.containsKey('shortcuts')) {
       final karte = gesendet['shortcuts'];
