@@ -1,4 +1,4 @@
-## 11.42.0 (noch nicht veröffentlicht)
+## 11.42.0 (2026-12-12)
 
 Texts for printers on the computer, twin of npm 1.51.0 (backend spec 2026-12-11-connect-usb-drucker, Kasseneck Connect 1.6.0). Reason: Connect 1.6.0 prints USB receipt printers through the print queue of Windows or macOS, and the browser POS needs the words for it. All new texts are browser only (`only: [PosSurface.web]`); the app shows none of them, and nothing existing changes.
 
