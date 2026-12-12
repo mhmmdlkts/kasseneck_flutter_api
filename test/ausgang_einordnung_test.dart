@@ -79,6 +79,8 @@ const Set<String> _lesen = {
   'getReportV2',
   'getReservation',
   'getStock',
+  // Ware ausbuchen (npm 1.52.0, CALLS_WITHOUT_EFFECT 'read'): der Monatsbericht als Daten und als Datei.
+  'getStockLossReport',
   'getStocktake',
   'getStocktakePdf',
   'getVariantGroup',
@@ -111,6 +113,7 @@ const Set<String> _lesen = {
   'listRegisterUsersForDevice',
   'listReservations',
   'listStock',
+  'listStockLosses',
   'listStockMovements',
   'listStocktakeCounts',
   'listStocktakeItems',
@@ -265,6 +268,9 @@ final List<_Fall> _faelle = [
     ('learnArticleCode', 'learn_article_code'),
   ])
     _Fall(aufruf, aufruf, (c) => schreibAufruf(_lager(c), aufruf, _params(fall)), wirkung: true),
+  // Ware ausbuchen (npm 1.52.0): Abgang mit Empfaenger, gebucht von und Buchen ins Minus.
+  for (final fall in ['record_stock_loss_gift', 'record_stock_loss_allow_negative_stock'])
+    _Fall(fall, 'recordStockLoss', (c) => schreibAufruf(_lager(c), 'recordStockLoss', _params(fall)), wirkung: true),
   _Fall('createWebhook', 'createWebhook', (c) {
     final p = _params('create_webhook');
     return _lager(c).createWebhook(url: p['url'] as String, events: (p['events'] as List).cast<String>());
@@ -285,24 +291,34 @@ final List<_Fall> _faelle = [
   _Fall('updateCustomer', 'updateCustomer', (c) => _rechnung(c).updateCustomer('k1', {'city': 'Graz'}), wirkung: true),
   // Lesen: abgelehnt.
   _Fall('getStock', 'getStock', (c) => _lager(c).getStock('roggenbrot'), wirkung: false),
-  _Fall('getReservation', 'getReservation', (c) => _lager(c).getReservation('auto43'), wirkung: false),
-  _Fall('getVariantGroup', 'getVariantGroup', (c) => _lager(c).getVariantGroup('auto61'), wirkung: false),
+  _Fall('getReservation', 'getReservation', (c) => _lager(c).getReservation('auto48'), wirkung: false),
+  _Fall('getVariantGroup', 'getVariantGroup', (c) => _lager(c).getVariantGroup('auto66'), wirkung: false),
   _Fall('listVariantGroups', 'listVariantGroups', (c) => _lager(c).listVariantGroups(active: true), wirkung: false),
-  _Fall('getStocktake', 'getStocktake', (c) => _lager(c).getStocktake('auto78'), wirkung: false),
+  _Fall('getStocktake', 'getStocktake', (c) => _lager(c).getStocktake('auto83'), wirkung: false),
   _Fall('listStocktakes', 'listStocktakes', (c) => _lager(c).listStocktakes(status: 'counting'), wirkung: false),
-  _Fall('listStocktakeItems', 'listStocktakeItems', (c) => _lager(c).listStocktakeItems(stocktakeId: 'auto78'),
+  _Fall('listStocktakeItems', 'listStocktakeItems', (c) => _lager(c).listStocktakeItems(stocktakeId: 'auto83'),
       wirkung: false),
   // Das Protokoll ueber den Datei-oder-Nutzlast-Weg: dieselbe Einordnung.
-  _Fall('getStocktakePdf', 'getStocktakePdf', (c) => _lager(c).getStocktakePdf('auto78'), wirkung: false),
+  _Fall('getStocktakePdf', 'getStocktakePdf', (c) => _lager(c).getStocktakePdf('auto83'), wirkung: false),
   _Fall('getInboundDelivery', 'getInboundDelivery', (c) => _lager(c).getInboundDelivery('sonnfeld1'), wirkung: false),
   _Fall('listInboundDeliveries', 'listInboundDeliveries', (c) => _lager(c).listInboundDeliveries(status: 'open'),
       wirkung: false),
   _Fall('listInboundDeliveryCounts', 'listInboundDeliveryCounts',
       (c) => _lager(c).listInboundDeliveryCounts(inboundDeliveryId: 'sonnfeld1'), wirkung: false),
+  _Fall('listStockLosses', 'listStockLosses',
+      (c) => _lager(c).listStockLosses(from: DateTime.utc(2026, 10, 6, 6), to: DateTime.utc(2026, 10, 7, 6)), wirkung: false),
+  // Der Monatsbericht hat ein eigenes Zeitlimit je Aufruf (Vorgabe 130 s); hier verkuerzt wie das des Clients.
+  _Fall('getStockLossReport', 'getStockLossReport',
+      (c) => _lager(c).getStockLossReport(month: '2026-10', timeout: _frist), wirkung: false),
+  _Fall('downloadStockLossReport (Datei)', 'getStockLossReport',
+      (c) => _lager(c).downloadStockLossReport(month: '2026-10', format: 'csv', timeout: _frist), wirkung: false),
   _Fall('getInvoice', 'getInvoice', (c) => _rechnung(c).getInvoice(invoiceId: 'inv1'), wirkung: false),
   _Fall('listInvoices', 'listInvoices', (c) => _rechnung(c).listInvoices(limit: 2), wirkung: false),
   // Probelauf unter dem Namen des echten Aufrufs: abgelehnt.
   _Fall('previewGoodsReceipt', 'receiveGoods', (c) => schreibAufruf(_lager(c), 'receiveGoods', _params('receive_goods_dry_run')),
+      wirkung: false, probelauf: true),
+  _Fall('previewStockLoss', 'recordStockLoss',
+      (c) => schreibAufruf(_lager(c), 'recordStockLoss', _params('record_stock_loss_dry_run')),
       wirkung: false, probelauf: true),
   _Fall('previewInvoice', 'issueInvoice', (c) => _rechnung(c).previewInvoice(_ausstellen), wirkung: false, probelauf: true),
 ];
@@ -358,7 +374,8 @@ void main() {
     });
 
     test('Probelauf nur fuer Aufrufe, die das Backend mit dryRun als Probelauf fuehrt', () {
-      expect(dryRunCalls, {'issueInvoice', 'receiveGoods'});
+      // recordStockLoss seit 11.43 (previewStockLoss); der Handler prueft p.dryRun === true wie die beiden anderen.
+      expect(dryRunCalls, {'issueInvoice', 'receiveGoods', 'recordStockLoss'});
       expect(unknownOutcomeCalls, containsAll(dryRunCalls));
     });
   });
@@ -377,11 +394,12 @@ void main() {
         }
       });
 
-      test('dryRun senkt nur, wenn genau true hinausgeht, und nur bei receiveGoods und issueInvoice', () async {
+      test('dryRun senkt nur, wenn genau true hinausgeht, und nur bei receiveGoods, recordStockLoss und issueInvoice', () async {
         final lagerWeg = InventoryTransport(apiKey: _apiKey, httpClient: _netz(art).client, timeout: _frist);
         final rechnungWeg = InvoiceTransport(apiKey: _apiKey, httpClient: _netz(art).client, timeout: _frist);
         final wege = <String, Future<Object?> Function(Map<String, dynamic> params)>{
           'receiveGoods': (p) => lagerWeg.call('receiveGoods', p),
+          'recordStockLoss': (p) => lagerWeg.call('recordStockLoss', p),
           'issueInvoice': (p) => rechnungWeg.call('issueInvoice', p),
         };
         for (final MapEntry(key: name, value: los) in wege.entries) {
@@ -392,7 +410,7 @@ void main() {
         }
         // Ein anderer Aufruf mit Wirkung bleibt unklar, auch mit dryRun: true;
         // sein Handler kennt das Feld nicht, der Vorgang waere echt.
-        await expectLater(lagerWeg.call('recordStockLoss', {'dryRun': true}), throwsA(_erwartet(art, wirkung: true)));
+        await expectLater(lagerWeg.call('transferStock', {'dryRun': true}), throwsA(_erwartet(art, wirkung: true)));
         await expectLater(rechnungWeg.call('cancelInvoice', {'dryRun': true}), throwsA(_erwartet(art, wirkung: true)));
       });
     });
@@ -424,6 +442,8 @@ void main() {
     expect(await fehler('setMyKasseSettings', dryRun: true), unklar);
     expect(await fehler('receiveGoods', dryRun: true), abgelehnt);
     expect(await fehler('receiveGoods', dryRun: false), unklar);
+    expect(await fehler('recordStockLoss', dryRun: true), abgelehnt);
+    expect(await fehler('recordStockLoss', dryRun: false), unklar);
     expect(await fehler('getStock', dryRun: false), abgelehnt);
     expect(outcomeAfterSending('financeWebService/status_cashbox'), ErrorOutcome.unknown);
     expect(unreadableOutcome('issueInvoice', dryRun: true), ErrorOutcome.rejected);
@@ -433,6 +453,8 @@ void main() {
   test('isDryRun: nur genau true, nur fuer dryRunCalls', () {
     expect(isDryRun('receiveGoods', {'dryRun': true}), isTrue);
     expect(isDryRun('issueInvoice', {'dryRun': true}), isTrue);
+    expect(isDryRun('recordStockLoss', {'dryRun': true}), isTrue);
+    expect(isDryRun('transferStock', {'dryRun': true}), isFalse);
     for (final wert in <Object?>[false, 'true', 1, null, _GleichAllem()]) {
       expect(isDryRun('receiveGoods', {'dryRun': wert}), isFalse, reason: '$wert');
     }

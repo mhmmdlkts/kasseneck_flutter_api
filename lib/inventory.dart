@@ -2,8 +2,9 @@
 /// Konto-Webhooks verwalten und eingehende Zustellungen pruefen (Backend
 /// Stufe 5a); Artikel anlegen und aendern, Bestand buchen und Ware
 /// reservieren (Stufe 5b, seit 10.4); Variantengruppen (Stufe 5c, seit 10.5);
-/// Inventur (Lager-Kern Stufe 3, seit 10.7) – Zwilling von
-/// `@kreiseck/kasseneck-api/inventory` im JS-Paket.
+/// Inventur (Lager-Kern Stufe 3, seit 10.7); Lieferungen (seit 11.38); Ware
+/// ausbuchen mit Empfaenger, Vorschau, Abgangsliste und Monatsbericht (seit
+/// 11.43) – Zwilling von `@kreiseck/kasseneck-api/inventory` im JS-Paket.
 ///
 /// Der Schluessel ist der `api_key` des Kontos, **ohne** Kassen-Token. Er
 /// gehoert auf einen **Server** (etwa das Backend eines Online-Shops), nie in
@@ -23,7 +24,16 @@ export 'src/lager/anfragen.dart';
 export 'src/lager/api.dart';
 export 'src/lager/fehler.dart';
 export 'src/lager/modelle.dart';
-export 'src/lager/transport.dart' show InventoryTransport, PdfOrData, PdfOrDataFile, PdfOrDataPayload, kInventoryBaseUrl;
+export 'src/lager/transport.dart'
+    show
+        FileOrData,
+        FileOrDataFile,
+        FileOrDataPayload,
+        InventoryTransport,
+        PdfOrData,
+        PdfOrDataFile,
+        PdfOrDataPayload,
+        kInventoryBaseUrl;
 export 'src/lager/vertrag.dart';
 export 'src/lager/webhook.dart';
 // Der Lagerwert ist derselbe wie an der Kasse: ein Typ, kein Namenskonflikt.

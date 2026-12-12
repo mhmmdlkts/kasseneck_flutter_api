@@ -138,6 +138,9 @@ abstract final class Aufrufe {
   static const voidInboundDeliveryCount = 'voidInboundDeliveryCount';
   static const closeInboundDelivery = 'closeInboundDelivery';
   static const learnArticleCode = 'learnArticleCode';
+  // Lager-API Abgaenge (Ware ausbuchen, npm 1.52.0, InventoryClient): Liste und Monatsbericht.
+  static const listStockLosses = 'listStockLosses';
+  static const getStockLossReport = 'getStockLossReport';
   // Wareneingang an der Kasse (Lieferungen, npm 1.47.0, pos.dart).
   static const listMyInboundDeliveries = 'listMyInboundDeliveries';
   static const getMyInboundDelivery = 'getMyInboundDelivery';
@@ -322,6 +325,8 @@ abstract final class Aufrufe {
     voidInboundDeliveryCount,
     closeInboundDelivery,
     learnArticleCode,
+    listStockLosses,
+    getStockLossReport,
     listMyInboundDeliveries,
     getMyInboundDelivery,
     listMyInboundDeliveryCounts,

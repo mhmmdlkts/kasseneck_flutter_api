@@ -64,7 +64,7 @@ class InventoryTransport {
 
   /// Einen Aufruf absetzen; liefert `data` ohne Huelle.
   Future<Map<String, dynamic>> call(String name, Map<String, dynamic> params) async {
-    // Ein Probelauf (`previewGoodsReceipt`) bleibt nach einem Zeitlimit
+    // Ein Probelauf (`previewGoodsReceipt`, `previewStockLoss`) bleibt nach einem Zeitlimit
     // `rejected`, jeder Aufruf mit Wirkung `unknown`; entschieden an genau
     // den Parametern, die hinausgehen.
     final probelauf = isDryRun(name, params);
@@ -95,7 +95,42 @@ class InventoryTransport {
     throw envelopeError(name, huelle);
   }
 
-  Future<http.Response> _senden(String name, Map<String, dynamic> params, bool probelauf) {
+  /// Einen Aufruf absetzen, der irgendeine Datei **oder** eine Nutzlast
+  /// liefert (Monatsbericht der Abgaenge `getStockLossReport` als PDF, CSV
+  /// oder Daten). Zwilling von `createFileOrDataTransport` im JS-Paket.
+  ///
+  /// Entschieden wird an der Kopfzeile `Content-Disposition` der Art
+  /// `attachment` oder `inline` (so sendet die Lager-API ihre Dateien): eine
+  /// Datei kann selbst JSON sein und liesse sich am Inhalt nicht von der
+  /// Erfolgshuelle trennen, eine Huelle traegt die Kopfzeile nie. Die Datei
+  /// kommt als [FileOrDataFile] mit den Bytes unveraendert, dem Namen aus der
+  /// Kopfzeile (nur der letzte Pfadteil, ohne Steuerzeichen) und dem
+  /// Inhaltstyp der Antwort. Ohne die Kopfzeile gilt der Rumpf als Huelle wie
+  /// bei [call]: Erfolg ergibt [FileOrDataPayload], Fehler denselben
+  /// fachlichen Fehler.
+  ///
+  /// [timeout] gilt nur fuer diesen Aufruf (Anfrage und Lesen des Rumpfs),
+  /// in beide Richtungen anstelle des Zeitlimits des Transports; ohne Angabe
+  /// gilt dieses.
+  Future<FileOrData> callFileOrData(String name, Map<String, dynamic> params, {Duration? timeout}) async {
+    final probelauf = isDryRun(name, params);
+    final antwort = await _senden(name, params, probelauf, timeout: timeout);
+    final art = antwort.headers['content-disposition'];
+    if (art != null && _dateiArt.hasMatch(art)) {
+      return FileOrDataFile(
+        bytes: antwort.bodyBytes,
+        fileName: _dateiname(art),
+        contentType: antwort.headers['content-type'],
+      );
+    }
+    final huelle = readEnvelope(name, antwort, dryRun: probelauf);
+    if (huelle['status'] == 'success') {
+      return FileOrDataPayload(envelopeData(name, huelle, antwort.statusCode, dryRun: probelauf));
+    }
+    throw envelopeError(name, huelle);
+  }
+
+  Future<http.Response> _senden(String name, Map<String, dynamic> params, bool probelauf, {Duration? timeout}) {
     // Vor dem Senden: ein nicht serialisierbarer Parameter ist ein
     // Programmierfehler und keine Netzstoerung.
     final rumpf = jsonEncode({'params': params});
@@ -107,7 +142,7 @@ class InventoryTransport {
       headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $_apiKey'},
       kasseneck: _kopf,
       body: rumpf,
-      timeout: _timeout,
+      timeout: timeout ?? _timeout,
       dryRun: probelauf,
     );
   }
@@ -130,6 +165,48 @@ final class PdfOrDataFile extends PdfOrData {
 /// Die Antwort war eine Erfolgshuelle; [data] ohne Huelle.
 final class PdfOrDataPayload extends PdfOrData {
   const PdfOrDataPayload(this.data);
+
+  final Map<String, dynamic> data;
+}
+
+final RegExp _dateiArt = RegExp(r'^\s*(attachment|inline)\b', caseSensitive: false);
+final RegExp _dateinameKopf = RegExp(r'filename\s*=\s*"([^"]*)"|filename\s*=\s*([^;\s]+)', caseSensitive: false);
+final RegExp _steuerzeichen = RegExp(r'[\x00-\x1f\x7f]');
+
+/// Dateiname aus `Content-Disposition`; `null`, wenn keiner da ist. Ein Name
+/// vom Server wird nie als Pfad benutzt: nur der letzte Teil, ohne
+/// Steuerzeichen, nie `.` oder `..`.
+String? _dateiname(String kopf) {
+  final treffer = _dateinameKopf.firstMatch(kopf);
+  final roh = treffer == null ? '' : (treffer.group(1) ?? treffer.group(2) ?? '');
+  final name = roh.split(RegExp(r'[\\/]')).last.replaceAll(_steuerzeichen, '').trim();
+  return name.isEmpty || name == '.' || name == '..' ? null : name;
+}
+
+/// Ergebnis von [InventoryTransport.callFileOrData]: eine Datei mit Namen und
+/// Inhaltstyp oder die `data` einer Erfolgshuelle. Zwilling von `FileOrData`
+/// im JS-Paket.
+sealed class FileOrData {
+  const FileOrData();
+}
+
+/// Die Antwort war eine Datei (`Content-Disposition: attachment` oder `inline`).
+final class FileOrDataFile extends FileOrData {
+  const FileOrDataFile({required this.bytes, this.fileName, this.contentType});
+
+  /// Unveraendert, wie gesendet (eine CSV behaelt ihr BOM).
+  final Uint8List bytes;
+
+  /// Aus der Kopfzeile, ohne Pfadanteil; `null`, wenn sie keinen nennt.
+  final String? fileName;
+
+  /// `Content-Type` der Antwort; `null`, wenn sie keinen nennt.
+  final String? contentType;
+}
+
+/// Die Antwort war eine Erfolgshuelle; [data] ohne Huelle.
+final class FileOrDataPayload extends FileOrData {
+  const FileOrDataPayload(this.data);
 
   final Map<String, dynamic> data;
 }

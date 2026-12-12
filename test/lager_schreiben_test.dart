@@ -534,13 +534,13 @@ void main() {
         }),
         _erfolg({
           'reservations': [
-            {..._reservierung, 'id': 'auto49'},
+            {..._reservierung, 'id': 'auto54'},
           ],
           'nextCursor': null,
         }),
       ]);
-      final r = await lager.getReservation('auto53');
-      expect(_gesendet(anfragen[0]), {'reservationId': 'auto53'});
+      final r = await lager.getReservation('auto58');
+      expect(_gesendet(anfragen[0]), {'reservationId': 'auto58'});
       expect(r.status, 'redeemed');
       expect(reservationStatuses, contains(r.status));
       expect(r.items.first.toJson(), {'articleId': 'roggenbrot', 'locationId': 'haupt', 'quantity': 1000, 'redeemed': 1000, 'released': 0});
@@ -550,7 +550,7 @@ void main() {
       expect(seite.toJson(), _daten('list_reservations_active'));
       expect(seite.reservations.single.items.last.open, 4000, reason: '6000 reserviert, 2000 freigegeben');
       final ids = [for (final x in await lager.iterateReservations(reference: 'Bestellung 1001').toList()) x.id];
-      expect(ids, ['auto43', 'auto49']);
+      expect(ids, ['auto48', 'auto54']);
       expect(_gesendet(anfragen[3]), {'reference': 'Bestellung 1001', 'cursor': 'c1'});
       await expectLater(lager.listReservations(limit: 201), throwsA(_anfragefehler));
       expect(anfragen, hasLength(4));
@@ -595,10 +595,10 @@ void main() {
             'reservation': {..._reservierung, ...kaputt},
           }),
         ]);
-        await expectLater(lager.getReservation('auto43'), throwsA(_antwortfehler), reason: '$kaputt');
+        await expectLater(lager.getReservation('auto48'), throwsA(_antwortfehler), reason: '$kaputt');
       }
       final (:lager, anfragen: _) = _client([_erfolg({})]);
-      await expectLater(lager.getReservation('auto43'), throwsA(_antwortfehler));
+      await expectLater(lager.getReservation('auto48'), throwsA(_antwortfehler));
     });
 
     test('insufficient_available nennt die fehlenden Positionen, sonst ist die Liste leer', () async {

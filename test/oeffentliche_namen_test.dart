@@ -131,6 +131,8 @@ final Set<String> woerter = _liste('''
   suggestions interim given part narrow wide
   deprecation truncated
   additional basis factor inbound ledger operations resolution revision
+  allowance box current exceeds excess excesses gift gifts losses months people performed performer reduction retaxed
+  retro taxable versions
 ''');
 
 /// Technische Kuerzel und Einzelbuchstaben (Farbkanaele, Groessen S/M/L,

@@ -119,7 +119,7 @@ void main() {
         _antwort(_fall('list_stocktake_items_review')['response']),
         _antwort(_fall('list_stocktake_items_not_blind')['response']),
       ]);
-      final zaehlung = (await lager.listStocktakeItems(stocktakeId: 'auto78')).items.single;
+      final zaehlung = (await lager.listStocktakeItems(stocktakeId: 'auto83')).items.single;
       expect([
         zaehlung.expectedQuantity,
         zaehlung.differenceQuantity,
@@ -127,10 +127,10 @@ void main() {
         zaehlung.checkReasons,
       ], everyElement(isNull));
       expect(zaehlung.bookStockNow, isNull);
-      final pruefung = (await lager.listStocktakeItems(stocktakeId: 'auto78')).items.single;
+      final pruefung = (await lager.listStocktakeItems(stocktakeId: 'auto83')).items.single;
       expect([pruefung.expectedQuantity, pruefung.differenceQuantity, pruefung.needsCheck], [24000, -12000, true]);
       expect(pruefung.checkReasons, ['far_from_key_date']);
-      final offen = (await lager.listStocktakeItems(stocktakeId: 'auto81')).items.single;
+      final offen = (await lager.listStocktakeItems(stocktakeId: 'auto86')).items.single;
       expect(offen.bookStockNow, 3000);
       expect([offen.counted, offen.quantity, offen.expectedQuantity], [false, null, null]);
     });
@@ -142,7 +142,7 @@ void main() {
         _antwort(_fall('get_stocktake_closed')['response']),
         _antwort(_fall('get_stocktake_closed_with_costs')['response']),
       ]);
-      final zaehlung = await lager.getStocktake('auto78');
+      final zaehlung = await lager.getStocktake('auto83');
       expect(zaehlung.status, 'counting');
       expect(zaehlung.progress!.counted, isA<int>());
       expect([
@@ -153,18 +153,18 @@ void main() {
         zaehlung.pdf,
       ], everyElement(isNull));
       final schluss = await lager.closeStocktake(
-        const CloseStocktakeRequest(idempotencyKey: 'k', stocktakeId: 'auto78'),
+        const CloseStocktakeRequest(idempotencyKey: 'k', stocktakeId: 'auto83'),
       );
       expect(schluss.stocktake.status, 'closing');
       // Die Abschluss-Antwort zaehlt nicht: unbekannt ist nicht „keine“.
       expect(schluss.stocktake.progress!.counted, isNull);
       expect(schluss.stocktake.closing!.parts, isNull);
       expect(schluss.warnings, isEmpty);
-      final ohneWerte = await lager.getStocktake('auto78');
+      final ohneWerte = await lager.getStocktake('auto83');
       expect(ohneWerte.totals!.differenceValueCents, isNull);
       expect(ohneWerte.pdf!.valuesSha256, isNull);
       expect(ohneWerte.pdf!.quantitiesSha256, isNotNull);
-      final mitWerten = await lager.getStocktake('auto78');
+      final mitWerten = await lager.getStocktake('auto83');
       expect([mitWerten.totals!.differenceValueCents, mitWerten.totals!.inventoryValueCents], [-122, 856]);
       expect(mitWerten.warnings, isEmpty);
       expect(mitWerten.seal!.verified, isTrue);
@@ -183,7 +183,7 @@ void main() {
       expect(r.item.toJson().containsKey('serialNumbers'), isFalse);
       expect(r.count.serialNumbers, isEmpty);
       expect([r.count.quantity, r.item.quantity, r.item.counts], [12000, 12000, 1]);
-      final liste = await lager.listStocktakeItems(stocktakeId: 'auto78');
+      final liste = await lager.listStocktakeItems(stocktakeId: 'auto83');
       expect(liste.items.single.serialNumbers, isEmpty);
     });
 
@@ -201,7 +201,7 @@ void main() {
         fehler = e;
       }
       expect(inventoryErrorCode(fehler), 'stocktake_location_busy');
-      expect(inventoryBusyStocktakeId(fehler), 'auto78');
+      expect(inventoryBusyStocktakeId(fehler), 'auto83');
       Object? anderer;
       try {
         await lager.getStocktake('gibt_es_nicht');
@@ -225,16 +225,16 @@ void main() {
       final (:lager, :anfragen) = _client([
         http.Response.bytes(datei, 200, headers: {'content-type': 'application/pdf', ..._kennzeichen}),
       ]);
-      final protokoll = await lager.getStocktakePdf('auto78');
+      final protokoll = await lager.getStocktakePdf('auto83');
       expect(protokoll, isA<StocktakePdfFile>().having((p) => p.kind, 'kind', 'pdf'));
       expect((protokoll as StocktakePdfFile).pdf, datei);
       expect(anfragen.single.url.toString(), 'https://api.kasseneck.at/v3/getStocktakePdf');
-      expect(_params(anfragen.single), {'stocktakeId': 'auto78'});
+      expect(_params(anfragen.single), {'stocktakeId': 'auto83'});
     });
 
     test('darueber der signierte Link aus dem Vertrag', () async {
       final (:lager, anfragen: _) = _client([_antwort(_fall('get_stocktake_pdf_download')['response'])]);
-      final protokoll = await lager.getStocktakePdf('auto78');
+      final protokoll = await lager.getStocktakePdf('auto83');
       final link = (protokoll as StocktakePdfLink).download;
       expect(protokoll.kind, 'download');
       expect(link.toJson(), _daten('get_stocktake_pdf_download')['download']);
@@ -244,7 +244,7 @@ void main() {
     test('ein Fachfehler bleibt ein Fachfehler (stocktake_not_closed), Ausgang abgelehnt', () async {
       final (:lager, anfragen: _) = _client([_antwort(_fall('error_get_stocktake_pdf_not_closed')['response'])]);
       await expectLater(
-        lager.getStocktakePdf('auto81'),
+        lager.getStocktakePdf('auto86'),
         throwsA(
           isA<KasseneckApiError>()
               .having((e) => e.code, 'code', 'stocktake_not_closed')
@@ -273,7 +273,7 @@ void main() {
         },
       ]) {
         final (:lager, anfragen: _) = _client([_erfolg(data)]);
-        await expectLater(lager.getStocktakePdf('auto78'), throwsA(_antwortfehler), reason: '$data');
+        await expectLater(lager.getStocktakePdf('auto83'), throwsA(_antwortfehler), reason: '$data');
       }
     });
 
@@ -283,7 +283,7 @@ void main() {
           http.Response.bytes(utf8.encode(rumpf), 200, headers: {'content-type': 'application/json', ..._kennzeichen}),
         ]);
         await expectLater(
-          lager.getStocktakePdf('auto78'),
+          lager.getStocktakePdf('auto83'),
           throwsA(
             isA<KasseneckHttpError>()
                 .having((e) => e.reason, 'reason', grund)
@@ -329,12 +329,12 @@ void main() {
     Future<Object?> position(Map<String, dynamic> p) => lies({
       'items': [p],
       'nextCursor': null,
-    }, (l) => l.listStocktakeItems(stocktakeId: 'auto78'));
-    Future<Object?> kopf(Map<String, dynamic> k) => lies({'stocktake': k}, (l) => l.getStocktake('auto78'));
+    }, (l) => l.listStocktakeItems(stocktakeId: 'auto83'));
+    Future<Object?> kopf(Map<String, dynamic> k) => lies({'stocktake': k}, (l) => l.getStocktake('auto83'));
     Future<Object?> zaehlung(Map<String, dynamic> z) => lies({
       'counts': [z],
       'nextCursor': null,
-    }, (l) => l.listStocktakeCounts(stocktakeId: 'auto78'));
+    }, (l) => l.listStocktakeCounts(stocktakeId: 'auto83'));
 
     test('Position: gezaehlt ohne Menge, ohne countedBy, kaputte Zaehler und Bruchzahlen sind Antwortfehler', () async {
       expect(await position(_position), isA<StocktakeItemPage>());
@@ -471,7 +471,7 @@ void main() {
         _erfolg({'stocktake': _kopf}),
         _erfolg({'stocktake': _kopf, 'warnings': 'keine'}),
       ]);
-      const anfrage = CloseStocktakeRequest(idempotencyKey: 'k', stocktakeId: 'auto78', uncountedAsZero: true);
+      const anfrage = CloseStocktakeRequest(idempotencyKey: 'k', stocktakeId: 'auto83', uncountedAsZero: true);
       final r = await lager.closeStocktake(anfrage);
       expect(r.warnings.single.code, 'recount_uncounted');
       expect(r.warnings.single.items, 2);
@@ -516,7 +516,7 @@ void main() {
       );
       await abgewiesen(
         (l) => l.recordStocktakeCount(
-          const RecordStocktakeCountRequest(idempotencyKey: 'k', stocktakeId: 'auto78', articleId: '', quantity: 1000),
+          const RecordStocktakeCountRequest(idempotencyKey: 'k', stocktakeId: 'auto83', articleId: '', quantity: 1000),
         ),
         'ohne articleId',
       );
@@ -524,7 +524,7 @@ void main() {
         (l) => l.recordStocktakeCount(
           const RecordStocktakeCountRequest(
             idempotencyKey: 'k',
-            stocktakeId: 'auto78',
+            stocktakeId: 'auto83',
             articleId: 'kipferl',
             quantity: 9007199254740992,
           ),
@@ -533,19 +533,19 @@ void main() {
       );
       await abgewiesen(
         (l) => l.voidStocktakeCount(
-          const VoidStocktakeCountRequest(idempotencyKey: 'k', stocktakeId: 'auto78', countId: 'z1', reason: '  '),
+          const VoidStocktakeCountRequest(idempotencyKey: 'k', stocktakeId: 'auto83', countId: 'z1', reason: '  '),
         ),
         'Storno ohne Grund',
       );
       await abgewiesen(
         (l) => l.voidStocktakeCount(
-          const VoidStocktakeCountRequest(idempotencyKey: 'k', stocktakeId: 'auto78', countId: '', reason: 'doppelt'),
+          const VoidStocktakeCountRequest(idempotencyKey: 'k', stocktakeId: 'auto83', countId: '', reason: 'doppelt'),
         ),
         'Storno ohne countId',
       );
       await abgewiesen(
         (l) => l.recountStocktake(
-          const RecountStocktakeRequest(idempotencyKey: 'k', stocktakeId: 'auto78', items: [], reason: 'Kiste fehlt'),
+          const RecountStocktakeRequest(idempotencyKey: 'k', stocktakeId: 'auto83', items: [], reason: 'Kiste fehlt'),
         ),
         'Nachzaehlen ohne Positionen',
       );
@@ -553,7 +553,7 @@ void main() {
         (l) => l.recountStocktake(
           const RecountStocktakeRequest(
             idempotencyKey: 'k',
-            stocktakeId: 'auto78',
+            stocktakeId: 'auto83',
             items: [StocktakeRecountItem(articleId: '')],
             reason: 'Kiste fehlt',
           ),
@@ -564,7 +564,7 @@ void main() {
         (l) => l.recountStocktake(
           const RecountStocktakeRequest(
             idempotencyKey: 'k',
-            stocktakeId: 'auto78',
+            stocktakeId: 'auto83',
             items: [StocktakeRecountItem(articleId: 'kipferl')],
             reason: '',
           ),
@@ -572,7 +572,7 @@ void main() {
         'Nachzaehlen ohne Grund',
       );
       await abgewiesen(
-        (l) => l.cancelStocktake(const CancelStocktakeRequest(idempotencyKey: 'k', stocktakeId: 'auto78', reason: '')),
+        (l) => l.cancelStocktake(const CancelStocktakeRequest(idempotencyKey: 'k', stocktakeId: 'auto83', reason: '')),
         'Abbruch ohne Grund',
       );
       await abgewiesen(
@@ -580,11 +580,11 @@ void main() {
         'Pruefen ohne stocktakeId',
       );
       await abgewiesen(
-        (l) => l.closeStocktake(const CloseStocktakeRequest(idempotencyKey: ' ', stocktakeId: 'auto78')),
+        (l) => l.closeStocktake(const CloseStocktakeRequest(idempotencyKey: ' ', stocktakeId: 'auto83')),
         'Abschluss mit leerem Schluessel',
       );
       await abgewiesen((l) => l.listStocktakes(limit: 0), 'limit 0');
-      await abgewiesen((l) => l.listStocktakeItems(stocktakeId: 'auto78', limit: 201), 'limit 201');
+      await abgewiesen((l) => l.listStocktakeItems(stocktakeId: 'auto83', limit: 201), 'limit 201');
       await abgewiesen((l) => l.listStocktakeCounts(stocktakeId: ''), 'Zaehlungen ohne stocktakeId');
       await abgewiesen((l) => l.getStocktake(''), 'getStocktake ohne Kennung');
     });
@@ -602,7 +602,7 @@ void main() {
         lager.recordStocktakeCount(
           const RecordStocktakeCountRequest(
             idempotencyKey: 'k',
-            stocktakeId: 'auto78',
+            stocktakeId: 'auto83',
             articleId: 'kipferl',
             quantity: -1000,
           ),
@@ -632,7 +632,7 @@ void main() {
       });
       const zaehlen = RecordStocktakeCountRequest(
         idempotencyKey: 'k',
-        stocktakeId: 'auto78',
+        stocktakeId: 'auto83',
         articleId: 'kipferl',
         quantity: 2000,
         serialNumbers: ['SN-1', 'SN-2'],
@@ -640,15 +640,15 @@ void main() {
       );
       expect(zaehlen.toJson(), {
         'idempotencyKey': 'k',
-        'stocktakeId': 'auto78',
+        'stocktakeId': 'auto83',
         'articleId': 'kipferl',
         'condition': 'defective',
         'quantity': 2000,
         'serialNumbers': ['SN-1', 'SN-2'],
       });
-      expect(const CloseStocktakeRequest(idempotencyKey: 'k', stocktakeId: 'auto78').toJson(), {
+      expect(const CloseStocktakeRequest(idempotencyKey: 'k', stocktakeId: 'auto83').toJson(), {
         'idempotencyKey': 'k',
-        'stocktakeId': 'auto78',
+        'stocktakeId': 'auto83',
       });
     });
   });
@@ -666,10 +666,10 @@ void main() {
           'nextCursor': null,
         }),
       ]);
-      final alle = await lager.iterateStocktakeItems(stocktakeId: 'auto78', openOnly: true).toList();
+      final alle = await lager.iterateStocktakeItems(stocktakeId: 'auto83', openOnly: true).toList();
       expect(alle, hasLength(2));
-      expect(_params(anfragen[0]), {'stocktakeId': 'auto78', 'openOnly': true});
-      expect(_params(anfragen[1]), {'stocktakeId': 'auto78', 'openOnly': true, 'cursor': 'c1'});
+      expect(_params(anfragen[0]), {'stocktakeId': 'auto83', 'openOnly': true});
+      expect(_params(anfragen[1]), {'stocktakeId': 'auto83', 'openOnly': true, 'cursor': 'c1'});
 
       final (lager: kreis, anfragen: _) = _client([
         _erfolg({
@@ -681,7 +681,7 @@ void main() {
           'nextCursor': 'c1',
         }),
       ]);
-      await expectLater(kreis.iterateStocktakeCounts(stocktakeId: 'auto78').toList(), throwsA(_antwortfehler));
+      await expectLater(kreis.iterateStocktakeCounts(stocktakeId: 'auto83').toList(), throwsA(_antwortfehler));
     });
 
     test('listStocktakes sendet updatedSince wie toISOString, Filter nur wenn gesetzt', () async {
@@ -710,7 +710,8 @@ void main() {
   test('Kataloge und Grenzen wie im JS-Zwilling', () {
     expect(stocktakeStatuses, ['creating', 'counting', 'review', 'closing', 'closed', 'cancelled']);
     expect([stocktakeItemsMax, stocktakeRecountItemsMax, stocktakeCountsPerItemMax], [5000, 200, 200]);
-    // Seit 11.38 stehen die Lieferungen dahinter (`booking_failed`, ihre Fehlercodes).
+    // Seit 11.38 stehen die Lieferungen dahinter (`booking_failed`, ihre Fehlercodes), seit 11.43 die Hinweise
+    // der Abgaenge.
     final hinweise = inventoryWarningCodes.indexOf('recount_uncounted') + 1;
     expect(inventoryWarningCodes.sublist(hinweise - 4, hinweise), [
       'defect_capped',
@@ -718,7 +719,7 @@ void main() {
       'not_booked',
       'recount_uncounted',
     ]);
-    expect(inventoryWarningCodes.sublist(hinweise), ['booking_failed']);
+    expect(inventoryWarningCodes.sublist(hinweise), ['booking_failed', 'exceeded_stock', 'recipient_missing', 'recipient_link_conflict']);
     final fehler = inventoryErrorCodes.indexOf('stocktake_not_closed');
     expect(inventoryErrorCodes[fehler + 1], 'inbound_delivery_not_found');
   });

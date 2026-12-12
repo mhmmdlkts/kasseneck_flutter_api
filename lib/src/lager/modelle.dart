@@ -342,7 +342,60 @@ class StockMovementSourceRef {
   Map<String, dynamic> toJson() => {'type': type, 'id': id, 'register': register, 'position': position};
 }
 
+/// Empfaenger an einer Abgangsbewegung (seit 11.43), wie bei der Buchung
+/// angegeben; [name] loest der Server bei Kassenbenutzer und Kunde selbst auf.
+class StockMovementRecipient {
+  const StockMovementRecipient({
+    this.kind,
+    this.registerUserId,
+    this.customerId,
+    this.externalSystem,
+    this.externalId,
+    this.name,
+  });
+
+  /// Meist ein Wert aus `stockLossRecipientKinds`; ein unbekannter bleibt erhalten.
+  final String? kind;
+  final String? registerUserId;
+  final String? customerId;
+  final String? externalSystem;
+  final String? externalId;
+  final String? name;
+
+  Map<String, dynamic> toJson() => {
+        'kind': kind,
+        'registerUserId': registerUserId,
+        'customerId': customerId,
+        'externalSystem': externalSystem,
+        'externalId': externalId,
+        'name': name,
+      };
+}
+
+/// Wer einen Abgang gebucht hat (`performedBy`, seit 11.43): die Person im
+/// eigenen System, wie bei der Buchung angegeben.
+class StockMovementPerformer {
+  const StockMovementPerformer({this.externalSystem, this.externalId, this.name, this.registerUserId});
+
+  final String? externalSystem;
+  final String? externalId;
+  final String? name;
+  final String? registerUserId;
+
+  Map<String, dynamic> toJson() => {
+        'externalSystem': externalSystem,
+        'externalId': externalId,
+        'name': name,
+        'registerUserId': registerUserId,
+      };
+}
+
 /// Eine Zeile des Lagerprotokolls; neueste zuerst.
+///
+/// Seit 11.43 (Ware ausbuchen) traegt ein Abgang [reason], [withdrawalType],
+/// [note], [recipient], [performedBy], [exceededStock] und [missingQuantity];
+/// eine andere Bewegung hat dort `null`, `false` und `0`, ebenso jede Bewegung
+/// eines aelteren Servers, der die Felder nicht sendet.
 class StockMovement {
   StockMovement({
     required this.id,
@@ -362,8 +415,19 @@ class StockMovement {
     bool? hasValueDeltaCents,
     this.consumedValueCents,
     bool? hasConsumedValueCents,
+    this.reason,
+    this.withdrawalType,
+    this.note,
+    this.recipient,
+    this.performedBy,
+    this.exceededStock = false,
+    this.missingQuantity = 0,
+    this.withdrawalValueCents,
+    this.withdrawalValueSource,
+    bool? hasWithdrawalValue,
   })  : hasValueDeltaCents = hasValueDeltaCents ?? valueDeltaCents != null,
-        hasConsumedValueCents = hasConsumedValueCents ?? consumedValueCents != null;
+        hasConsumedValueCents = hasConsumedValueCents ?? consumedValueCents != null,
+        hasWithdrawalValue = hasWithdrawalValue ?? (withdrawalValueCents != null || withdrawalValueSource != null);
 
   final String id;
 
@@ -399,6 +463,37 @@ class StockMovement {
   final int? consumedValueCents;
   final bool hasConsumedValueCents;
 
+  /// Grund eines Abgangs, meist ein Wert aus `stockLossReasons`; sonst `null`.
+  final String? reason;
+
+  /// Art einer Entnahme, meist ein Wert aus `withdrawalTypes`; sonst `null`.
+  final String? withdrawalType;
+  final String? note;
+
+  /// Empfaenger einer Entnahme; `null` ohne Empfaenger.
+  final StockMovementRecipient? recipient;
+
+  /// Wer gebucht hat; `null`, wenn die Buchung keine Person nannte.
+  final StockMovementPerformer? performedBy;
+
+  /// `true`: mit `allowNegativeStock` mehr ausgebucht, als im System war.
+  final bool exceededStock;
+
+  /// Fehlmenge dazu in Tausendstel; sonst 0.
+  final int missingQuantity;
+
+  /// Entnahmewert in Cent (Einkaufspreis im Zeitpunkt der Entnahme); `null`
+  /// bei anderen Bewegungen. Nur mit dem Recht `costs`, siehe
+  /// [hasWithdrawalValue].
+  final int? withdrawalValueCents;
+
+  /// Woher der Entnahmewert kommt, meist ein Wert aus `withdrawalValueSources`.
+  final String? withdrawalValueSource;
+
+  /// Standen [withdrawalValueCents] und [withdrawalValueSource] in der
+  /// Antwort? Der Server sendet sie zusammen und nur mit dem Recht `costs`.
+  final bool hasWithdrawalValue;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'type': type,
@@ -415,6 +510,17 @@ class StockMovement {
         'lots': [for (final l in lots) l.toJson()],
         if (hasValueDeltaCents) 'valueDeltaCents': valueDeltaCents,
         if (hasConsumedValueCents) 'consumedValueCents': consumedValueCents,
+        'reason': reason,
+        'withdrawalType': withdrawalType,
+        'note': note,
+        'recipient': recipient?.toJson(),
+        'performedBy': performedBy?.toJson(),
+        'exceededStock': exceededStock,
+        'missingQuantity': missingQuantity,
+        if (hasWithdrawalValue) ...{
+          'withdrawalValueCents': withdrawalValueCents,
+          'withdrawalValueSource': withdrawalValueSource,
+        },
       };
 }
 
@@ -642,7 +748,7 @@ class StockBelowMinimumEventData {
 
 /// Ein Hinweis einer Buchung: sie hat gewirkt, es gibt nur etwas zu wissen.
 class InventoryWarning {
-  const InventoryWarning({required this.code, this.articleId, this.locationId, this.message = ''});
+  const InventoryWarning({required this.code, this.articleId, this.locationId, this.message = '', this.missingQuantity});
 
   /// Meist ein Wert aus `inventoryWarningCodes`; ein unbekannter bleibt erhalten.
   final String code;
@@ -652,7 +758,17 @@ class InventoryWarning {
   /// Fuer Menschen, deutsch; nie darauf verzweigen.
   final String message;
 
-  Map<String, dynamic> toJson() => {'code': code, 'articleId': articleId, 'locationId': locationId, 'message': message};
+  /// Fehlmenge in Tausendstel; nur bei `exceeded_stock` (seit 11.43), sonst
+  /// `null`.
+  final int? missingQuantity;
+
+  Map<String, dynamic> toJson() => {
+        'code': code,
+        'articleId': articleId,
+        'locationId': locationId,
+        'message': message,
+        'missingQuantity': ?missingQuantity,
+      };
 }
 
 /// Antwort jeder Buchung (`receiveGoods`, `transferStock`, `recordStockLoss`,
@@ -750,6 +866,159 @@ class GoodsReceiptPreview {
 
   Map<String, dynamic> toJson() => {
         'preview': [for (final z in preview) z.toJson()],
+      };
+}
+
+/// Eine Position der Vorschau eines Abgangs (`previewStockLoss`, seit 11.43).
+///
+/// Eine Position mit zu wenig Bestand rechnet der Server, als waere
+/// `allowNegativeStock` gesetzt ([exceedsStock] `true`); im Zustand
+/// `defective` dann ohne Werte und ohne Steuer ([taxable] `null`, nie
+/// „steuerfrei“).
+class StockLossPreviewLine {
+  StockLossPreviewLine({
+    required this.articleId,
+    required this.quantity,
+    required this.availableQuantity,
+    required this.exceedsStock,
+    this.taxable,
+    this.reasonWithoutTax,
+    this.vatRateBp,
+    this.valueCents,
+    this.taxBaseCents,
+    this.taxCents,
+    bool? hasValues,
+    this.withdrawalValueCents,
+    this.withdrawalValueSource,
+    bool? hasWithdrawalValue,
+  })  : hasValues = hasValues ?? (valueCents != null || taxBaseCents != null || taxCents != null),
+        hasWithdrawalValue = hasWithdrawalValue ?? (withdrawalValueCents != null || withdrawalValueSource != null);
+
+  final String articleId;
+
+  /// Tausendstel.
+  final int quantity;
+
+  /// Vorhanden am Standort, Tausendstel; darf negativ sein.
+  final int availableQuantity;
+  final bool exceedsStock;
+
+  /// Umsatzsteuerpflichtig; `null` = nicht gerechnet (ueberzogen im Zustand
+  /// `defective`).
+  final bool? taxable;
+
+  /// Warum keine Steuer (`stockLossReasonsWithoutTax`), wenn eine Entnahme
+  /// `taxable: false` ist; sonst `null`.
+  final String? reasonWithoutTax;
+
+  /// Steuersatz in Basispunkten (`1000` = 10 %); `null` = kein Satz (kein
+  /// Entnahme-Abgang oder Satz fehlt am Artikel).
+  final int? vatRateBp;
+
+  /// Lagerwert in Cent. Nur mit dem Recht `costs`, siehe [hasValues].
+  final int? valueCents;
+
+  /// Bemessungsgrundlage in Cent; nur mit `costs`.
+  final int? taxBaseCents;
+
+  /// Steuer in Cent; nur mit `costs`.
+  final int? taxCents;
+
+  /// Standen Lagerwert, Bemessung und Steuer in der Antwort? Der Server sendet
+  /// sie zusammen und nur mit dem Recht `costs` („fehlt“ heisst „kein Recht“).
+  final bool hasValues;
+
+  /// Entnahmewert in Cent; nur bei einer Entnahme und nur mit `costs`.
+  final int? withdrawalValueCents;
+
+  /// Woher der Entnahmewert kommt (`withdrawalValueSources`).
+  final String? withdrawalValueSource;
+
+  /// Standen Entnahmewert und Quelle in der Antwort (Entnahme mit Recht
+  /// `costs`)?
+  final bool hasWithdrawalValue;
+
+  Map<String, dynamic> toJson() => {
+        'articleId': articleId,
+        'quantity': quantity,
+        'availableQuantity': availableQuantity,
+        'exceedsStock': exceedsStock,
+        // Eine nicht gerechnete Position sendet der Server ohne Steuerfelder.
+        if (taxable != null) ...{'taxable': taxable, 'vatRateBp': vatRateBp},
+        'reasonWithoutTax': ?reasonWithoutTax,
+        if (hasValues) ...{'valueCents': valueCents, 'taxBaseCents': taxBaseCents, 'taxCents': taxCents},
+        if (hasWithdrawalValue) ...{
+          'withdrawalValueCents': withdrawalValueCents,
+          'withdrawalValueSource': withdrawalValueSource,
+        },
+      };
+}
+
+/// Stand der Geschenkgrenze eines Geschenks (je Empfaenger und Kalenderjahr,
+/// seit 11.43). Die Betraege nur mit dem Recht `costs` ([hasValues]);
+/// [exceeded] und [retroMonths] immer.
+class StockLossGiftLimit {
+  StockLossGiftLimit({
+    required this.exceeded,
+    this.retroMonths = const [],
+    this.limitCents,
+    this.usedBeforeCents,
+    this.usedAfterCents,
+    this.retroTaxBaseCents,
+    this.retroTaxCents,
+    bool? hasValues,
+  }) : hasValues = hasValues ??
+            (limitCents != null ||
+                usedBeforeCents != null ||
+                usedAfterCents != null ||
+                retroTaxBaseCents != null ||
+                retroTaxCents != null);
+
+  /// `true`: die Summe nach diesem Geschenk liegt ueber der Grenze.
+  final bool exceeded;
+
+  /// Monate `YYYY-MM` vor dem Buchungsmonat, die sich durch die
+  /// Nachversteuerung nachtraeglich aendern.
+  final List<String> retroMonths;
+  final int? limitCents;
+  final int? usedBeforeCents;
+  final int? usedAfterCents;
+
+  /// Nachversteuerung frueherer Geschenke durch diesen Vorgang.
+  final int? retroTaxBaseCents;
+  final int? retroTaxCents;
+
+  /// Standen die Betraege in der Antwort (Recht `costs`)?
+  final bool hasValues;
+
+  Map<String, dynamic> toJson() => {
+        'exceeded': exceeded,
+        'retroMonths': [...retroMonths],
+        if (hasValues) ...{
+          'limitCents': limitCents,
+          'usedBeforeCents': usedBeforeCents,
+          'usedAfterCents': usedAfterCents,
+          'retroTaxBaseCents': retroTaxBaseCents,
+          'retroTaxCents': retroTaxCents,
+        },
+      };
+}
+
+/// Antwort von `previewStockLoss` (seit 11.43): eine Momentaufnahme,
+/// massgeblich ist die Buchung.
+class StockLossPreview {
+  const StockLossPreview({required this.preview, this.giftLimit, this.warnings = const []});
+
+  final List<StockLossPreviewLine> preview;
+
+  /// Nur bei einem Geschenk mit Empfaenger, sonst `null`.
+  final StockLossGiftLimit? giftLimit;
+  final List<InventoryWarning> warnings;
+
+  Map<String, dynamic> toJson() => {
+        'preview': [for (final z in preview) z.toJson()],
+        'giftLimit': giftLimit?.toJson(),
+        'warnings': [for (final w in warnings) w.toJson()],
       };
 }
 
@@ -860,6 +1129,34 @@ class InventoryShortfall {
 
   Map<String, dynamic> toJson() =>
       {'articleId': articleId, 'locationId': locationId, 'requested': requested, 'available': available};
+}
+
+/// Eine Position, die ein Abgang, eine Umbuchung oder ein Zustandswechsel
+/// ueberziehen wuerde (`exceeds_stock`, siehe `inventoryStockExcesses`; seit
+/// 11.43).
+class InventoryStockExcess {
+  const InventoryStockExcess({
+    required this.articleId,
+    required this.locationId,
+    required this.requestedQuantity,
+    required this.availableQuantity,
+  });
+
+  final String articleId;
+  final String locationId;
+
+  /// Angefragt, Tausendstel.
+  final int requestedQuantity;
+
+  /// Vorhanden, Tausendstel; darf negativ sein.
+  final int availableQuantity;
+
+  Map<String, dynamic> toJson() => {
+        'articleId': articleId,
+        'locationId': locationId,
+        'requestedQuantity': requestedQuantity,
+        'availableQuantity': availableQuantity,
+      };
 }
 
 // ---- Varianten (Backend Stufe 5c, seit 10.5) ---------------------------------
@@ -2410,4 +2707,604 @@ class ArticleCodeLearnResult {
   final List<InboundDeliveryPosition> positions;
 
   Map<String, dynamic> toJson() => {'code': code.toJson(), 'positions': [for (final p in positions) p.toJson()]};
+}
+
+// ---- Ware ausbuchen: Abgaenge lesen und Monatsbericht (seit 11.43) ------------
+//
+// Zwilling der Typen in `src/inventory/typen.ts` im JS-Paket (1.52.0). Werte
+// (`…Cents`, die Quelle des Entnahmewerts) nur mit dem Recht `costs`; der
+// Monatsbericht nur mit ihm (`inventory_api_not_enabled`). Katalogwerte
+// (Empfaenger, Akteur, Hinweis, Zeilenart) bleiben Text.
+
+/// Ein Abgang aus `listStockLosses`: die Bewegung wie in `listStockMovements`,
+/// dazu die Umsatzsteuer der Entnahme. Werte nur mit dem Recht `costs`
+/// ([hasTaxValues] und die Felder der Bewegung).
+///
+/// Ein Abgang, der keine Entnahme ist, hat `taxable: false`, `taxBaseCents: 0`,
+/// `vatRateBp: null`, `taxCents: 0`, `taxMonth: null`. Eine Entnahme vor dem
+/// Start der Steuerrechnung hat [taxable], [taxBaseCents], [taxCents] und
+/// [taxMonth] `null`: nicht von Kasseneck gerechnet, nie „0“.
+class StockLoss extends StockMovement {
+  StockLoss({
+    required super.id,
+    super.type,
+    super.articleId,
+    super.locationId,
+    super.condition,
+    required super.quantityDelta,
+    super.reservedDelta,
+    super.stockAfter,
+    super.operationId,
+    super.source,
+    super.viennaDay,
+    super.time,
+    super.lots,
+    super.valueDeltaCents,
+    super.hasValueDeltaCents,
+    super.consumedValueCents,
+    super.hasConsumedValueCents,
+    super.reason,
+    super.withdrawalType,
+    super.note,
+    super.recipient,
+    super.performedBy,
+    super.exceededStock,
+    super.missingQuantity,
+    super.withdrawalValueCents,
+    super.withdrawalValueSource,
+    super.hasWithdrawalValue,
+    this.recipientKey,
+    this.taxable,
+    this.reasonWithoutTax,
+    this.vatRateBp,
+    this.taxMonth,
+    required this.reversed,
+    this.taxBaseCents,
+    this.taxCents,
+    bool? hasTaxValues,
+  }) : hasTaxValues = hasTaxValues ?? (taxBaseCents != null || taxCents != null);
+
+  /// `owner`, `staff:<registerUserId>`, `customer:<customerId>` oder
+  /// `external:<system>:<id>`; `null` ohne Empfaenger. Dieselbe Form filtert
+  /// `listStockLosses(recipientKey: …)`.
+  final String? recipientKey;
+
+  /// Umsatzsteuerpflichtig; `null` = nicht gerechnet (vor dem Start).
+  final bool? taxable;
+
+  /// Warum keine Steuer (`stockLossReasonsWithoutTax`); sonst `null`.
+  final String? reasonWithoutTax;
+
+  /// Steuersatz in Basispunkten (`1000` = 10 %).
+  final int? vatRateBp;
+
+  /// Wiener Monat `YYYY-MM`, in dem die Steuer entsteht.
+  final String? taxMonth;
+
+  /// `true`: der Vorgang ist storniert (`reverseStockMovement`).
+  final bool reversed;
+
+  /// Bemessungsgrundlage in Cent; nur mit dem Recht `costs`, siehe [hasTaxValues].
+  final int? taxBaseCents;
+
+  /// Steuer in Cent; `null` auch, wenn der Satz fehlt. Nur mit `costs`.
+  final int? taxCents;
+
+  /// Standen Bemessung und Steuer in der Antwort (Recht `costs`)?
+  final bool hasTaxValues;
+
+  @override
+  Map<String, dynamic> toJson() => {
+        ...super.toJson(),
+        'recipientKey': recipientKey,
+        'taxable': taxable,
+        'reasonWithoutTax': ?reasonWithoutTax,
+        'vatRateBp': vatRateBp,
+        'taxMonth': taxMonth,
+        'reversed': reversed,
+        if (hasTaxValues) ...{'taxBaseCents': taxBaseCents, 'taxCents': taxCents},
+      };
+}
+
+/// Eine Seite von `listStockLosses`, neueste zuerst.
+class StockLossPage {
+  const StockLossPage({required this.losses, this.nextCursor});
+
+  final List<StockLoss> losses;
+
+  /// `null` = letzte Seite.
+  final String? nextCursor;
+}
+
+/// Der Monatsbericht als Datei (`downloadStockLossReport`), die Bytes
+/// unveraendert: die CSV beginnt mit BOM (Excel erkennt so UTF-8).
+class StockLossReportFile {
+  const StockLossReportFile({required this.format, required this.bytes, required this.fileName, required this.contentType});
+
+  /// Ein Wert aus `stockLossReportFileFormats`.
+  final String format;
+  final Uint8List bytes;
+
+  /// Aus der Antwort, ohne Pfadanteil; ohne Angabe `stock-losses-<Monat>.<format>`.
+  final String fileName;
+
+  /// Aus der Antwort; ohne Angabe `application/pdf` bzw. `text/csv; charset=utf-8`.
+  final String contentType;
+}
+
+/// Eine Zeile der Voranmeldung (Kennzahl). Die Kennzahl 001 (Eigenverbrauch)
+/// hat keinen Satz und keine eigene Steuer (`null`; der Server sendet die
+/// Felder dort nicht).
+class StockLossVatReturnLine {
+  const StockLossVatReturnLine({this.box, this.vatRateBp, required this.taxBaseCents, this.taxCents});
+
+  /// Kennzahl des Formulars U30, etwa `001`, `029`; `null`, wenn der Satz
+  /// keine hat (Hinweis `box_missing`).
+  final String? box;
+  final int? vatRateBp;
+  final int taxBaseCents;
+  final int? taxCents;
+
+  Map<String, dynamic> toJson() => {
+        'box': box,
+        'vatRateBp': ?vatRateBp,
+        'taxBaseCents': taxBaseCents,
+        'taxCents': ?taxCents,
+      };
+}
+
+/// Abschnitt 1: Voranmeldung des Monats nach heutigem Stand.
+class StockLossVatReturn {
+  const StockLossVatReturn({
+    required this.lines,
+    required this.taxCents,
+    required this.withoutRateCents,
+    required this.withoutBoxCents,
+    required this.correctionBox090Cents,
+  });
+
+  final List<StockLossVatReturnLine> lines;
+  final int taxCents;
+
+  /// Bemessung ohne Satz (Hinweis `vat_rate_missing`).
+  final int withoutRateCents;
+
+  /// Bemessung ohne Kennzahl (Hinweis `box_missing`).
+  final int withoutBoxCents;
+
+  /// Berichtigung in Kennzahl 090 (negative Summe eines Satzes).
+  final int correctionBox090Cents;
+
+  Map<String, dynamic> toJson() => {
+        'lines': [for (final z in lines) z.toJson()],
+        'taxCents': taxCents,
+        'withoutRateCents': withoutRateCents,
+        'withoutBoxCents': withoutBoxCents,
+        'correctionBox090Cents': correctionBox090Cents,
+      };
+}
+
+/// Empfaenger in der Einzelliste des Berichts.
+class StockLossReportRecipient {
+  const StockLossReportRecipient({this.kind, this.name, this.recipientKey});
+
+  /// Meist ein Wert aus `stockLossRecipientKinds`.
+  final String? kind;
+  final String? name;
+  final String? recipientKey;
+
+  Map<String, dynamic> toJson() => {'kind': kind, 'name': name, 'recipientKey': recipientKey};
+}
+
+/// Wer gebucht hat, in der Einzelliste des Berichts.
+class StockLossReportPerformer {
+  const StockLossReportPerformer({this.kind, this.name, this.registerUserId, this.externalSystem, this.externalId});
+
+  /// Meist ein Wert aus `stockLossActorKinds`.
+  final String? kind;
+  final String? name;
+  final String? registerUserId;
+  final String? externalSystem;
+  final String? externalId;
+
+  Map<String, dynamic> toJson() => {
+        'kind': kind,
+        'name': name,
+        'registerUserId': registerUserId,
+        'externalSystem': externalSystem,
+        'externalId': externalId,
+      };
+}
+
+/// Abschnitt 2: ein Abgang des Monats.
+class StockLossReportItem {
+  const StockLossReportItem({
+    required this.movementId,
+    this.operationId,
+    this.time,
+    this.viennaDay,
+    this.articleId,
+    this.articleName,
+    this.quantity,
+    this.condition,
+    this.reason,
+    this.withdrawalType,
+    this.note,
+    this.recipient,
+    this.performedBy,
+    this.stockValueCents,
+    this.withdrawalValueCents,
+    this.withdrawalValueSource,
+    this.taxable,
+    this.reasonWithoutTax,
+    this.vatRateBp,
+    this.box,
+    this.taxBaseCents,
+    this.taxCents,
+    required this.retaxed,
+    required this.priceMissing,
+    required this.exceededStock,
+    required this.missingQuantity,
+    required this.beforeStart,
+    required this.reversed,
+  });
+
+  final String movementId;
+  final String? operationId;
+  final String? time;
+  final String? viennaDay;
+  final String? articleId;
+  final String? articleName;
+
+  /// Tausendstel, positiv.
+  final int? quantity;
+  final String? condition;
+  final String? reason;
+  final String? withdrawalType;
+  final String? note;
+  final StockLossReportRecipient? recipient;
+  final StockLossReportPerformer? performedBy;
+
+  /// Lagerwert (Buchwert) in Cent.
+  final int? stockValueCents;
+
+  /// Entnahmewert in Cent; nur bei einer Entnahme.
+  final int? withdrawalValueCents;
+  final String? withdrawalValueSource;
+
+  /// `null` = vor dem Start ([beforeStart]), nicht gerechnet.
+  final bool? taxable;
+  final String? reasonWithoutTax;
+  final int? vatRateBp;
+  final String? box;
+  final int? taxBaseCents;
+  final int? taxCents;
+
+  /// In diesem Monat nachversteuert (Geschenkgrenze spaeter ueberschritten).
+  final bool retaxed;
+
+  /// Entnahmewert aus dem Lagerwert oder keiner („Preis fehlt“).
+  final bool priceMissing;
+
+  /// Mehr ausgebucht als im System ([missingQuantity]).
+  final bool exceededStock;
+  final int missingQuantity;
+
+  /// Entnahme vor dem Start der Steuerrechnung.
+  final bool beforeStart;
+  final bool reversed;
+
+  Map<String, dynamic> toJson() => {
+        'movementId': movementId,
+        'operationId': operationId,
+        'time': time,
+        'viennaDay': viennaDay,
+        'articleId': articleId,
+        'articleName': articleName,
+        'quantity': quantity,
+        'condition': condition,
+        'reason': reason,
+        'withdrawalType': withdrawalType,
+        'note': note,
+        'recipient': recipient?.toJson(),
+        'performedBy': performedBy?.toJson(),
+        'stockValueCents': stockValueCents,
+        'withdrawalValueCents': withdrawalValueCents,
+        'withdrawalValueSource': withdrawalValueSource,
+        'taxable': taxable,
+        'reasonWithoutTax': reasonWithoutTax,
+        'vatRateBp': vatRateBp,
+        'box': box,
+        'taxBaseCents': taxBaseCents,
+        'taxCents': taxCents,
+        'retaxed': retaxed,
+        'priceMissing': priceMissing,
+        'exceededStock': exceededStock,
+        'missingQuantity': missingQuantity,
+        'beforeStart': beforeStart,
+        'reversed': reversed,
+      };
+}
+
+/// Abschnitt 3: Geschenke an einen Empfaenger, aufgelaufen im Jahr bis
+/// Monatsende.
+class StockLossGiftRecipient {
+  const StockLossGiftRecipient({
+    this.recipientKey,
+    this.name,
+    required this.monthCents,
+    required this.monthCount,
+    required this.yearToMonthEndCents,
+    required this.yearToMonthEndCount,
+    required this.overLimit,
+    required this.currentYearCents,
+  });
+
+  final String? recipientKey;
+  final String? name;
+  final int monthCents;
+  final int monthCount;
+  final int yearToMonthEndCents;
+  final int yearToMonthEndCount;
+
+  /// Bis Monatsende ueber der Grenze.
+  final bool overLimit;
+
+  /// Stand heute (Lagerwert im Jahr).
+  final int currentYearCents;
+
+  Map<String, dynamic> toJson() => {
+        'recipientKey': recipientKey,
+        'name': name,
+        'monthCents': monthCents,
+        'monthCount': monthCount,
+        'yearToMonthEndCents': yearToMonthEndCents,
+        'yearToMonthEndCount': yearToMonthEndCount,
+        'overLimit': overLimit,
+        'currentYearCents': currentYearCents,
+      };
+}
+
+/// Geschenke ohne Empfaenger (immer steuerpflichtig).
+class StockLossGiftsWithoutRecipient {
+  const StockLossGiftsWithoutRecipient({required this.count, required this.stockValueCents});
+
+  final int count;
+  final int stockValueCents;
+
+  Map<String, dynamic> toJson() => {'count': count, 'stockValueCents': stockValueCents};
+}
+
+/// Abschnitt 3: Geschenke des Jahres gegen die Grenze je Empfaenger.
+class StockLossGiftSummary {
+  const StockLossGiftSummary({
+    required this.year,
+    required this.limitCents,
+    required this.recipients,
+    required this.withoutRecipient,
+  });
+
+  final int year;
+  final int limitCents;
+  final List<StockLossGiftRecipient> recipients;
+  final StockLossGiftsWithoutRecipient withoutRecipient;
+
+  Map<String, dynamic> toJson() => {
+        'year': year,
+        'limitCents': limitCents,
+        'recipients': [for (final e in recipients) e.toJson()],
+        'withoutRecipient': withoutRecipient.toJson(),
+      };
+}
+
+/// Abschnitt 4: Entnahmen fuer eine Mitarbeiterin bzw. einen Mitarbeiter;
+/// [recipientKey] `null` = ohne Zuordnung.
+class StockLossStaffMember {
+  const StockLossStaffMember({
+    this.recipientKey,
+    this.name,
+    required this.monthSalesValueCents,
+    required this.monthStockValueCents,
+    required this.monthCount,
+    required this.yearSalesValueCents,
+    required this.yearStockValueCents,
+    required this.yearCount,
+    required this.overAllowance,
+  });
+
+  final String? recipientKey;
+  final String? name;
+  final int monthSalesValueCents;
+  final int monthStockValueCents;
+  final int monthCount;
+  final int yearSalesValueCents;
+  final int yearStockValueCents;
+  final int yearCount;
+
+  /// Verkaufswert im Jahr ueber dem Freibetrag.
+  final bool overAllowance;
+
+  Map<String, dynamic> toJson() => {
+        'recipientKey': recipientKey,
+        'name': name,
+        'monthSalesValueCents': monthSalesValueCents,
+        'monthStockValueCents': monthStockValueCents,
+        'monthCount': monthCount,
+        'yearSalesValueCents': yearSalesValueCents,
+        'yearStockValueCents': yearStockValueCents,
+        'yearCount': yearCount,
+        'overAllowance': overAllowance,
+      };
+}
+
+/// Abschnitt 4: Personal gegen den Freibetrag.
+class StockLossStaffSummary {
+  const StockLossStaffSummary({required this.year, required this.allowanceCents, required this.people});
+
+  final int year;
+  final int allowanceCents;
+  final List<StockLossStaffMember> people;
+
+  Map<String, dynamic> toJson() => {
+        'year': year,
+        'allowanceCents': allowanceCents,
+        'people': [for (final m in people) m.toJson()],
+      };
+}
+
+/// Summe der Abgaenge eines Grundes zum Lagerwert.
+class StockLossReasonTotal {
+  const StockLossReasonTotal({this.reason, required this.count, required this.stockValueCents});
+
+  /// Meist ein Wert aus `stockLossReasons`.
+  final String? reason;
+  final int count;
+  final int stockValueCents;
+
+  Map<String, dynamic> toJson() => {'reason': reason, 'count': count, 'stockValueCents': stockValueCents};
+}
+
+/// Inventurdifferenzen des Monats zum Lagerwert.
+class StockLossStocktakeBalance {
+  const StockLossStocktakeBalance({required this.count, required this.balanceCents});
+
+  final int count;
+
+  /// Saldo in Cent; negativ = Minderung.
+  final int balanceCents;
+
+  Map<String, dynamic> toJson() => {'count': count, 'balanceCents': balanceCents};
+}
+
+/// Abschnitt 5: Summe zum Lagerwert (Verbrauch, Bruch, Schwund … und
+/// Inventurdifferenzen).
+class StockLossStockValue {
+  const StockLossStockValue({required this.byReason, required this.stocktake, required this.reductionCents});
+
+  final List<StockLossReasonTotal> byReason;
+  final StockLossStocktakeBalance stocktake;
+  final int reductionCents;
+
+  Map<String, dynamic> toJson() => {
+        'byReason': [for (final g in byReason) g.toJson()],
+        'stocktake': stocktake.toJson(),
+        'reductionCents': reductionCents,
+      };
+}
+
+/// Abschnitt 6: eine Steuerzeile, die diesen Monat betrifft und nach seinem
+/// Ende gebucht wurde (Voranmeldung berichtigen).
+class StockLossLaterChange {
+  const StockLossLaterChange({
+    required this.lineId,
+    this.kind,
+    this.bookedAt,
+    this.movementId,
+    this.operationId,
+    this.articleId,
+    this.articleName,
+    this.withdrawalType,
+    this.recipientKey,
+    this.vatRateBp,
+    this.box,
+    required this.taxBaseCents,
+    this.taxCents,
+  });
+
+  final String lineId;
+
+  /// Meist ein Wert aus `stockLossTaxLineKinds`.
+  final String? kind;
+  final String? bookedAt;
+  final String? movementId;
+  final String? operationId;
+  final String? articleId;
+  final String? articleName;
+  final String? withdrawalType;
+  final String? recipientKey;
+  final int? vatRateBp;
+  final String? box;
+  final int taxBaseCents;
+  final int? taxCents;
+
+  Map<String, dynamic> toJson() => {
+        'lineId': lineId,
+        'kind': kind,
+        'bookedAt': bookedAt,
+        'movementId': movementId,
+        'operationId': operationId,
+        'articleId': articleId,
+        'articleName': articleName,
+        'withdrawalType': withdrawalType,
+        'recipientKey': recipientKey,
+        'vatRateBp': vatRateBp,
+        'box': box,
+        'taxBaseCents': taxBaseCents,
+        'taxCents': taxCents,
+      };
+}
+
+/// Monatsbericht der Abgaenge (`getStockLossReport`, nur mit dem Recht
+/// `costs`). Quelle der Voranmeldung, der Geschenke, des Personals und der
+/// nachtraeglichen Aenderungen sind die Steuerzeilen; Einzelliste und
+/// Lagerwert die Bewegungen. Ein laufender Monat ist [provisional].
+class StockLossReport {
+  const StockLossReport({
+    this.business,
+    required this.month,
+    this.country,
+    this.createdAt,
+    required this.provisional,
+    required this.ruleVersions,
+    required this.giftLimitCents,
+    required this.vatReturn,
+    required this.items,
+    required this.gifts,
+    required this.staff,
+    required this.stockValue,
+    required this.laterChanges,
+    required this.notices,
+    required this.checksum,
+  });
+
+  /// Name des Betriebs; `null` = keiner hinterlegt.
+  final String? business;
+
+  /// Wiener Monat `YYYY-MM`.
+  final String month;
+  final String? country;
+  final String? createdAt;
+  final bool provisional;
+  final List<int> ruleVersions;
+  final int giftLimitCents;
+  final StockLossVatReturn vatReturn;
+  final List<StockLossReportItem> items;
+  final StockLossGiftSummary gifts;
+  final StockLossStaffSummary staff;
+  final StockLossStockValue stockValue;
+  final List<StockLossLaterChange> laterChanges;
+
+  /// Meist Werte aus `stockLossReportNotices`.
+  final List<String> notices;
+
+  /// SHA-256 (hex) ueber den Inhalt des Berichts.
+  final String checksum;
+
+  Map<String, dynamic> toJson() => {
+        'business': business,
+        'month': month,
+        'country': country,
+        'createdAt': createdAt,
+        'provisional': provisional,
+        'ruleVersions': [...ruleVersions],
+        'giftLimitCents': giftLimitCents,
+        'vatReturn': vatReturn.toJson(),
+        'items': [for (final z in items) z.toJson()],
+        'gifts': gifts.toJson(),
+        'staff': staff.toJson(),
+        'stockValue': stockValue.toJson(),
+        'laterChanges': [for (final z in laterChanges) z.toJson()],
+        'notices': [...notices],
+        'checksum': checksum,
+      };
 }
