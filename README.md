@@ -52,6 +52,7 @@ library paths. Upgrading from 9.x is one breaking step; see
 - [The /v3 wire: marker, fail closed, unknown outcome](#the-v3-wire-marker-fail-closed-unknown-outcome)
 - [Selling: items, amounts, vouchers, tips](#selling-items-amounts-vouchers-tips)
 - [Cancellations (Storno)](#cancellations-storno)
+- [Customers at the register](#customers-at-the-register)
 - [Stock at the register](#stock-at-the-register)
 - [Sending a receipt by email](#sending-a-receipt-by-email)
 - [Register settings](#register-settings)
@@ -70,7 +71,7 @@ library paths. Upgrading from 9.x is one breaking step; see
 
 ```yaml
 dependencies:
-  kasseneck_api: ^11.43.0
+  kasseneck_api: ^11.44.0
 ```
 
 ```bash
@@ -122,7 +123,7 @@ answers `cashregister_token_missing`. An empty token counts as no token.
 
 ## Upgrading from 9.x
 
-10.0 is a breaking release. The [CHANGELOG](CHANGELOG.md) lists every change
+10.0 is a breaking release. The [CHANGELOG of 10.x](doc/changelog-10.0-to-11.4.md) lists every change
 under "Migrating from 9.x"; [`doc/migration-10.md`](doc/migration-10.md) has
 the complete table of renamed names (old name, new name, file). The short
 version:
@@ -519,6 +520,8 @@ on a zero receipt, an item without a VAT rate, ...), `receiptDueCents` throws a
   The card stage only applies when `RegisterCashregisterState.cardTips` is
   `true`.
 - `customerDetails`, `legalMessage`: extra lines on the receipt.
+- `customerId`, `printCustomer`: a stored customer instead of free lines, see
+  [Customers at the register](#customers-at-the-register).
 - card payments carry `provider`, `providerPaymentId` and `providerData` on
   their `KeckPaymentInput`: see [Card payments](#card-payments).
 
@@ -580,6 +583,66 @@ adjustment). What a cancellation granted is stored on its entry in
 The old cancellation through `createReceipt` without a reference to the
 original (`KasseneckApi.cancelReceipt(receipt:)`, `createCancelReceipt`) is gone
 in 10.0; `/v3` rejects it.
+
+## Customers at the register
+
+If the business has switched on `customers` (`posCustomersEnabled(business)`),
+the register can pick a customer, keep short notes and put name, address and
+VAT id on the receipt. It is the same customer as in the customer area; the
+register never sees bank data, e-mail or the owner's remark. The calls exist
+only on the register path (`/api/v3`) and need the right to sell:
+
+```dart
+import 'package:kasseneck_api/pos.dart';
+
+final recent = await client.searchMyCustomers();                  // last used first
+final found = await client.searchMyCustomers(query: 'hollerer');  // name, phone or VAT id, prefixes
+
+// New customer: one key per opened form, the same on every new attempt.
+final saved = await client.saveMyCustomer(
+  customer: const PosCustomerInput(type: 'private', name: 'Livia Lindmayr'),
+  idempotencyKey: 'customer-4f1c',
+);
+// Change: only the named fields; an empty text clears the field.
+await client.saveMyCustomer(customerId: saved.id, customer: const PosCustomerInput(phone: ''));
+
+final note = await client.addMyCustomerNote(customerId: saved.id, text: '6/0 and 6/1', idempotencyKey: 'note-77ab');
+final notes = await client.listMyCustomerNotes(customerId: saved.id);
+if (note.deletable) await client.deleteMyCustomerNote(customerId: saved.id, noteId: note.id);
+
+final company = await client.lookupMyCustomerVatId(vatId: 'ATU12345675');  // EU register (VIES)
+```
+
+- After an unknown outcome (`isOutcomeUnknown`) send the same call with the
+  **same** `idempotencyKey`: it hits the same customer or note instead of
+  creating a second one.
+- Field errors come as `validation` with fields like `customer.vatId`
+  (`posFieldErrors`). `customers_disabled`: not switched on; `not_permitted`: no
+  right to sell; `vat_lookup_limit`: too many VAT id lookups today.
+- `CustomerVatLookup.status` `no_answer` is not an error: the cashier types the
+  company in.
+
+On the sale the register passes only the id. The server reads the customer,
+freezes the data on the receipt (`receipt.customer`) and prints what the invoice
+needs: a company always with address and VAT id, a private person with the
+address only above EUR 400:
+
+```dart
+final sale = await client.sell(
+  items: items,
+  payments: payments,
+  customerId: customerId,
+  printCustomer: true, // omit = the choice remembered for this customer
+);
+sale.customer?.name;
+```
+
+`customerId` and `customerLines` exclude each other. If the customer was
+deleted meanwhile, the sale ends with `customer_not_found` and no receipt number
+is used. `receiptCustomerLines` gives the same lines for a preview, and
+`receiptCustomerHint` says what an invoice still lacks (above EUR 400 a customer
+or the address, for companies above EUR 10,000 the VAT id). It is a hint, never a
+block: a receipt without a recipient stays valid.
 
 ## Stock at the register
 

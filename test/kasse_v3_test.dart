@@ -95,6 +95,12 @@ const _connect = ['reportConnectState'];
 /// Verbindungsprotokoll der Kasse (11.39.0, npm 1.48.0): Kassen-Sitzung, nur ueber den Kassenweg.
 const _verbindung = ['reportRegisterConnectionLog'];
 
+/// Kunden an der Kasse (11.44.0, npm 1.53.0). Felder, Zeilen am Beleg und Hinweis prueft `kunden_test.dart`.
+const _kunden = [
+  'searchMyCustomers', 'saveMyCustomer', 'listMyCustomerNotes', 'addMyCustomerNote', 'deleteMyCustomerNote',
+  'lookupMyCustomerVatId',
+];
+
 /// Leergut-Codes lernen und lesen (Pfand & Leergut, npm 1.32.0): Recht `depositReturn`.
 const _leergut = ['learnMyLeergutCode', 'listMyLeergutCodes'];
 
@@ -642,6 +648,30 @@ Future<_Lauf?> _rufe(String endpunkt, Map<String, dynamic> fall) async {
         );
       case 'getPrintJob':
         return drucker.getPrintJob(printerId: _s(p['printerId']), jobId: _s(p['jobId']));
+      case 'searchMyCustomers':
+        return belege.searchMyCustomers(query: p['query'] as String?);
+      case 'saveMyCustomer':
+        final k = p['customer'] as Map;
+        // `null` am Draht leert ein Feld; in Dart steht dafuer der leere Text.
+        String? t(String f) => k.containsKey(f) ? (k[f] as String? ?? '') : null;
+        return belege.saveMyCustomer(
+          customerId: p['customerId'] as String?,
+          customer: PosCustomerInput(
+            type: k['type'] as String?, name: t('name'), phone: t('phone'), street: t('street'), houseNumber: t('houseNumber'),
+            zip: t('zip'), city: t('city'), country: t('country'), vatId: t('vatId'), printOnReceipt: k['printOnReceipt'] as bool?,
+          ),
+          idempotencyKey: p['idempotencyKey'] as String?,
+        );
+      case 'listMyCustomerNotes':
+        return belege.listMyCustomerNotes(customerId: _s(p['customerId']));
+      case 'addMyCustomerNote':
+        return belege.addMyCustomerNote(
+            customerId: _s(p['customerId']), text: _s(p['text']), idempotencyKey: p['idempotencyKey'] as String?);
+      case 'deleteMyCustomerNote':
+        await belege.deleteMyCustomerNote(customerId: _s(p['customerId']), noteId: _s(p['noteId']));
+        return true;
+      case 'lookupMyCustomerVatId':
+        return belege.lookupMyCustomerVatId(vatId: _s(p['vatId']));
       case 'getCardReaderSetup':
         return belege.getCardReaderSetup(deviceId: _s(p['deviceId']), withStatus: p['withStatus'] == true);
       case 'startCardAccountConnection':
@@ -811,7 +841,8 @@ void _pruefeFall(String endpunkt, Map<String, dynamic> fall, _Lauf lauf) {
   }
   if (_kassenAufrufe.contains(endpunkt) || _inventur.contains(endpunkt) || _lieferung.contains(endpunkt) ||
       _schicht.contains(endpunkt) ||
-      _kasseninfo.contains(endpunkt) || _leergut.contains(endpunkt) || _kartenleser.contains(endpunkt)) {
+      _kasseninfo.contains(endpunkt) || _leergut.contains(endpunkt) || _kartenleser.contains(endpunkt) ||
+      _kunden.contains(endpunkt)) {
     expect(isPosError(lauf.fehler, code as String), isTrue, reason: '$name: $code in posErrorCodes');
   }
   if (_ausgaben.contains(endpunkt)) {
@@ -827,7 +858,7 @@ void main() {
   group('jeder Fall des Kassenwegs', () {
     for (final endpunkt in [
       ..._anmeldung, ..._kassenAufrufe, ..._weitere, ..._inventur, ..._lieferung, ..._schicht, ..._gutschein,
-      ..._ausgaben, ..._dep, ..._kasseninfo, ..._connect, ..._leergut, ..._kartenleser,
+      ..._ausgaben, ..._dep, ..._kasseninfo, ..._connect, ..._leergut, ..._kartenleser, ..._kunden,
     ]) {
       test(endpunkt, () async {
         var gelaufen = 0;
@@ -853,16 +884,17 @@ void main() {
       }
     });
 
-    test('alle 79 Endpunkte des Vertrags sind abgedeckt (Belegwelt in receipt_v3_test)', () {
+    test('alle 85 Endpunkte des Vertrags sind abgedeckt (Belegwelt in receipt_v3_test)', () {
       final hier = {
         ..._anmeldung, ..._kassenAufrufe, ..._weitere, ..._inventur, ..._lieferung, ..._schicht, ..._gutschein,
         ..._ausgaben, ..._dep, ..._kasseninfo, ..._connect, ..._leergut, ..._kartenleser, ..._verbindung,
+        ..._kunden,
       };
       // 55 seit reportMyTerminalAddress und reportMyRegisterClient (npm 1.39.0), 68 seit den dreizehn
       // Kartenleser-Aufrufen (SumUp Solo, npm 1.43.0), 69 seit getCardSdkToken (Tap to Pay, npm 1.45.0),
       // 77 seit den acht Aufrufen der Lieferungen (npm 1.47.0), 78 seit dem Verbindungsprotokoll (npm 1.48.0),
-      // 79 seit reportMyPrinterAddress (npm 1.52.0).
-      expect((_vertrag['calls']['pos'] as List), hasLength(79));
+      // 79 seit reportMyPrinterAddress (npm 1.52.0), 85 seit den sechs Aufrufen der Kunden (npm 1.53.0).
+      expect((_vertrag['calls']['pos'] as List), hasLength(85));
       final belegwelt = {'listMyReceipts', 'getReceipt', 'sendReceiptEmail'};
       expect({...hier, ...belegwelt}, (_vertrag['calls']['pos'] as List).toSet());
     });

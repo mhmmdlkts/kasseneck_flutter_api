@@ -12,7 +12,7 @@ Die vollständige Dokumentation steht im englischen README:
 
 ```yaml
 dependencies:
-  kasseneck_api: ^11.43.0
+  kasseneck_api: ^11.44.0
 ```
 
 Voraussetzungen: Dart SDK `^3.12.1`, Flutter `>=3.44.0`, ein Kasseneck-API-Schlüssel
@@ -115,7 +115,7 @@ Ab 10.0 spricht das Paket nur noch die englische API `/v3`
 (`https://api.kasseneck.at/v3`, Kassenweg `https://kasse.kasseneck.at/api/v3`),
 und auch seine eigenen Namen sind englisch (`stornieren` heißt `cancelReceipt`,
 `lib/kasse.dart` heißt `lib/pos.dart`). Was sich ändert, steht im
-[CHANGELOG](CHANGELOG.md) unter „Migrating from 9.x“, die vollständige
+[CHANGELOG von 10.x](doc/changelog-10.0-to-11.4.md) unter „Migrating from 9.x“, die vollständige
 Namenstabelle in [`doc/migration-10.md`](doc/migration-10.md). Die Linien 8.x
 und 9.x sind eingefroren (Zweige `release/8.x` und `release/9.x`) und
 bekommen nur noch Fehlerbehebungen.

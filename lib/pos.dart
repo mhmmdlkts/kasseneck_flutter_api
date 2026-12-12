@@ -16,6 +16,7 @@ export 'enums/credit_card_provider.dart';
 export 'models/kasseneck_item.dart';
 export 'models/kasseneck_receipt.dart';
 export 'models/manual_receipt.dart';
+export 'models/receipt_customer.dart' show ReceiptCustomer;
 export 'models/registration_info.dart';
 export 'src/receipt/codes.dart'
     show
@@ -97,6 +98,11 @@ export 'src/kasse/dep.dart';
 // Kasseninfo fuer die Pruefung (seit 11.15): Modell, Zeilen fuer Bildschirm
 // und Bondrucker; der Aufruf steht an RegisterReceiptClient.
 export 'src/kasse/kasseninfo.dart';
+// Kunden an der Kasse (11.44.0, npm 1.53.0): Modelle, Zeilen am Beleg, Hinweis
+// ueber 400 Euro; die sechs Aufrufe stehen an RegisterReceiptClient, Pruefen und
+// Lesen bleiben paketintern.
+export 'src/kasse/kunden.dart'
+    hide kundeAmVerkaufFehler, kundeLesen, kundenNotizLesen, kundenNotizPruefen, kundenSchluesselPruefen, uidFundLesen;
 export 'src/kasse/connect_bestand.dart' show ConnectStateReport;
 // Kartenleser SumUp Solo ueber die Cloud (11.34.0, npm 1.43.0): Kataloge,
 // Modelle und Helfer; die dreizehn Aufrufe stehen an RegisterReceiptClient,

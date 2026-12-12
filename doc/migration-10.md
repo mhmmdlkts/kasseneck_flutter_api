@@ -1,7 +1,7 @@
 # Migrating to 10.0: renamed names
 
 Every public name of `kasseneck_api` that changed between 9.x and 10.0, old name
-on the left, new name on the right. The [CHANGELOG](../CHANGELOG.md) explains
+on the left, new name on the right. The [CHANGELOG](changelog-10.0-to-11.4.md) explains
 why and what else changed (wire, behaviour, removed calls); this file is the
 lookup table.
 
@@ -1139,7 +1139,7 @@ are enough; the names below are new in 10.0 either way.
 ## 10.1
 
 Nothing is renamed or removed; 10.1 only adds names (code tables and the test
-sheet, see the [CHANGELOG](../CHANGELOG.md)). A receipt printed without a
+sheet, see the [CHANGELOG](changelog-10.0-to-11.4.md)). A receipt printed without a
 chosen code table keeps its bytes. One fix changes what reaches the printer:
 
 | 10.0 | 10.1 |

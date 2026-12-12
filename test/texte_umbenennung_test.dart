@@ -65,6 +65,10 @@ const _gekuerztNach10 = {
 
 const _nach10 = (
   messages: {
+    // Kunden an der Kasse (npm 1.53.0)
+    'customer.hint_ask', 'customer.hint_address_missing', 'customer.hint_vat_id_missing', 'customer.none_found',
+    'customer.no_notes', 'customer.vat_found', 'customer.vat_address_hint', 'customer.vat_invalid',
+    'customer.vat_no_answer', 'customer.gone', 'customer.save_unknown', 'customer.exists', 'customer.locked',
     // Drucker am PC, Connect 1.6.0 (npm 1.51.0)
     'connect.raw_unsupported', 'connect.system_printer_offline', 'connect.system_printer_offline_mac',
     'connect.system_printer_gone',
@@ -185,6 +189,13 @@ const _nach10 = (
     'delivery.code_learned',
   },
   labels: {
+    // Kunden an der Kasse (npm 1.53.0)
+    'customer.title', 'customer.company', 'customer.search', 'customer.recent', 'customer.new',
+    'customer.create_named', 'customer.choose', 'customer.change', 'customer.remove', 'customer.complete',
+    'customer.new_note', 'customer.print_name', 'customer.on_receipt', 'customer.address_on_receipt',
+    'customer.not_on_receipt', 'customer.vat_id', 'customer.company_name', 'customer.name', 'customer.phone',
+    'customer.address', 'customer.street', 'customer.house_number', 'customer.zip', 'customer.city',
+    'customer.edit', 'customer.use_existing', 'customer.delete_note', 'settings.customers',
     // Drucker am PC, Connect 1.6.0 (npm 1.51.0)
     'devices.system_printer', 'devices.system_printer_mac', 'devices.system_printer_usb', 'devices.system_printer_usb_mac',
     'devices.system_printers_more', 'devices.system_printers_more_mac', 'devices.system_printers_hint',
@@ -375,6 +386,8 @@ const _nach10 = (
     'depositErrors',
   ],
   placeholders: {
+    // Kunden an der Kasse (npm 1.53.0); `{name}` kennt schon die Tabelle
+    'address',
     // SumUp Solo: Geraet, das den Solo belegt (npm 1.43.0); `{time}` kennt schon die Tabelle
     'device',
     // SumUp in der Kassen-App (npm 1.40.0)

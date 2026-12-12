@@ -28,6 +28,7 @@ import '../enums/voucher_type.dart';
 import '../src/kasse/pfand.dart' show DepositSharedReturnPoint;
 import '../src/receipt/sumup_cloud.dart' show isSumupCloudWithoutBlock;
 import 'kasseneck_item.dart';
+import 'receipt_customer.dart';
 import 'registration_info.dart';
 import 'keck_payment.dart';
 import 'package:my_pos/enums/my_pos_print_response.dart';
@@ -223,6 +224,10 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
   /// Bezug, in der Reihenfolge der Positionen (gespeichert `rechnungszahlung`); sonst `null`.
   List<InvoicePaymentRef>? invoicePayments;
 
+  /// Der gewaehlte Kunde, wie ihn der Server beim Erstellen eingefroren hat; ein Storno traegt den
+  /// des Originals. `null` an Belegen ohne Kunden.
+  ReceiptCustomer? customer;
+
   /// Nur am Storno-Beleg: der Grund, Code aus `cancellationReasons` (englisch, wie
   /// unter `/v3`; ein unbekannter kuenftiger Code bleibt roh stehen).
   String? cancellationReason;
@@ -309,6 +314,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
     this.onPremises,
     this.sharedReturnPoint,
     this.invoicePayments,
+    this.customer,
   });
 
   /// Geschaeftsname fuer den Belegkopf (Zwilling von `kopfGeschaeftsname` im
@@ -417,6 +423,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
       onPremises: receipt['onPremises'] is bool ? receipt['onPremises'] as bool : null,
       sharedReturnPoint: DepositSharedReturnPoint.fromJson(receipt['sharedReturnPoint']),
       invoicePayments: InvoicePaymentRef.fromJsonList(receipt['invoicePayments']),
+      customer: ReceiptCustomer.fromJson(receipt['customer']),
     );
   }
 
@@ -502,6 +509,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
       'onPremises': ?onPremises,
       'sharedReturnPoint': ?sharedReturnPoint?.toJson(),
       if (invoicePayments != null) 'invoicePayments': [for (final b in invoicePayments!) b.toJson()],
+      'customer': ?customer?.toJson(),
     };
   }
 

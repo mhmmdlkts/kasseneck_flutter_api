@@ -134,6 +134,7 @@ final Set<String> woerter = _liste('''
   allowance box current exceeds excess excesses gift gifts losses months people performed performer reduction retaxed
   retro taxable versions
   identity inherited installation suggestion
+  author deletable query
 ''');
 
 /// Technische Kuerzel und Einzelbuchstaben (Farbkanaele, Groessen S/M/L,
