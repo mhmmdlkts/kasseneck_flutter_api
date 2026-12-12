@@ -1,3 +1,10 @@
+## 11.45.0 - not released yet
+
+Texts for "Drucker findet sich", twin of npm 1.54.0 (backend spec 2026-12-12-drucker-findet-sich). Reason: the POS finds a receipt printer on its own, proposes it, and only keeps it after the cashier has typed the number from a check receipt; both surfaces need the same words. Additive; both surfaces (no `only`), nothing existing changes.
+
+- Labels `devices.connect_printer`, `devices.suggestion_off`, `devices.manual_setup`, `devices.no_receipt_came`, `devices.printer_found_at` (`{address}`), `settings.printer_suggestion` and `printer.check_title`; messages `print.check_number_question`, `print.check_number_wrong`, `print.printer_connected`, `print.printer_inherited` and `print.printer_new_address`.
+- Text catalog regenerated (`dart run tool/texte_erzeugen.dart`) from the contract file copied byte for byte from the npm worktree; its `version` stays 1.51.0 until npm 1.54.0 is packed.
+
 ## 11.44.0 (2026-12-12)
 
 Customers at the register, twin of npm 1.53.0 (backend spec 2026-12-12-kasse-kunden). Reason: hairdressers keep short notes per customer (colour, mixture, time), and a business customer needs name, address and VAT id on the receipt once it counts as an invoice over EUR 400; until now the app could do neither. Additive and only under `/api/v3` and `/v3`; every existing call, golden and text behaves as before.

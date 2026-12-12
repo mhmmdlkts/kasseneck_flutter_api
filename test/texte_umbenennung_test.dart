@@ -187,6 +187,9 @@ const _nach10 = (
     'delivery.count_failed', 'delivery.outcome_unknown', 'delivery.reason_missing', 'delivery.without_invoice_hint',
     'delivery.close_complete_confirm', 'delivery.closed_partial', 'delivery.closed_complete', 'delivery.booking_failed',
     'delivery.code_learned',
+    // Drucker findet sich (npm 1.54.0)
+    'print.check_number_question', 'print.check_number_wrong', 'print.printer_connected', 'print.printer_inherited',
+    'print.printer_new_address',
   },
   labels: {
     // Kunden an der Kasse (npm 1.53.0)
@@ -196,6 +199,9 @@ const _nach10 = (
     'customer.not_on_receipt', 'customer.vat_id', 'customer.company_name', 'customer.name', 'customer.phone',
     'customer.address', 'customer.street', 'customer.house_number', 'customer.zip', 'customer.city',
     'customer.edit', 'customer.use_existing', 'customer.delete_note', 'settings.customers',
+    // Drucker findet sich (npm 1.54.0)
+    'devices.connect_printer', 'devices.suggestion_off', 'devices.manual_setup', 'devices.no_receipt_came', 'devices.printer_found_at',
+    'settings.printer_suggestion', 'printer.check_title',
     // Drucker am PC, Connect 1.6.0 (npm 1.51.0)
     'devices.system_printer', 'devices.system_printer_mac', 'devices.system_printer_usb', 'devices.system_printer_usb_mac',
     'devices.system_printers_more', 'devices.system_printers_more_mac', 'devices.system_printers_hint',
@@ -419,6 +425,8 @@ const _nach10 = (
     'width', 'ip', 'port',
     // Fassung der Kasse (npm 1.39.0)
     'version',
+    // Drucker findet sich (npm 1.54.0)
+    'address',
   },
 );
 
