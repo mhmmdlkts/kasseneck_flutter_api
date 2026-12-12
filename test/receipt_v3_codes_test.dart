@@ -68,7 +68,14 @@ void main() {
     for (final c in pfandCodes) {
       expect(handler, contains(c), reason: c);
     }
-    final beleg = {...(je['createReceipt'] as List).cast<String>(), ...(je['getReceipt'] as List).cast<String>(), ...pfandCodes}.toList()..sort();
+    // Kunde am Beleg (1.53.0): eine eigene Gruppe der Kasse, ebenso Handler-Codes von createReceipt.
+    final kundenCodes = liste('receiptCustomer');
+    expect(kundenCodes, unorderedEquals(['customer_details_conflict', 'customer_not_allowed', 'customer_not_found']));
+    expect(handler, containsAll(kundenCodes));
+    final beleg = {
+      ...(je['createReceipt'] as List).cast<String>(), ...(je['getReceipt'] as List).cast<String>(), ...pfandCodes, ...kundenCodes,
+    }.toList()
+      ..sort();
     expect(receiptErrorCodes, mitRand(beleg, signierend));
     // Die oeffentlichen Namen zeigen auf dieselben Listen.
     expect(cancellationErrorCodes, same(cancellationErrorCodes));

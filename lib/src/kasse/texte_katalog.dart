@@ -1,12 +1,12 @@
 // ERZEUGT aus test/fixtures/vertrag/pos-texts.json
-// (@kreiseck/kasseneck-api 1.52.0). Nicht von Hand aendern;
+// (@kreiseck/kasseneck-api 1.53.0). Nicht von Hand aendern;
 // neu erzeugen: dart run tool/texte_erzeugen.dart
 // dart format off
 
 part of 'texte.dart';
 
 /// Version des Vertrags, aus dem dieser Katalog erzeugt ist.
-const String posTextsVersion = '1.52.0';
+const String posTextsVersion = '1.53.0';
 
 /// Was die Kasse selbst sagt: ein Satz je Schluessel (`bereich.name`), gleich wie im Web.
 const Map<String, PosText> posMessages = {
@@ -391,6 +391,19 @@ const Map<String, PosText> posMessages = {
   'stocktake.serials_mismatch': PosText('Je Stück genau eine Seriennummer: {count} erfasst, {quantity} gezählt.', placeholders: ['count', 'quantity']),
   'stocktake.reason_missing': PosText('Bitte einen Grund für das Stornieren eingeben.'),
   'stocktake.outcome_unknown': PosText('Unklar, ob die Zählung angekommen ist. „Erneut senden“ schickt dieselbe Zählung – sie zählt auch dann nur einmal.'),
+  'customer.hint_ask': PosText('Über 400 €: Braucht der Kunde eine Rechnung?'),
+  'customer.hint_address_missing': PosText('Über 400 €: Für die Rechnung fehlt die Anschrift.'),
+  'customer.hint_vat_id_missing': PosText('Über 10.000 €: Für die Rechnung fehlt die UID.'),
+  'customer.none_found': PosText('Niemand gefunden.'),
+  'customer.no_notes': PosText('Noch keine Notiz.'),
+  'customer.vat_found': PosText('Gefunden und übernommen.'),
+  'customer.vat_address_hint': PosText('Anschrift laut EU-Register: {address}.', placeholders: ['address']),
+  'customer.vat_invalid': PosText('Diese UID-Nummer ist im EU-Register nicht gültig. Bitte prüfen.'),
+  'customer.vat_no_answer': PosText('Das EU-Register antwortet gerade nicht. Bitte Firma und Anschrift selbst eintragen.'),
+  'customer.gone': PosText('Diesen Kunden gibt es nicht mehr. Bitte neu wählen oder ohne Kunden kassieren.'),
+  'customer.save_unknown': PosText('Unklar, ob der Kunde gespeichert ist. Bitte noch einmal speichern – angelegt wird er nur einmal.'),
+  'customer.exists': PosText('{name} ist schon angelegt.', placeholders: ['name']),
+  'customer.locked': PosText('Zuerst den offenen Beleg klären, dann den Kunden ändern.'),
   'delivery.none_open': PosText('Gerade ist keine Lieferung offen. Lieferungen aus Rechnungen legt der Inhaber im Panel an.'),
   'delivery.scan_or_search': PosText('Ware scannen oder Artikel suchen.'),
   'delivery.counted': PosText('{name}: {quantity} erfasst.', placeholders: ['name', 'quantity']),
@@ -627,6 +640,34 @@ const Map<String, PosText> posLabels = {
   'stocktake.sent': PosText('gesendet'),
   'stocktake.unconfirmed': PosText('unbestätigt'),
   'stocktake.voided': PosText('storniert'),
+  'customer.title': PosText('Kunde'),
+  'customer.company': PosText('Firma'),
+  'customer.search': PosText('Name oder Telefon'),
+  'customer.recent': PosText('Zuletzt'),
+  'customer.new': PosText('Neuer Kunde'),
+  'customer.create_named': PosText('„{name}“ anlegen', placeholders: ['name']),
+  'customer.choose': PosText('Kunde wählen'),
+  'customer.change': PosText('Anderer Kunde'),
+  'customer.remove': PosText('Kunde entfernen'),
+  'customer.complete': PosText('Ergänzen'),
+  'customer.new_note': PosText('Neue Notiz'),
+  'customer.print_name': PosText('Name auf den Beleg'),
+  'customer.on_receipt': PosText('Auf dem Beleg'),
+  'customer.address_on_receipt': PosText('Anschrift und UID am Beleg'),
+  'customer.not_on_receipt': PosText('Nicht auf dem Beleg'),
+  'customer.vat_id': PosText('UID-Nummer'),
+  'customer.company_name': PosText('Firmenname'),
+  'customer.name': PosText('Name'),
+  'customer.phone': PosText('Telefon'),
+  'customer.address': PosText('Anschrift'),
+  'customer.street': PosText('Straße'),
+  'customer.house_number': PosText('Nr.'),
+  'customer.zip': PosText('PLZ'),
+  'customer.city': PosText('Ort'),
+  'customer.edit': PosText('Kunde ändern'),
+  'customer.use_existing': PosText('Diesen nehmen'),
+  'customer.delete_note': PosText('Notiz löschen'),
+  'settings.customers': PosText('Kunden an der Kasse'),
   'delivery.title': PosText('Wareneingang'),
   'delivery.list_title': PosText('Lieferungen'),
   'delivery.start_without_invoice': PosText('Ohne Rechnung starten'),

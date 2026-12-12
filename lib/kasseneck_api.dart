@@ -29,6 +29,7 @@ import 'src/kasse/belege.dart' show CancelReceiptResult, CancellationItem;
 import 'src/kasse/beleg_ausgaben.dart' show LogReceiptOutputsResult, ReceiptOutputEntry, ausgabenGemeldet, ausgabenNutzlast;
 import 'src/kasse/belegmail.dart' show SendReceiptEmailResult;
 import 'src/kasse/gutschein_wunsch.dart';
+import 'src/kasse/kunden.dart' show kundeAmVerkaufFehler;
 import 'src/ewp.dart';
 import 'src/kasse/pfand.dart' show DepositSettings;
 import 'src/receipt/codes.dart' show receiptEmailErrorCodes, receiptOutputErrorCodes;
@@ -180,6 +181,7 @@ export 'src/receipt/codes.dart'
 // Die Typen, die der Beleg unter /v3 traegt, und der Leser fuer gespeicherte 9.x-Belege.
 export 'models/registration_info.dart' show CancellationOf, RegistrationInfo;
 export 'models/invoice_payment_ref.dart' show InvoicePaymentRef;
+export 'models/receipt_customer.dart' show ReceiptCustomer;
 export 'models/manual_receipt.dart' show ManualReceipt, manualReceiptReasons, manualReceiptErrorCodes, isManualReceiptErrorCode;
 export 'models/kasseneck_receipt.dart' show migrateStoredReceiptJson, storedLayoutJson;
 // Nachdruck als Belegduplikat kennzeichnen (Erlass BMF-AV Nr. 2/2026, Abschnitt 4.5.6).
@@ -806,6 +808,13 @@ class KasseneckApi {
   /// Text mit 1 bis 120 Zeichen (`String.length`), geht unveraendert hinaus;
   /// leer, nur Leerraum oder laenger wirft vor dem Senden, nie gekuerzt. Ohne
   /// Angabe bleibt der Aufruf wie bisher.
+  ///
+  /// [customerId]: der gewaehlte Kunde (`RegisterReceiptClient.searchMyCustomers`,
+  /// `InvoiceClient.searchCustomers`). Der Server liest ihn, friert ihn am Beleg
+  /// ein ([KasseneckReceipt.customer]) und druckt, was die Rechnung braucht; nie
+  /// zusammen mit [customerDetails]. Gibt es ihn nicht mehr, endet der Aufruf mit
+  /// `customer_not_found`, ohne eine Belegnummer zu verbrauchen. [printCustomer]:
+  /// steht er auf dem Beleg? Ohne Angabe gilt die am Kunden gemerkte Wahl.
   Future<KasseneckReceipt?> sellReceipt({
     required List<KeckPaymentInput> payments,
     List<KasseneckItem>? items,
@@ -818,8 +827,12 @@ class KasseneckApi {
     String? idempotencyKey,
     bool? autoDeposits,
     bool? onPremises,
+    String? customerId,
+    bool? printCustomer,
   }) async {
     return _createReceipt(
+      customerId: customerId,
+      printCustomer: printCustomer,
       autoDeposits: autoDeposits,
       onPremises: onPremises,
       receiptType: ReceiptType.standard,
@@ -864,6 +877,8 @@ class KasseneckApi {
     String? idempotencyKey,
     bool? autoDeposits,
     bool? onPremises,
+    String? customerId,
+    bool? printCustomer,
   }) async {
 
     // Gutscheinzeilen setzt nur der Server; vor jeder anderen Positionspruefung.
@@ -952,6 +967,11 @@ class KasseneckApi {
     if (customerDetails != null) {
       params['customerDetails'] = customerDetails.join('\n');
     }
+    final kundenFehler = kundeAmVerkaufFehler(
+        customerId: customerId, printCustomer: printCustomer, mitZeilen: customerDetails != null);
+    if (kundenFehler != null) throw _belegEingabe(kundenFehler);
+    if (customerId != null) params['customerId'] = customerId;
+    if (printCustomer != null) params['printCustomer'] = printCustomer;
     if (legalMessage != null) {
       params['legalMessage'] = legalMessage.join('\n');
     }

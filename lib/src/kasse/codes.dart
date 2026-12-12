@@ -1,5 +1,5 @@
 /// Fehler der Kassen-Aufrufe um den Verkauf herum (Einstellungen, Logo,
-/// Artikel, Drucker, Trinkgeld-Empfänger, Lager, Inventur zaehlen,
+/// Artikel, Drucker, Trinkgeld-Empfänger, Kunden, Lager, Inventur zaehlen,
 /// Kartenleser) auswerten:
 /// am `code`, nie am Text.
 /// Zwilling von `pos/errors.ts` im JS-Paket. Belege, Storno und Belegmail
@@ -57,6 +57,8 @@ const List<String> posErrorCodes = [
   'count_already_booked',
   'count_already_voided',
   'count_not_found',
+  'customer_not_found',
+  'customers_disabled',
   'deposit_follows_item',
   'deposit_not_enabled',
   'deposit_return_not_offered',
@@ -100,6 +102,7 @@ const List<String> posErrorCodes = [
   'not_a_person_login',
   'not_found',
   'not_permitted',
+  'note_not_found',
   'note_required',
   'password_change_required',
   'position_not_found',
@@ -139,6 +142,7 @@ const List<String> posErrorCodes = [
   'user_disabled',
   'user_verification_failed',
   'validation',
+  'vat_lookup_limit',
   'route_missing',
 ];
 

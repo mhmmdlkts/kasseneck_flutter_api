@@ -99,6 +99,7 @@ import 'beleg_ausgaben.dart';
 import 'belegmail.dart';
 import '../receipt/codes.dart' show receiptOutputEntryErrorCodes, receiptOutputErrorCodes;
 import '../receipt/idempotenz.dart';
+import 'kunden.dart';
 import 'lager.dart';
 import 'pfand.dart' show ReturnCode, returnCodeNutzlast;
 import 'schicht.dart';
@@ -495,6 +496,12 @@ class RegisterReceiptClient {
   /// verzehrt (`true`) oder mitgenommen (`false`); ohne Angabe gilt die Vorgabe
   /// der Kasse. Eine Zeile `deposit` mit `articleId` wirft vor dem Senden
   /// (`invalid_deposit`): Pfandzeilen setzt der Server aus dem Artikel.
+  ///
+  /// [customerId]: der gewaehlte Kunde ([searchMyCustomers]); der Server friert
+  /// ihn am Beleg ein ([KasseneckReceipt.customer]) und druckt, was die Rechnung
+  /// braucht. Nie zusammen mit [customerLines]. Gibt es ihn nicht mehr:
+  /// `customer_not_found`, keine Belegnummer verbraucht. [printCustomer]: steht er
+  /// auf dem Beleg? Ohne Angabe die am Kunden gemerkte Wahl.
   Future<KasseneckReceipt> sell({
     required List<KasseneckItem> items,
     required List<KeckPaymentInput> payments,
@@ -508,6 +515,8 @@ class RegisterReceiptClient {
     String? idempotencyKey,
     bool? autoDeposits,
     bool? onPremises,
+    String? customerId,
+    bool? printCustomer,
   }) async {
     const name = Aufrufe.createReceipt;
     final gutscheine = vouchers ?? const <KeckVoucher>[];
@@ -543,6 +552,9 @@ class RegisterReceiptClient {
     if (drawerId != null) _ladeKennung(name, drawerId);
     final schluesselFehler = idempotencyKey == null ? null : belegSchluesselFehler(idempotencyKey);
     if (schluesselFehler != null) throw KasseneckValidationError(name, schluesselFehler, 'request');
+    final kundenFehler = kundeAmVerkaufFehler(
+        customerId: customerId, printCustomer: printCustomer, mitZeilen: customerLines != null && customerLines.isNotEmpty);
+    if (kundenFehler != null) throw KasseneckValidationError(name, kundenFehler, 'request');
 
     // Ein Servertext, der einen Code wiederholt, wird geschwaerzt (wie bei checkVoucher).
     final geheim = voucherSecrets(gutscheine);
@@ -557,6 +569,8 @@ class RegisterReceiptClient {
           'payments': [for (final z in payments) z.toJson()],
           if (tipCents != null && tipCents > 0) 'tip': tipKeptByEmployee ? {'cents': tipCents, 'keptByEmployee': true} : tipCents,
           if (customerLines != null && customerLines.isNotEmpty) 'customerDetails': customerLines.join('\n'),
+          'customerId': ?customerId,
+          'printCustomer': ?printCustomer,
           if (legalNotices != null && legalNotices.isNotEmpty) 'legalMessage': legalNotices.join('\n'),
           'drawerId': ?drawerId,
           'manualReceipt': ?manualReceipt?.toJson(),
@@ -1246,6 +1260,89 @@ class RegisterReceiptClient {
     pruefeSchluessel(name, p);
     stornoPruefen(name, p);
     return zaehlungMitPosition(name, await transport.call(name, params: p));
+  }
+
+  // ---- Kunden an der Kasse (seit 11.44) --------------------------------------
+  //
+  // Zwilling von `pos/kunden.ts` im JS-Paket (1.53.0), gleiche Namen; Modelle,
+  // Zeilen am Beleg und Hinweis stehen in `kunden.dart`. Braucht den Schalter
+  // `customers` (`posCustomersEnabled`), sonst `customers_disabled`, und ein
+  // Kassen-Benutzer das Recht zum Kassieren (`not_permitted`).
+
+  /// Kunden suchen (`searchMyCustomers`): Name, Telefon oder UID, auch
+  /// Wortanfaenge, zuletzt gewaehlte zuerst; ohne [query] die zuletzt
+  /// gewaehlten. Hoechstens 20 Treffer.
+  Future<List<PosCustomer>> searchMyCustomers({String? query}) async {
+    const name = Aufrufe.searchMyCustomers;
+    return liste(name, await transport.call(name, params: {'query': ?query}), 'customers',
+        (ort, e) => kundeLesen(ort.name, ort.pfad, e));
+  }
+
+  /// Kunde anlegen (ohne [customerId], Pflicht: `type` und `name`) oder nur die
+  /// genannten Felder aendern. Ein Feldfehler kommt als `validation` mit Feldern
+  /// wie `customer.vatId` (`posFieldErrors`).
+  ///
+  /// [idempotencyKey] beim Anlegen: eine Kennung je geoeffnetem Formular (1 bis
+  /// 120 Zeichen), gleich bei jedem neuen Versuch. Nach einem unklaren Ausgang
+  /// (`isOutcomeUnknown`) trifft sie denselben Kunden (mit der neueren Eingabe)
+  /// statt einen zweiten anzulegen; ohne Schluessel erst suchen.
+  Future<PosCustomer> saveMyCustomer({
+    String? customerId,
+    required PosCustomerInput customer,
+    String? idempotencyKey,
+  }) async {
+    const name = Aufrufe.saveMyCustomer;
+    if (customerId != null) kennung(name, 'customerId', customerId);
+    kundenSchluesselPruefen(name, idempotencyKey);
+    final daten = await transport.call(name, params: {
+      'customerId': ?customerId,
+      'customer': customer.toJson(),
+      'idempotencyKey': ?idempotencyKey,
+    });
+    return kundeLesen(name, 'customer', daten['customer']);
+  }
+
+  /// Notizen eines Kunden (`listMyCustomerNotes`), neueste zuerst.
+  Future<List<CustomerNote>> listMyCustomerNotes({required String customerId}) async {
+    const name = Aufrufe.listMyCustomerNotes;
+    kennung(name, 'customerId', customerId);
+    return liste(name, await transport.call(name, params: {'customerId': customerId}), 'notes',
+        (ort, e) => kundenNotizLesen(ort.name, ort.pfad, e));
+  }
+
+  /// Notiz schreiben (`addMyCustomerNote`), 1 bis [customerNoteMax] Zeichen; der
+  /// Tag kommt vom Server. [idempotencyKey]: eine Kennung je Notiz, gleich bei
+  /// jedem neuen Versuch, dann gibt es die Notiz nur einmal.
+  Future<CustomerNote> addMyCustomerNote({
+    required String customerId,
+    required String text,
+    String? idempotencyKey,
+  }) async {
+    const name = Aufrufe.addMyCustomerNote;
+    kennung(name, 'customerId', customerId);
+    kundenNotizPruefen(name, text);
+    kundenSchluesselPruefen(name, idempotencyKey);
+    final daten = await transport
+        .call(name, params: {'customerId': customerId, 'text': text, 'idempotencyKey': ?idempotencyKey});
+    return kundenNotizLesen(name, 'note', daten['note']);
+  }
+
+  /// Notiz loeschen (`deleteMyCustomerNote`, nur wenn [CustomerNote.deletable]);
+  /// liefert die Notiz, die jetzt die letzte ist, oder `null`.
+  Future<CustomerLastNote?> deleteMyCustomerNote({required String customerId, required String noteId}) async {
+    const name = Aufrufe.deleteMyCustomerNote;
+    kennung(name, 'customerId', customerId);
+    kennung(name, 'noteId', noteId);
+    final daten = await transport.call(name, params: {'customerId': customerId, 'noteId': noteId});
+    return CustomerLastNote.fromJson(daten['lastNote']);
+  }
+
+  /// Firmenname und Anschrift zu einer UID (`lookupMyCustomerVatId`, VIES).
+  /// Falsche Form: `validation`; zu oft am Tag: `vat_lookup_limit`.
+  Future<CustomerVatLookup> lookupMyCustomerVatId({required String vatId}) async {
+    const name = Aufrufe.lookupMyCustomerVatId;
+    kennung(name, 'vatId', vatId);
+    return uidFundLesen(name, vatId, await transport.call(name, params: {'vatId': vatId}));
   }
 
   // ---- Wareneingang (Lieferungen, seit 11.38) --------------------------------

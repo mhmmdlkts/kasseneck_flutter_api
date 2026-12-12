@@ -36,7 +36,7 @@ const String kPublicBaseUrl = 'https://api.kasseneck.at/v3';
 const String kPosBaseUrl = 'https://kasse.kasseneck.at/api/v3';
 
 /// Version dieses Pakets, wie in `pubspec.yaml` (ein Test haelt beide gleich).
-const String kPackageVersion = '11.43.0';
+const String kPackageVersion = '11.44.0';
 
 const String _versionKopf = 'Kasseneck-Api-Version';
 const String _clientKopf = 'Kasseneck-Client';
@@ -81,6 +81,7 @@ const Set<String> _kasseneckHosts = {'api.kasseneck.at', 'kasse.kasseneck.at'};
 /// `kasse/texte.dart`, und der Satz dort spricht vom Vorgang, nicht vom Beleg.
 const Set<String> unknownOutcomeCalls = {
   'activateCashregister',
+  'addMyCustomerNote',
   'addVariant',
   'cancelCardReaderPayment',
   'cancelInvoice',
@@ -105,6 +106,7 @@ const Set<String> unknownOutcomeCalls = {
   'createVariantGroup',
   'createWebhook',
   'deactivateArticle',
+  'deleteMyCustomerNote',
   'deletePartnerWebhook',
   'deleteWebhook',
   'disconnectCardAccount',
@@ -147,6 +149,7 @@ const Set<String> unknownOutcomeCalls = {
   'revokeCustomerMandate',
   'rotatePartnerWebhookSecret',
   'rotateWebhookSecret',
+  'saveMyCustomer',
   'sendPartnerCustomerFonLink',
   'sendPartnerWebhookTest',
   'sendReceiptEmail',

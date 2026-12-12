@@ -33,9 +33,10 @@ void main() {
   });
 
   test('Einstellung tipKeptByDefault: optional, Standard aus, nur ein Wahrheitswert', () {
-    // Seit 1.37.0 dazu die Karten-Vorbelegung und der Not-Aus Selbst-Auszahlen, seit 1.52.0 printerSuggestionOff.
+    // Seit 1.37.0 dazu die Karten-Vorbelegung und der Not-Aus Selbst-Auszahlen, seit 1.52.0 printerSuggestionOff,
+    // seit 1.53.0 customers.
     expect(posBusinessOptionalFields,
-        ['tipKeptByDefault', 'customDiscountAllowed', 'tipCardKeptByDefault', 'tipSelfPayout', 'printerSuggestionOff']);
+        ['tipKeptByDefault', 'customDiscountAllowed', 'tipCardKeptByDefault', 'tipSelfPayout', 'printerSuggestionOff', 'customers']);
     const standard = PosBusinessSettings();
     expect(standard.toJson().containsKey('tipKeptByDefault'), isFalse);
     expect(posTipKeptByDefault(standard), isFalse);

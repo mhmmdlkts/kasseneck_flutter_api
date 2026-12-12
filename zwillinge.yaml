@@ -11,7 +11,7 @@
 # Nachziehen: npm_version hochsetzen, `tool/zwillinge.sh ziehen`, `flutter test`.
 # Der Testlauf sagt dann genau, was fehlt.
 #
-npm_version: 1.52.0
+npm_version: 1.53.0
 
 # Alle benannten Abweichungen stehen in dieser Datei, in zwei Abschnitten und
 # unter derselben Strenge (test/zwillinge_liste.dart liest beide gleich):
@@ -29,6 +29,12 @@ npm_version: 1.52.0
 # `registerPerms.<recht>`, `device.<feld>`. Die alten Namen (aufrufe.*,
 # enums.druckerArt.*, tastenAktionen.*, geraet.*) übersetzt renames-1.0.json.
 #
+# Stand 1.53.0: Kunden an der Kasse (Backend-Spec 2026-12-12-kasse-kunden). Die sechs Aufrufe
+# searchMyCustomers, saveMyCustomer, listMyCustomerNotes, addMyCustomerNote, deleteMyCustomerNote und
+# lookupMyCustomerVatId stehen in calls.pos (85), gedeckt durch RegisterReceiptClient, ohne Eintrag
+# hier. `customers` in posBusinessOptionalFields, vier Codes in posErrorCodes, drei in
+# receiptErrorCodes; neue Datei customer-on-receipt-cases.json (Zeilen am Beleg und Hinweis ueber
+# 400 Euro, geprueft in test/kunden_test.dart). Gezogen aus der Registry.
 # Stand 1.52.0: Ware ausbuchen (Backend-Spec 2026-12-11-ware-ausbuchen-design). listStockLosses und
 # getStockLossReport stehen in calls.public (123), gedeckt durch InventoryClient (listStockLosses,
 # iterateStockLosses, getStockLossReport, downloadStockLossReport), ohne Eintrag hier.

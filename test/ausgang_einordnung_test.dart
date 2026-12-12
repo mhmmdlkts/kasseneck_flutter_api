@@ -97,6 +97,7 @@ const Set<String> _lesen = {
   'listMyArticles',
   'listMyCashregisters',
   'listMyInboundDeliveries',
+  'listMyCustomerNotes',
   'listMyInboundDeliveryCounts',
   // Gelernte Leergut-Codes: liest nur.
   'listMyLeergutCodes',
@@ -122,7 +123,10 @@ const Set<String> _lesen = {
   'listWebhookDeliveries',
   'listWebhooks',
   'lookupArticleByCode',
+  // UID nachschlagen: liest nur (die Abfrage zaehlt, gebucht wird nichts).
+  'lookupMyCustomerVatId',
   'searchCustomers',
+  'searchMyCustomers',
 };
 
 /// Legen etwas an, das ohne die verlorene Antwort niemand erreicht und das
