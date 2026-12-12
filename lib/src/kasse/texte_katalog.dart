@@ -1,12 +1,12 @@
 // ERZEUGT aus test/fixtures/vertrag/pos-texts.json
-// (@kreiseck/kasseneck-api 1.50.0). Nicht von Hand aendern;
+// (@kreiseck/kasseneck-api 1.51.0). Nicht von Hand aendern;
 // neu erzeugen: dart run tool/texte_erzeugen.dart
 // dart format off
 
 part of 'texte.dart';
 
 /// Version des Vertrags, aus dem dieser Katalog erzeugt ist.
-const String posTextsVersion = '1.50.0';
+const String posTextsVersion = '1.51.0';
 
 /// Was die Kasse selbst sagt: ein Satz je Schluessel (`bereich.name`), gleich wie im Web.
 const Map<String, PosText> posMessages = {
@@ -334,6 +334,10 @@ const Map<String, PosText> posMessages = {
   'connect.printer_not_responding': PosText('Der Drucker antwortet nicht – Strom, Netzwerk und IP prüfen.', only: [PosSurface.web]),
   'connect.not_paired': PosText('Diese Kasse ist mit Kasseneck Connect nicht gekoppelt – in den Einstellungen „Koppeln“ drücken.', only: [PosSurface.web]),
   'connect.printer_unknown': PosText('Diesen Drucker kennt Kasseneck Connect nicht (mehr) – bitte neu suchen.', only: [PosSurface.web]),
+  'connect.raw_unsupported': PosText('Der Windows-Treiber dieses Druckers nimmt keine Bon-Daten an. Bitte den Treiber des Herstellers installieren oder „Generic / Text Only“ wählen.', only: [PosSurface.web]),
+  'connect.system_printer_offline': PosText('Der Drucker ist in Windows offline oder angehalten. USB-Kabel und Strom prüfen, dann die Windows-Druckerwarteschlange fortsetzen.', only: [PosSurface.web]),
+  'connect.system_printer_offline_mac': PosText('Der Drucker ist am Mac offline oder angehalten. USB-Kabel und Strom prüfen, dann in den Systemeinstellungen unter „Drucker & Scanner“ die Warteschlange fortsetzen.', only: [PosSurface.web]),
+  'connect.system_printer_gone': PosText('Diesen Drucker gibt es in Windows nicht mehr – bitte neu wählen.', only: [PosSurface.web]),
   'connect.origin_not_allowed': PosText('Kasseneck Connect nimmt von dieser Adresse nichts an (Ursprung nicht freigegeben).', only: [PosSurface.web]),
   'connect.not_installed': PosText('Kasseneck Connect nicht gefunden – bitte installieren.', only: [PosSurface.web]),
   'connect.local_network_blocked': PosText('Der Browser sperrt den Zugang zu Kasseneck Connect. Freigeben: Schloss neben der Adresse (installierte App: Menü ⋮ → App-Info) → Website-Einstellungen → „Lokales Netzwerk“ → „Zulassen“.', only: [PosSurface.web]),
@@ -1175,6 +1179,17 @@ const Map<String, PosText> posLabels = {
   'devices.searching': PosText('Sucht …'),
   'devices.yes': PosText('ja'),
   'devices.no': PosText('nein'),
+  'devices.system_printer': PosText('am PC', only: [PosSurface.web]),
+  'devices.system_printer_mac': PosText('am Mac', only: [PosSurface.web]),
+  'devices.system_printer_usb': PosText('am PC · USB', only: [PosSurface.web]),
+  'devices.system_printer_usb_mac': PosText('am Mac · USB', only: [PosSurface.web]),
+  'devices.system_printers_more': PosText('Weitere Drucker am PC', only: [PosSurface.web]),
+  'devices.system_printers_more_mac': PosText('Weitere Drucker am Mac', only: [PosSurface.web]),
+  'devices.system_printers_hint': PosText('Nur Bondrucker wählen – ein Bürodrucker druckt sonst Zeichensalat.', only: [PosSurface.web]),
+  'devices.system_printers_none': PosText('Kein Drucker am PC gefunden. Ist der Drucker eingeschaltet und sein Windows-Treiber installiert?', only: [PosSurface.web]),
+  'devices.system_printers_none_mac': PosText('Kein Drucker am Mac gefunden. Ist der Drucker eingeschaltet und unter „Drucker & Scanner“ hinzugefügt?', only: [PosSurface.web]),
+  'devices.system_printers_update': PosText('USB-Drucker am Computer gehen ab Kasseneck Connect 1.6.0 – bitte Connect aktualisieren.', only: [PosSurface.web]),
+  'devices.system_queue': PosText('Warteschlange', only: [PosSurface.web]),
   'terminal.change_in_panel': PosText('Im Panel ändern'),
   'connect.pair': PosText('Koppeln', only: [PosSurface.web]),
   'connect.unpair': PosText('Entkoppeln', only: [PosSurface.web]),
@@ -1190,6 +1205,7 @@ const Map<String, PosText> posLabels = {
   'printer.bluetooth_title': PosText('Bluetooth-Drucker'),
   'printer.print_qr': PosText('QR-Code drucken'),
   'printer.old_way_title': PosText('Bisheriger Druckweg'),
+  'printer.usb_via_connect': PosText('USB-Drucker am Computer gehen jetzt über Kasseneck Connect.', only: [PosSurface.web]),
   'printer.cut_title': PosText('Papier abschneiden'),
   'printer.bon_texts_title': PosText('Bon-Texte'),
   'printer.test_page_print': PosText('Testseite drucken'),
