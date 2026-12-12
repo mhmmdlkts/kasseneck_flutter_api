@@ -11,15 +11,24 @@
 /// Reihenfolge: Ueberschrift, Leerzeile, Zahl (zentriert, doppelt gross,
 /// fett), Leerzeile, Pruefzeile mit den Umlauten, Modell (wenn bekannt), auf
 /// Wunsch die Pruefzeile-Linie ueber die volle Breite mit ihrem Hinweis,
-/// Schnitt. Die Pruefzeile steht in der Code-Tabelle des Druckers
-/// (`codePage`): druckt sie falsch, passt die Tabelle nicht.
+/// Schnitt.
+///
+/// Nur die Pruefzeile steht in der Code-Tabelle des Druckers (`codePage`):
+/// druckt sie falsch, passt die Tabelle nicht. Alles andere (Ueberschrift,
+/// Modell, Hinweis) geht vorher durch
+/// `printableText(text, codeTable: CodeTableId.replacement)` und ist danach
+/// ASCII, je Zeichen ein Byte: „Kasseneck - Drucker verbinden“, „waehlen“. So
+/// bleibt der Bon auch auf einem Drucker mit anderer echter Tabelle lesbar,
+/// und npm und Dart brechen dieselben Zeilen um. Am Bildschirm der Kasse
+/// bleibt der Katalogtext unveraendert.
 ///
 /// Bildschirm und Papier zeigen dasselbe Blatt: [printerCheckSheet] liefert
 /// es im Zeilenmodell des Beleg-Blatts, [printerCheckSheetBytes] druckt genau
 /// diese Zeilen.
 ///
 /// Gemeinsamer Prueffall mit dem npm-Paket:
-/// `expected/printer-check-sheet.{mm58,mm80}.hex` und `.lines.json`.
+/// `expected/printer-check-sheet.{mm80,mm58,mm58-umbruch,mm58-pc437}.hex` und
+/// `.lines.json`.
 library;
 
 import 'dart:math' show Random;
@@ -31,6 +40,7 @@ import '../../models/receipt_sheet.dart';
 import '../kasse/texte.dart' show labelText, messageText;
 import 'code_tables.dart';
 import 'escpos/escpos.dart';
+import 'printable.dart' show printableText;
 
 /// Die Pruefzeile: dieselben Zeichen wie die Vorlage des Zeichensatz-Testblatts.
 const String _pruefzeile = 'Ä Ö Ü ä ö ü ß €';
@@ -38,10 +48,40 @@ const String _pruefzeile = 'Ä Ö Ü ä ö ü ß €';
 const int _minZahl = 10;
 const int _maxZahl = 99;
 
+/// Hoechstens so viele Zeichen des Modells kommen auf den Bon (wie die
+/// Einstellung `printerModel`).
+const int _modellMax = 64;
+
+/// Die Zahl muss zweistellig sein: sie wird abgetippt und verglichen.
+void _pruefeZahl(int number) {
+  if (number < _minZahl || number > _maxZahl) {
+    throw RangeError.range(number, _minZahl, _maxZahl, 'number', 'Die Pruefzahl muss von $_minZahl bis $_maxZahl gehen');
+  }
+}
+
+final RegExp _steuerzeichen = RegExp(r'[\x00-\x1f\x7f]');
+final RegExp _randLeerzeichen = RegExp(r'^ +| +$');
+
+/// Nur Leerzeichen an den Raendern weg (nicht `trim()`: npm und Dart sollen
+/// gleich kuerzen).
+String _ohneRandLeerzeichen(String text) => text.replaceAll(_randLeerzeichen, '');
+
+/// Das Modell, wie es auf den Bon kommt: Steuerzeichen werden Leerzeichen
+/// (ein `ESC p` im Namen oeffnete sonst die Lade), dann hoechstens 64 Zeichen.
+String _modellZeile(String? model) {
+  if (model == null) return '';
+  final ohneSteuerzeichen = _ohneRandLeerzeichen(model.replaceAll(_steuerzeichen, ' '));
+  return _ohneRandLeerzeichen(String.fromCharCodes(ohneSteuerzeichen.runes.take(_modellMax)));
+}
+
+/// Text ausser der Pruefzeile: ASCII, je Zeichen ein Byte, in jeder Tabelle gleich.
+String _druckbar(String text) => printableText(text, codeTable: CodeTableId.replacement);
+
 /// Ein Block mit der Ausrichtung, in der ihn der Drucker setzt.
 typedef _Eintrag = ({SheetLine block, PosAlign align});
 
 List<_Eintrag> _eintraege({required int number, required KeckPaperSize paperSize, required String? model, required bool checkLine}) {
+  _pruefeZahl(number);
   final breite = paperSize.defaultCharCount;
   _Eintrag zeile(String text, PosAlign align, {bool bold = false, int? doubleSizeLead}) {
     final rest = breite > text.length ? breite - text.length : 0;
@@ -57,8 +97,10 @@ List<_Eintrag> _eintraege({required int number, required KeckPaperSize paperSize
     );
   }
 
+  // Erst druckbar machen, dann umbrechen: der Umbruch zaehlt dann die Zeichen,
+  // die auch gedruckt werden.
   List<_Eintrag> mehrere(String text, PosAlign align, {bool bold = false}) =>
-      [for (final t in wrapWords(text, breite)) zeile(t, align, bold: bold)];
+      [for (final t in wrapWords(_druckbar(text), breite)) zeile(t, align, bold: bold)];
 
   final liste = <_Eintrag>[
     ...mehrere(labelText('printer.check_title'), PosAlign.center, bold: true),
@@ -68,7 +110,7 @@ List<_Eintrag> _eintraege({required int number, required KeckPaperSize paperSize
     zeile('', PosAlign.left),
     zeile(_pruefzeile, PosAlign.center),
   ];
-  final modell = model?.trim() ?? '';
+  final modell = _modellZeile(model);
   if (modell.isNotEmpty) liste.addAll(mehrere(modell, PosAlign.center));
   if (checkLine) {
     liste.add(zeile('|${'-' * (breite - 2)}|', PosAlign.left));
@@ -78,9 +120,15 @@ List<_Eintrag> _eintraege({required int number, required KeckPaperSize paperSize
 }
 
 /// Der Pruefbon im Zeilenmodell des Beleg-Blatts -- dieselben Zeilen wie am
-/// Papier. [number] ist die zweistellige Pruefzahl, [model] das Modell des
-/// Druckers (`null` laesst die Zeile weg), [checkLine] die Linie ueber die
-/// volle Breite. [codePage] aendert das Blatt nicht, nur die Bytes.
+/// Papier. [number] ist die Pruefzahl von 10 bis 99 (sonst `RangeError`),
+/// [model] das Modell des Druckers (`null` oder leer laesst die Zeile weg;
+/// Steuerzeichen 0x00-0x1F und 0x7F werden Leerzeichen, gedruckt werden
+/// hoechstens 64 Zeichen), [checkLine] die Linie ueber die volle Breite.
+///
+/// [codePage] ist Pflicht und aendert das Blatt nicht, nur die Bytes. Die
+/// Geraete-Einstellung `codePage` (`PosCodePage`, Drahtwerte `CP1252`/`CP437`)
+/// fuehrt [codeTableFromSetting] her: `cp1252` -> [CodeTableId.wpc1252],
+/// `cp437` -> [CodeTableId.pc437], wie npm `'CP1252'`/`'CP437'` abbildet.
 ///
 /// Anders als npm (ein Objekt `input` mit denselben Feldern) sind es benannte
 /// Parameter, der uebliche Weg in Dart; das Papier ist [KeckPaperSize] statt
@@ -135,12 +183,16 @@ Uint8List printerCheckSheetBytes({
 /// Die naechste Pruefzahl: gleichverteilt von 10 bis 99, nie die vom vorigen
 /// Versuch (sonst taeuscht ein alter Bon im Schacht). Ist [previous] keine
 /// Zahl von 10 bis 99, wird nichts ausgenommen. [random] liefert Werte in
-/// [0, 1) und ist fuer Tests austauschbar.
+/// [0, 1) und ist fuer Tests austauschbar; Werte darunter oder darueber
+/// werden auf diesen Bereich geklemmt (unter 0 die kleinste, ab 1 die
+/// groesste Zahl), ein nicht endlicher Wert (`nan`, `infinity`) wirft
+/// `RangeError`.
 int nextPrinterCheckNumber(int? previous, {double Function()? random}) {
   final ausnahme = previous != null && previous >= _minZahl && previous <= _maxZahl ? previous : null;
   final anzahl = _maxZahl - _minZahl + 1 - (ausnahme == null ? 0 : 1);
   final wert = (random ?? Random().nextDouble)();
-  final index = (wert * anzahl).floor().clamp(0, anzahl - 1);
+  if (!wert.isFinite) throw RangeError.value(wert, 'random', 'random muss eine endliche Zahl liefern');
+  final index = (wert.clamp(0.0, 1.0) * anzahl).floor().clamp(0, anzahl - 1);
   final n = _minZahl + index;
   return ausnahme != null && n >= ausnahme ? n + 1 : n;
 }
