@@ -155,9 +155,10 @@ void main() {
   });
 
   test('Zeichensatz: ausser ESC t n und der Pruefzeile sind die Bytes in jeder Tabelle gleich und ASCII', () {
-    for (final name in ['mm80', 'mm58-umbruch', 'mm58-pc437']) {
+    const sonderzeichen = 'Café Señor Øre – „Küche“ € § ° ™ 😀';
+    for (final (name, modell) in [('mm80', null), ('mm58-umbruch', null), ('mm58-pc437', null), ('mm80', sonderzeichen)]) {
       String ohne(CodeTable t) {
-        final b = flach(bytes(wie(name, codePage: t.id)));
+        final b = flach(bytes(wie(name, codePage: t.id, model: modell)));
         final zeile = flach(encodeForCodeTable(pruefzeile, t.id));
         expect(b.split(zeile).length, 2, reason: 'Pruefzeile genau einmal in ${t.id.name}');
         final escT = '1b74${t.escT.toRadixString(16).padLeft(2, '0')}';
@@ -169,7 +170,7 @@ void main() {
         expect(ohne(t), vorbild, reason: '$name ${t.id.name}');
       }
       // Jede Zeile ausser der Pruefzeile ist druckbares ASCII.
-      for (final zeile in texte(fall(name))) {
+      for (final zeile in texte(wie(name, model: modell))) {
         if (zeile != pruefzeile) expect(zeile, matches(RegExp(r'^[\x20-\x7e]*$')), reason: zeile);
       }
     }
@@ -213,7 +214,31 @@ void main() {
     expect(texte(wie('mm58', model: '\x1b\x07\r\n\t')), [ueberschrift, '', '47', '', pruefzeile]);
   });
 
+  test('Modell: ganz ASCII, „Café“ druckt auf jeder Tabelle dieselben Bytes', () {
+    expect(texte(wie('mm58', model: 'Café')).sublist(5), ['Caf?']);
+    expect(texte(wie('mm80', model: 'Café Señor Øre – „Küche“ € § ° ™ 😀')).sublist(5, 6), [
+      'Caf? Se?or ?re - "Kueche" EUR Par. Grad TM',
+    ]);
+    String ohneEscT(CodeTable t) {
+      final b = flach(bytes(wie('mm58', model: 'Café', codePage: t.id)));
+      return b
+          .replaceFirst(flach(encodeForCodeTable(pruefzeile, t.id)), '<pruefzeile>')
+          .split('1b74${t.escT.toRadixString(16).padLeft(2, '0')}')
+          .join('<esc t>');
+    }
+
+    for (final t in codeTables) {
+      final b = ohneEscT(t);
+      expect(b, ohneEscT(codeTables.first), reason: t.id.name);
+      expect(b, contains('4361663f0a'), reason: 'Caf? in ${t.id.name}');
+    }
+  });
+
   test('Modell: auf 64 Zeichen gekappt, Bindestriche brechen wie im npm-Zwilling', () {
+    // Gekappt wird nach dem Druckbarmachen: 64 mal ß sind 128 Zeichen ss, auf dem Papier stehen 64.
+    final ss = texte(wie('mm80', model: 'ß' * 64));
+    expect(ss.sublist(5, ss.length - 2), ['s' * 48, 's' * 16]);
+    expect(ss.sublist(5, ss.length - 2).join().length, lessThanOrEqualTo(64));
     expect(texte(wie('mm80', model: 'X' * 70)).sublist(5, 7), ['X' * 48, 'X' * 16]);
     expect(texte(wie('mm58', model: 'X' * 70)).sublist(5), ['X' * 32, 'X' * 32]);
     expect(texte(wie('mm58', model: '  ${'Y' * 64}Z  ')).sublist(5), ['Y' * 32, 'Y' * 32]);

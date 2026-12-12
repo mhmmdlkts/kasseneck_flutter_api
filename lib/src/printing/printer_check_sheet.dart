@@ -14,13 +14,14 @@
 /// Schnitt.
 ///
 /// Nur die Pruefzeile steht in der Code-Tabelle des Druckers (`codePage`):
-/// druckt sie falsch, passt die Tabelle nicht. Alles andere (Ueberschrift,
-/// Modell, Hinweis) geht vorher durch
-/// `printableText(text, codeTable: CodeTableId.replacement)` und ist danach
-/// ASCII, je Zeichen ein Byte: „Kasseneck - Drucker verbinden“, „waehlen“. So
-/// bleibt der Bon auch auf einem Drucker mit anderer echter Tabelle lesbar,
-/// und npm und Dart brechen dieselben Zeilen um. Am Bildschirm der Kasse
-/// bleibt der Katalogtext unveraendert.
+/// druckt sie falsch, passt die Tabelle nicht. Ueberschrift, Hinweis und
+/// Modell gehen als ASCII hinaus, je Zeichen ein Byte: alle drei gehen vorher
+/// durch `printableText(text, codeTable: CodeTableId.replacement)`
+/// („Kasseneck - Drucker verbinden“, „waehlen“), das Modell wird danach ganz
+/// auf ASCII gefaltet (jedes Zeichen ueber 0x7E wird `?`). So bleibt der Bon
+/// auch auf einem Drucker mit anderer echter Tabelle lesbar, und npm und Dart
+/// brechen dieselben Zeilen um. Am Bildschirm der Kasse bleibt der Katalogtext
+/// unveraendert.
 ///
 /// Bildschirm und Papier zeigen dasselbe Blatt: [printerCheckSheet] liefert
 /// es im Zeilenmodell des Beleg-Blatts, [printerCheckSheetBytes] druckt genau
@@ -48,8 +49,8 @@ const String _pruefzeile = 'Ä Ö Ü ä ö ü ß €';
 const int _minZahl = 10;
 const int _maxZahl = 99;
 
-/// Hoechstens so viele Zeichen des Modells kommen auf den Bon (wie die
-/// Einstellung `printerModel`).
+/// Hoechstens so viele Zeichen des Modells kommen auf den Bon, gezaehlt nach
+/// dem Druckbarmachen.
 const int _modellMax = 64;
 
 /// Die Zahl muss zweistellig sein: sie wird abgetippt und verglichen.
@@ -60,22 +61,26 @@ void _pruefeZahl(int number) {
 }
 
 final RegExp _steuerzeichen = RegExp(r'[\x00-\x1f\x7f]');
+final RegExp _ueberAscii = RegExp(r'[^\x00-\x7e]', unicode: true);
 final RegExp _randLeerzeichen = RegExp(r'^ +| +$');
 
 /// Nur Leerzeichen an den Raendern weg (nicht `trim()`: npm und Dart sollen
 /// gleich kuerzen).
 String _ohneRandLeerzeichen(String text) => text.replaceAll(_randLeerzeichen, '');
 
+/// Ueberschrift, Hinweis und Modell: ohne Zeichen, die nur einzelne Tabellen kennen.
+String _druckbar(String text) => printableText(text, codeTable: CodeTableId.replacement);
+
 /// Das Modell, wie es auf den Bon kommt: Steuerzeichen werden Leerzeichen
-/// (ein `ESC p` im Namen oeffnete sonst die Lade), dann hoechstens 64 Zeichen.
+/// (ein `ESC p` im Namen oeffnete sonst die Lade), dann druckbar, dann ganz
+/// ASCII (was danach noch ueber 0x7E liegt, etwa „é“, wird `?`: sonst stuende
+/// es je Tabelle als anderes Byte da), zuletzt hoechstens 64 Zeichen.
 String _modellZeile(String? model) {
   if (model == null) return '';
-  final ohneSteuerzeichen = _ohneRandLeerzeichen(model.replaceAll(_steuerzeichen, ' '));
-  return _ohneRandLeerzeichen(String.fromCharCodes(ohneSteuerzeichen.runes.take(_modellMax)));
+  final ascii = _druckbar(model.replaceAll(_steuerzeichen, ' ')).replaceAll(_ueberAscii, '?');
+  final gekuerzt = _ohneRandLeerzeichen(ascii);
+  return _ohneRandLeerzeichen(gekuerzt.length > _modellMax ? gekuerzt.substring(0, _modellMax) : gekuerzt);
 }
-
-/// Text ausser der Pruefzeile: ASCII, je Zeichen ein Byte, in jeder Tabelle gleich.
-String _druckbar(String text) => printableText(text, codeTable: CodeTableId.replacement);
 
 /// Ein Block mit der Ausrichtung, in der ihn der Drucker setzt.
 typedef _Eintrag = ({SheetLine block, PosAlign align});
@@ -99,8 +104,9 @@ List<_Eintrag> _eintraege({required int number, required KeckPaperSize paperSize
 
   // Erst druckbar machen, dann umbrechen: der Umbruch zaehlt dann die Zeichen,
   // die auch gedruckt werden.
-  List<_Eintrag> mehrere(String text, PosAlign align, {bool bold = false}) =>
-      [for (final t in wrapWords(_druckbar(text), breite)) zeile(t, align, bold: bold)];
+  List<_Eintrag> umbrochen(String text, PosAlign align, {bool bold = false}) =>
+      [for (final t in wrapWords(text, breite)) zeile(t, align, bold: bold)];
+  List<_Eintrag> mehrere(String text, PosAlign align, {bool bold = false}) => umbrochen(_druckbar(text), align, bold: bold);
 
   final liste = <_Eintrag>[
     ...mehrere(labelText('printer.check_title'), PosAlign.center, bold: true),
@@ -111,7 +117,7 @@ List<_Eintrag> _eintraege({required int number, required KeckPaperSize paperSize
     zeile(_pruefzeile, PosAlign.center),
   ];
   final modell = _modellZeile(model);
-  if (modell.isNotEmpty) liste.addAll(mehrere(modell, PosAlign.center));
+  if (modell.isNotEmpty) liste.addAll(umbrochen(modell, PosAlign.center));
   if (checkLine) {
     liste.add(zeile('|${'-' * (breite - 2)}|', PosAlign.left));
     liste.addAll(mehrere(messageText('print.test_ruler_hint'), PosAlign.center));
@@ -122,8 +128,9 @@ List<_Eintrag> _eintraege({required int number, required KeckPaperSize paperSize
 /// Der Pruefbon im Zeilenmodell des Beleg-Blatts -- dieselben Zeilen wie am
 /// Papier. [number] ist die Pruefzahl von 10 bis 99 (sonst `RangeError`),
 /// [model] das Modell des Druckers (`null` oder leer laesst die Zeile weg;
-/// Steuerzeichen 0x00-0x1F und 0x7F werden Leerzeichen, gedruckt werden
-/// hoechstens 64 Zeichen), [checkLine] die Linie ueber die volle Breite.
+/// Steuerzeichen 0x00-0x1F und 0x7F werden Leerzeichen, dann druckbar und
+/// ganz ASCII, „Café“ -> „Caf?“; gedruckt werden hoechstens 64 Zeichen),
+/// [checkLine] die Linie ueber die volle Breite.
 ///
 /// [codePage] ist Pflicht und aendert das Blatt nicht, nur die Bytes. Die
 /// Geraete-Einstellung `codePage` (`PosCodePage`, Drahtwerte `CP1252`/`CP437`)
