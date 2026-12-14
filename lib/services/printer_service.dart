@@ -557,6 +557,18 @@ class CustomPrintJob {
   }
 }
 
+/// Bluetooth-Dienste, die nie ein Druckkanal sind, auch wenn man dort schreiben
+/// kann: Geraetename (1800), Bluetooth-Verwaltung (1801), Geraeteinfo (180A),
+/// Ladestand (180F), Tastatur (1812), Firmware-Update (FE59).
+///
+/// Gemessen: ein Bondrucker zeigt unter Android den Geraetenamen 2A00 als
+/// erstes beschreibbares Merkmal und bestaetigt jedes Paket. Der Bon galt als
+/// gesendet, Papier kam keines. iOS blendet 1800 und 1801 aus. 18F0 gehoert
+/// nicht hierher, das ist bei vielen Druckern der Druckdienst.
+final Set<Guid> _neverPrintServices = {
+  for (final id in const ['1800', '1801', '180a', '180f', '1812', 'fe59']) Guid(id),
+};
+
 /// Schreibt einen fertigen Byte-Strom an ein konkretes [device] — die
 /// geraeteverifizierte Sendelogik (MTU-Aushandlung, Discover, Chunking,
 /// Flow-Control/Pacing) an einer Stelle.
@@ -566,6 +578,9 @@ class CustomPrintJob {
 /// auch die transport-basierte [BluetoothTransport] dieselbe, in der Praxis
 /// bewaehrte Logik nutzen — verhaltensgleich, nur unabhaengig vom globalen
 /// [KeckPrinterService._devicePrinter].
+///
+/// Gedruckt wird ueber das erste beschreibbare Merkmal in der Reihenfolge des
+/// Geraets, ausser es gehoert zu einem Dienst aus [_neverPrintServices].
 ///
 /// Wirft, wenn kein schreibbares Charakteristikum gefunden wird.
 Future<void> writeToBluetoothDevice(BluetoothDevice device, List<int> data) async {
@@ -581,6 +596,7 @@ Future<void> writeToBluetoothDevice(BluetoothDevice device, List<int> data) asyn
   final List<BluetoothService> services = await device.discoverServices();
 
   for (final service in services) {
+    if (_neverPrintServices.contains(service.serviceUuid)) continue;
     for (final characteristic in service.characteristics) {
       final bool canWrite = characteristic.properties.write;
       final bool canWriteNoResp = characteristic.properties.writeWithoutResponse;

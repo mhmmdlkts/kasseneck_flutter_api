@@ -1,3 +1,11 @@
+## 11.45.1 (2026-12-14)
+
+**Bluetooth printing never writes to standard services.** Reason: the bytes went to the first writable characteristic of the device. Some receipt printers expose the writable device name (`2A00`) on Android before their print channel and acknowledge every packet there, so the receipt counted as sent and no paper came out. iOS does not expose that service to apps.
+
+- `KeckPrinterService.printReceiptBluetooth`, `printLayoutBluetooth` and `printBytesBluetooth`, the custom print calls over Bluetooth and `KeckPrinter.bluetooth` / `BluetoothTransport` skip the services `1800` (device name), `1801` (attribute management), `180A` (device information), `180F` (battery), `1812` (keyboard) and `FE59` (firmware update). Otherwise the order of the device stays, so a printer that prints today keeps its channel.
+- If a device has nothing else to write to, printing now fails with the existing error instead of reporting success.
+- No new or changed public names, and the bytes of every receipt are unchanged.
+
 ## 11.45.0 (2026-12-12)
 
 Texts for "Drucker findet sich", twin of npm 1.54.0 (backend spec 2026-12-11-drucker-findet-sich-design). Reason: the POS finds a receipt printer on its own, proposes it, and only keeps it after the cashier has typed the number from a check receipt; both surfaces need the same words. Additive; both surfaces (no `only`), nothing existing changes.
