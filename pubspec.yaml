@@ -1,6 +1,6 @@
 name: kasseneck_api
 description: "Austrian fiscal cash register (RKSV, Registrierkasse) for Flutter: signed receipts, cancellations, hobex and Stripe card payments, ESC/POS receipt printing."
-version: 11.45.0
+version: 11.45.1
 homepage: https://kasseneck.at/api-doku
 repository: https://github.com/mhmmdlkts/kasseneck_flutter_api
 issue_tracker: https://github.com/mhmmdlkts/kasseneck_flutter_api/issues
@@ -29,6 +29,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_blue_plus_platform_interface: ^9.0.0 # nur fuer den Bluetooth-Drucktest (ersetzt die Funkseite); nicht Teil der veroeffentlichten Abhaengigkeiten
   fake_async: ^1.3.3 # nur für die Warte- und Zeitlimit-Tests (DEP-Nachschau, Kartenzahlung, Monatsbericht der Abgänge)
   image: ^4.8.0
   yaml: ^3.1.2 # nur für die Zwillingsprüfung; nicht Teil der veröffentlichten Abhängigkeiten
