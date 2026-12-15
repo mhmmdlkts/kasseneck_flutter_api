@@ -71,7 +71,7 @@ library paths. Upgrading from 9.x is one breaking step; see
 
 ```yaml
 dependencies:
-  kasseneck_api: ^11.45.1
+  kasseneck_api: ^11.46.0
 ```
 
 ```bash
@@ -528,6 +528,47 @@ on a zero receipt, an item without a VAT rate, ...), `receiptDueCents` throws a
 `zeroReceipt()` issues a zero receipt (*Nullbeleg*). Start, monthly and annual
 receipts are created by the backend.
 
+### Vouchers with the API key
+
+A register of your own that runs with the business's API key can use
+Kasseneck vouchers end to end (since 11.46.0). Kasseneck issues the code,
+keeps the balance and checks every redemption; the voucher types are set up
+in the customer area, the API only reads them.
+
+```dart
+void printLabel(String code) {/* to the label printer, then drop it */}
+
+final vouchers = await kasseneck.listVoucherTypes(); // no cashregister token needed
+final type = vouchers.types.firstOrNull;
+if (vouchers.typeSale && type != null) {
+  final sold = await kasseneck.sellReceiptWithVouchers(
+    vouchers: [KeckVoucher(action: VoucherAction.sell, type: type.kind, typeId: type.id, amountCents: 5000)],
+    payments: [KeckPaymentInput(method: KeckPaymentMethod.cash, amountCents: 5000)],
+    idempotencyKey: 'order-4711',
+  );
+  for (final v in sold.issuedVouchers) {
+    printLabel(v.code); // the code comes once
+  }
+}
+final check = await kasseneck.checkVoucher('KRNB-7Q4M-XW3Y'); // status, balance, validity
+```
+
+- `listVoucherTypes()` returns `PosVoucherSettings`, read like the register
+  settings: `types` is what can be sold now, `returnType` the type for refunds
+  as a voucher. Nothing to sell is not an error. A missing block throws
+  `KasseneckValidationError` (`kind: response`), never an empty result.
+- `sellReceiptWithVouchers(...)` takes the parameters of `sellReceipt` and
+  returns the receipt plus `issuedVouchers` with the plain codes. The code is
+  like cash: print it, then drop it; do not store or log it, and do not
+  persist the result as a whole. It never sits on the receipt.
+- `checkVoucher(code)` and `reprintVoucherLabel(id)` are the same as at the
+  register (`RegisterReceiptClient`): the check character is verified before
+  sending, the code never appears in an error. Both need the cashregister
+  token; every reprint is logged for the business.
+- **Answer lost?** Send the same sale with the same `idempotencyKey` again: the
+  receipt comes back with `replayed` and without codes. Take `voucherId` from
+  the receipt's vouchers and get the code with `reprintVoucherLabel`.
+
 ## Cancellations (Storno)
 
 A cancellation (*Storno*) is a **new signed receipt** that reverses an existing
@@ -826,6 +867,17 @@ An unknown value, a per-line choice without `items` or for an index not in
 The choice only affects lines with an article; `returnDispositionLabels` maps
 each value to its label (`labelText(returnDispositionLabels['restock']!)` is
 "Zurück ins Lager"). Without a choice the request is the same as before.
+
+**Refund as a voucher.** `cancelReceipt(refundAs: 'voucher', idempotencyKey: ...)`
+gives the customer a new multi-purpose voucher of the return type
+(`PosVoucherSettings.returnType`) instead of money, also for a partial
+cancellation; with the API key since 11.46.0, at the register for a user who
+may sell vouchers. No `payments`, the key is required, the reason must be
+`customer_cancelled` or `other`. The plain code comes once in
+`CancelReceiptResult.issuedVouchers`; a repeat with the same key returns the
+same cancellation with `replayed` and `reprintRequired` instead of the code,
+which then comes from `reprintVoucherLabel`. Without a return type the server
+answers `refund_as_voucher_no_type`.
 
 ## Sending a receipt by email
 

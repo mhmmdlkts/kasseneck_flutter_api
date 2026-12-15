@@ -44,6 +44,7 @@ abstract final class Aufrufe {
   static const listBrands = 'listBrands';
   static const recordInvoicePayment = 'recordInvoicePayment';
   static const listDepositTypes = 'listDepositTypes';
+  static const listVoucherTypes = 'listVoucherTypes';
   static const listInvoices = 'listInvoices';
   static const listMyArticleGroups = 'listMyArticleGroups';
   static const listMyArticles = 'listMyArticles';
@@ -246,6 +247,7 @@ abstract final class Aufrufe {
     listBrands,
     recordInvoicePayment,
     listDepositTypes,
+    listVoucherTypes,
     listInvoices,
     listMyArticleGroups,
     listMyArticles,

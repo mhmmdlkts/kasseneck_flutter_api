@@ -72,3 +72,22 @@ Map<String, Object> tipChoicePayload(String name, {bool? refundTip, String? tipR
   }
   return {'refundTip': ?refundTip, 'tipRefundSource': ?tipRefundSource};
 }
+
+/// Rueckgabe als Gutschein (npm 1.25.0, mit API-Schluessel seit npm 1.55.0):
+/// nur `voucher`, nie mit Zahlungen, immer mit Schluessel (1 bis 120 Zeichen).
+/// Wirft vor dem Senden; ohne [refundAs] und [idempotencyKey] passiert nichts.
+/// Gilt fuer Kassenweg und Fassade gleich.
+void refundAsPruefen(String name, {String? refundAs, String? idempotencyKey, required bool mitZahlungen}) {
+  if (refundAs != null) {
+    if (refundAs != 'voucher') throw KasseneckValidationError(name, 'refundAs: erlaubt ist nur voucher (oder weglassen)', 'request');
+    if (mitZahlungen) {
+      throw KasseneckValidationError(name, 'refundAs und payments gehen nicht zusammen: die Rueckzahlung baut der Server', 'request');
+    }
+  }
+  if (refundAs != null || idempotencyKey != null) {
+    final k = idempotencyKey;
+    if (k == null || k.trim().isEmpty || k.length > 120) {
+      throw KasseneckValidationError(name, 'idempotencyKey muss ein Text mit 1 bis 120 Zeichen sein (Pflicht mit refundAs)', 'request');
+    }
+  }
+}

@@ -12,6 +12,7 @@ library;
 import 'package:kreiseck_validator/kreiseck_validator.dart' show Valid, VoucherCode;
 
 import '../../enums/voucher_type.dart';
+import '../../models/kasseneck_receipt.dart' show KasseneckReceipt;
 import '../../models/keck_voucher.dart';
 import '../aufrufe.dart';
 import '../receipt/due.dart' show VoucherDueType;
@@ -574,6 +575,98 @@ class PosVoucherReturnType {
   Map<String, dynamic> toJson() => {'typeId': typeId, 'typeName': typeName};
 }
 
+/// Ein verkaufter Gutschein in der Antwort von `createReceipt`
+/// (`data.issuedVouchers[]`, npm `IssuedVoucher`): der Klartext-Code [code]
+/// kommt nur in dieser einen Antwort, fuer das Etikett. Nie speichern, nie
+/// protokollieren, nach dem Druck verwerfen; am Beleg steht er nie.
+/// Nachsichtig gelesen: der Beleg ist schon signiert. Ein Eintrag ohne [id]
+/// oder ohne [code] faellt weg ([fromJson] gibt `null`), ein schiefes
+/// Nebenfeld wird `null`.
+class IssuedVoucher {
+  const IssuedVoucher({
+    required this.id,
+    required this.code,
+    this.type,
+    this.index,
+    this.codeSuffix,
+    this.faceValueCents,
+    this.quantity,
+    this.articleName,
+    this.typeId,
+    this.typeName,
+    this.validity,
+  });
+
+  final String id;
+
+  /// Klartext-Code; nie protokollieren, nie in eine Fehlermeldung.
+  final String code;
+
+  /// Art am Draht (`multi_purpose`, `single_purpose`, `service` ...).
+  final String? type;
+
+  /// Stelle des Verkaufswunschs in `vouchers` der Anfrage.
+  final int? index;
+  final String? codeSuffix;
+  final int? faceValueCents;
+
+  /// Nur bei Leistungsgutscheinen: Stueckzahl und Name des Artikels.
+  final int? quantity;
+  final String? articleName;
+
+  /// Verkauf ueber eine Sorte: ihre Kennung und ihr Name.
+  final String? typeId;
+  final String? typeName;
+  final VoucherValidity? validity;
+
+  static IssuedVoucher? fromJson(Object? json) {
+    if (json is! Map) return null;
+    String? text(Object? w) => w is String && w.isNotEmpty ? w : null;
+    int? zahl(Object? w) => w is int ? w : null;
+    final id = text(json['id']);
+    final code = json['code'] is String && (json['code'] as String).trim().isNotEmpty ? json['code'] as String : null;
+    if (id == null || code == null) return null;
+    VoucherValidity? gueltigkeit;
+    try {
+      gueltigkeit = json['validity'] == null ? null : _gueltigkeit('createReceipt', json['validity']);
+    } on KasseneckValidationError {
+      gueltigkeit = null;
+    }
+    return IssuedVoucher(
+      id: id,
+      code: code,
+      type: text(json['type']),
+      index: zahl(json['index']),
+      codeSuffix: text(json['codeSuffix']),
+      faceValueCents: zahl(json['faceValueCents']),
+      quantity: zahl(json['quantity']),
+      articleName: text(json['articleName']),
+      typeId: text(json['typeId']),
+      typeName: text(json['typeName']),
+      validity: gueltigkeit,
+    );
+  }
+
+  /// Die lesbaren Eintraege von `data.issuedVouchers`; keine Liste, keine Eintraege.
+  static List<IssuedVoucher> listFromJson(Object? json) => [
+        if (json is List)
+          for (final g in json) ?IssuedVoucher.fromJson(g),
+      ];
+}
+
+/// Ergebnis von `KasseneckApi.sellReceiptWithVouchers`: der signierte Beleg und
+/// die Klartext-Codes der verkauften Gutscheine aus derselben Antwort.
+/// [issuedVouchers] ist leer, wenn nichts ausgegeben wurde oder bei einer
+/// Wiederholung mit demselben Schluessel (dann kommt der Code ueber den
+/// Nachdruck). Das Ergebnis nicht als Ganzes speichern oder protokollieren:
+/// es traegt die Codes.
+class ReceiptWithVouchers {
+  const ReceiptWithVouchers({required this.receipt, this.issuedVouchers = const []});
+
+  final KasseneckReceipt receipt;
+  final List<IssuedVoucher> issuedVouchers;
+}
+
 /// Gutschein aus einer Rueckgabe in der Antwort von `cancelReceipt`
 /// (`data.issuedVouchers[]`, npm `ReturnIssuedVoucher`). Beim ersten Mal mit
 /// Klartext-Code [code]; bei einer Wiederholung mit demselben
@@ -773,7 +866,17 @@ class PosVoucherSettings {
 /// [KasseneckApiError] mit dem Code des Servers (`voucher_not_found`,
 /// `too_many_voucher_checks`, `not_permitted` …). Gesendet wird die
 /// Normalform; kein Text dieses Aufrufs nennt den Code.
-Future<VoucherCheck> checkVoucher(RegisterTransport transport, String code) async {
+Future<VoucherCheck> checkVoucher(RegisterTransport transport, String code) =>
+    gutscheinPruefen((n, p) => transport.call(n, params: p), code);
+
+/// Ein Aufruf, der nach der Huelle das `data`-Objekt liefert: der Kassenweg
+/// (`RegisterTransport.call`) oder die Fassade mit API-Schluessel. Paketintern
+/// (in `pos.dart` verborgen): Pruefen und Nachdruck haben so einen Kern und
+/// zwei Transporte, nie eine zweite Fassung.
+typedef GutscheinRufen = Future<Map<String, dynamic>> Function(String name, Map<String, dynamic> params);
+
+/// Kern von [checkVoucher] fuer beide Wege; paketintern.
+Future<VoucherCheck> gutscheinPruefen(GutscheinRufen rufen, String code) async {
   const name = Aufrufe.checkVoucher;
   final geprueft = VoucherCode.validate(code);
   // Der Code steht bewusst nicht in der Meldung.
@@ -782,7 +885,7 @@ Future<VoucherCheck> checkVoucher(RegisterTransport transport, String code) asyn
   final geheim = [normal, VoucherCode.format(normal)];
   final Map<String, dynamic> daten;
   try {
-    daten = await transport.call(name, params: {'code': normal});
+    daten = await rufen(name, {'code': normal});
   } on KasseneckApiError catch (fehler) {
     // Ein Servertext, der den Code wiederholt, wird geschwaerzt; Code und
     // Daten bleiben, damit die Kasse am Code entscheidet.
@@ -798,10 +901,15 @@ Future<VoucherCheck> checkVoucher(RegisterTransport transport, String code) asyn
 /// den Speicher bis zum Druck. Aufrufer duerfen ihn nicht protokollieren,
 /// speichern oder in Meldungen nennen; Lesefehler dieser Antwort nennen ihn
 /// nie.
-Future<String> reprintVoucherLabel(RegisterTransport transport, String id) async {
+Future<String> reprintVoucherLabel(RegisterTransport transport, String id) =>
+    gutscheinNachdruck((n, p) => transport.call(n, params: p), id);
+
+/// Kern von [reprintVoucherLabel] fuer beide Wege; paketintern. Liest nur den
+/// Code: `voucher` und `label` der Antwort zu lesen waere spaeter additiv.
+Future<String> gutscheinNachdruck(GutscheinRufen rufen, String id) async {
   const name = Aufrufe.reprintVoucherLabel;
   if (id.trim().isEmpty) throw const KasseneckValidationError(name, 'id fehlt', 'request');
-  final daten = await transport.call(name, params: {'id': id});
+  final daten = await rufen(name, {'id': id});
   final code = daten['code'];
   if (code is! String || code.isEmpty) throw const KasseneckValidationError(name, 'Antwort: data.code fehlt', 'response');
   return code;

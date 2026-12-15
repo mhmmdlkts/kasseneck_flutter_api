@@ -89,6 +89,8 @@ const Set<String> _lesen = {
   'listBrands',
   // Pfandarten des Betriebs: liest nur.
   'listDepositTypes',
+  // Gutschein-Sorten des Betriebs (npm 1.55.0, CALLS_WITHOUT_EFFECT 'read'): liest nur.
+  'listVoucherTypes',
   'listInboundDeliveries',
   'listInboundDeliveryCounts',
   'listInvoices',
