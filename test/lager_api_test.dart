@@ -162,9 +162,12 @@ void main() {
       expect(start, greaterThan(0));
       expect(inventoryEndpoints.sublist(0, 52), oeffentlich.sublist(start, start + 52));
       expect(inventoryEndpoints, hasLength(54));
-      // Seit 11.43 (Ware ausbuchen): die zwei Lese-Aufrufe stehen im Vertrag am Ende der Liste, hier hinter den Lieferungen.
+      // Seit 11.43 (Ware ausbuchen): die zwei Lese-Aufrufe stehen im Vertrag hinter der EWP-Meldung, hier hinter den
+      // Lieferungen. Seit 11.46 folgen im Vertrag noch die drei Gutschein-Aufrufe mit API-Schluessel.
       expect(inventoryEndpoints.sublist(52), ['listStockLosses', 'getStockLossReport']);
-      expect(inventoryEndpoints.sublist(52), oeffentlich.sublist(oeffentlich.length - 2));
+      final abgaenge = oeffentlich.indexOf('listStockLosses');
+      expect(inventoryEndpoints.sublist(52), oeffentlich.sublist(abgaenge, abgaenge + 2));
+      expect(oeffentlich.sublist(abgaenge + 2), ['listVoucherTypes', 'checkVoucher', 'reprintVoucherLabel']);
       expect(inventoryEndpoints[13], 'listWebhookDeliveries');
       expect(inventoryEndpoints[26], 'listReservations');
       expect(inventoryEndpoints[31], 'addVariant');

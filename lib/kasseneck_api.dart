@@ -26,6 +26,7 @@ import 'models/kasseneck_receipt.dart';
 import 'models/keck_payment.dart';
 import 'src/aufrufe.dart';
 import 'src/kasse/belege.dart' show CancelReceiptResult, CancellationItem;
+import 'src/kasse/gutschein.dart' show IssuedVoucher, PosVoucherSettings, ReceiptWithVouchers, VoucherCheck, gutscheinNachdruck, gutscheinPruefen;
 import 'src/kasse/beleg_ausgaben.dart' show LogReceiptOutputsResult, ReceiptOutputEntry, ausgabenGemeldet, ausgabenNutzlast;
 import 'src/kasse/belegmail.dart' show SendReceiptEmailResult;
 import 'src/kasse/gutschein_wunsch.dart';
@@ -69,6 +70,9 @@ export 'src/v3.dart' show kPublicBaseUrl, kPosBaseUrl;
 // Der Storno mit Bezug (KasseneckApi.stornieren) liefert und nimmt diese Typen
 // -- ohne sie waere er aus diesem Barrel nicht benutzbar.
 export 'src/kasse/belege.dart' show CancelReceiptResult, CancellationItem;
+// Gutscheine mit API-Schluessel (11.46.0): Ergebnisse von listVoucherTypes,
+// checkVoucher, sellReceiptWithVouchers und cancelReceipt (refundAs).
+export 'src/kasse/gutschein.dart' show IssuedVoucher, PosVoucherSettings, PosVoucherType, PosVoucherReturnType, ReceiptWithVouchers, ReturnIssuedVoucher, VoucherCheck, VoucherValidity;
 // DEP-Export fuer die Kassennachschau (KasseneckApi.createDepExport und
 // Verwandte): Export, Befund, Pruefer-Link, Datei und die beiden Ausnahmen
 // des Wartens.
@@ -604,8 +608,12 @@ class KasseneckApi {
     KasseneckReceipt? original,
     bool? refundTip,
     String? tipRefundSource,
+    String? refundAs,
+    String? idempotencyKey,
   }) async {
     const name = Aufrufe.cancelReceipt;
+    // Rueckgabe als Gutschein, mit API-Schluessel seit dem Server vom Dezember 2026.
+    refundAsPruefen(name, refundAs: refundAs, idempotencyKey: idempotencyKey, mitZahlungen: payments != null);
     if (cashregisterId.trim().isEmpty) {
       throw const KasseneckValidationError(name, 'cashregisterId fehlt', 'request');
     }
@@ -657,6 +665,8 @@ class KasseneckApi {
         if (note != null && note.isNotEmpty) 'note': note,
         if (payments != null) 'payments': [for (final z in payments) z.toJson()],
         ...trinkgeld,
+        'refundAs': ?refundAs,
+        'idempotencyKey': ?idempotencyKey,
       },
       deadline: signatureTimeout,
     );
@@ -848,6 +858,91 @@ class KasseneckApi {
     );
   }
 
+  /// Wie [sellReceipt], liefert dazu die Klartext-Codes der verkauften
+  /// Gutscheine ([ReceiptWithVouchers.issuedVouchers]) aus derselben Antwort:
+  /// gleiche Parameter, gleicher Kern, gleiche Pruefungen. [sellReceipt]
+  /// bleibt, wie es ist; der Code liegt nie am Beleg, denn ein Beleg wird
+  /// gespeichert und gedruckt, ein Code nicht.
+  ///
+  /// Die Codes kommen nur beim ersten Mal: eine Wiederholung mit demselben
+  /// [idempotencyKey] ([KasseneckReceipt.replayed]) traegt keine. Dann die
+  /// `voucherId` am Beleg nehmen und [reprintVoucherLabel] rufen.
+  Future<ReceiptWithVouchers> sellReceiptWithVouchers({
+    required List<KeckPaymentInput> payments,
+    List<KasseneckItem>? items,
+    List<KeckVoucher>? vouchers,
+    List<String>? customerDetails,
+    List<String>? legalMessage,
+    String? customProjectId,
+    KeckTip? tip,
+    ManualReceipt? manualReceipt,
+    String? idempotencyKey,
+    bool? autoDeposits,
+    bool? onPremises,
+    String? customerId,
+    bool? printCustomer,
+  }) async {
+    final ergebnis = await _belegAusstellen(
+      customerId: customerId,
+      printCustomer: printCustomer,
+      autoDeposits: autoDeposits,
+      onPremises: onPremises,
+      receiptType: ReceiptType.standard,
+      tip: tip,
+      manualReceipt: manualReceipt,
+      idempotencyKey: idempotencyKey,
+      customerDetails: customerDetails,
+      items: items,
+      vouchers: vouchers,
+      payments: payments,
+      customProjectId: customProjectId,
+      legalMessage: legalMessage,
+    );
+    return ReceiptWithVouchers(
+      receipt: ergebnis.receipt,
+      issuedVouchers: IssuedVoucher.listFromJson(ergebnis.daten['issuedVouchers']),
+    );
+  }
+
+  /// Die Gutschein-Sorten des Betriebs und die Sorte fuer Rueckgaben
+  /// (`listVoucherTypes`, nur /v3), gelesen mit dem API-Schluessel; ohne
+  /// Parameter, ohne Kassen-Token. Eingerichtet werden die Sorten im
+  /// Kundenbereich, hier wird nur gelesen.
+  ///
+  /// Derselbe Leser wie in den Kassen-Einstellungen ([PosVoucherSettings.fromJson]):
+  /// `types` ist, was sich jetzt verkaufen laesst, `returnType` die Sorte fuer
+  /// die Rueckgabe als Gutschein. Nichts zu verkaufen ist kein Fehler
+  /// (`typeSale` aus). Fehlt der Block oder ist er kein Objekt, wirft der
+  /// Aufruf [KasseneckValidationError] (`kind: response`) statt still
+  /// "verkauft nichts" zu melden.
+  Future<PosVoucherSettings> listVoucherTypes() async {
+    const name = Aufrufe.listVoucherTypes;
+    final daten = await _datenRufen(name, const {});
+    final roh = daten['vouchers'];
+    if (roh is! Map) {
+      throw const KasseneckValidationError(name, 'Antwort ohne Gutscheinblock (data.vouchers fehlt oder ist kein Objekt)', 'response');
+    }
+    return PosVoucherSettings.fromJson(roh);
+  }
+
+  /// Gutschein am Code pruefen (`checkVoucher`, /v3, mit API-Schluessel und
+  /// Kassen-Token): derselbe Kern wie am Kassenweg. Das Pruefzeichen wird vor
+  /// dem Senden geprueft, der Code steht in keinem Fehlertext.
+  Future<VoucherCheck> checkVoucher(String code) => gutscheinPruefen(_datenRufen, code);
+
+  /// Klartext-Code eines Gutscheins fuer ein neues Etikett
+  /// (`reprintVoucherLabel`, /v3, mit API-Schluessel und Kassen-Token); jeder
+  /// Nachdruck steht im Protokoll des Betriebs. Der Code gehoert nur bis zum
+  /// Druck in den Speicher.
+  Future<String> reprintVoucherLabel(String id) => gutscheinNachdruck(_datenRufen, id);
+
+  /// Aufruf ohne Wirkung auf Belege: Huelle pruefen, `data` liefern.
+  Future<Map<String, dynamic>> _datenRufen(String name, Map<String, dynamic> params) async {
+    final resJson = await _kasseneckJson(endpoint: name, params: params);
+    if (resJson['status'] != 'success') throw envelopeError(name, resJson);
+    return _daten(name, resJson);
+  }
+
   /// Kombinationen der Gutscheine eines Belegs, wie der Server sie annimmt
   /// (Altform und neue Form); `null`, wenn sie passen. Zwilling von
   /// `checkVoucherCombinationError` im npm-Paket.
@@ -865,6 +960,43 @@ class KasseneckApi {
   /// Beleg ist nicht folgenlos wiederholbar. Ein Storno geht nur ueber
   /// [cancelReceipt] (Bezug, Grund, Restmengen).
   Future<KasseneckReceipt?> _createReceipt({
+    required ReceiptType receiptType,
+    List<KeckPaymentInput>? payments,
+    String? customProjectId,
+    List<KasseneckItem>? items,
+    List<KeckVoucher>? vouchers,
+    List<String>? customerDetails,
+    List<String>? legalMessage,
+    KeckTip? tip,
+    ManualReceipt? manualReceipt,
+    String? idempotencyKey,
+    bool? autoDeposits,
+    bool? onPremises,
+    String? customerId,
+    bool? printCustomer,
+  }) async =>
+      (await _belegAusstellen(
+        receiptType: receiptType,
+        payments: payments,
+        customProjectId: customProjectId,
+        items: items,
+        vouchers: vouchers,
+        customerDetails: customerDetails,
+        legalMessage: legalMessage,
+        tip: tip,
+        manualReceipt: manualReceipt,
+        idempotencyKey: idempotencyKey,
+        autoDeposits: autoDeposits,
+        onPremises: onPremises,
+        customerId: customerId,
+        printCustomer: printCustomer,
+      ))
+          .receipt;
+
+  /// Kern von [_createReceipt]: der gelesene Beleg und das `data`-Objekt der
+  /// Antwort, damit [sellReceiptWithVouchers] die Codes aus derselben Antwort
+  /// liest, ohne einen zweiten Weg fuer den Verkauf.
+  Future<({KasseneckReceipt receipt, Map<String, dynamic> daten})> _belegAusstellen({
     required ReceiptType receiptType,
     List<KeckPaymentInput>? payments,
     String? customProjectId,
@@ -1008,13 +1140,14 @@ class KasseneckApi {
       // beim Einlesen noch schiefgeht, wird `response_unreadable` (Ausgang
       // unklar) mit der Kennung, sofern die Antwort sie trug: nachlesen, nie
       // ein zweiter Verkauf.
+      late final Map<String, dynamic> daten;
       final KasseneckReceipt receipt = readSignedResponse(
         Aufrufe.createReceipt,
-        () => _belegAus(Aufrufe.createReceipt, _daten(Aufrufe.createReceipt, resJson)),
+        () => _belegAus(Aufrufe.createReceipt, daten = _daten(Aufrufe.createReceipt, resJson)),
         receiptId: () => _receiptIdAus(resJson['data']),
       );
       await receipt.init();
-      return receipt;
+      return (receipt: receipt, daten: daten);
     } else {
       // Mit Code und Details: `receipt_outcome_unknown` heisst Ausgang
       // unklar, dann nachlesen statt wiederholen.

@@ -695,18 +695,7 @@ class RegisterReceiptClient {
   }) async {
     const name = Aufrufe.cancelReceipt;
     // Rueckgabe als Gutschein (npm 1.25.0): nur `voucher`, nie mit payments, immer mit Schluessel.
-    if (refundAs != null) {
-      if (refundAs != 'voucher') throw const KasseneckValidationError(name, 'refundAs: erlaubt ist nur voucher (oder weglassen)', 'request');
-      if (payments != null) {
-        throw const KasseneckValidationError(name, 'refundAs und payments gehen nicht zusammen: die Rueckzahlung baut der Server', 'request');
-      }
-    }
-    if (refundAs != null || idempotencyKey != null) {
-      final k = idempotencyKey;
-      if (k == null || k.trim().isEmpty || k.length > 120) {
-        throw const KasseneckValidationError(name, 'idempotencyKey muss ein Text mit 1 bis 120 Zeichen sein (Pflicht mit refundAs)', 'request');
-      }
-    }
+    refundAsPruefen(name, refundAs: refundAs, idempotencyKey: idempotencyKey, mitZahlungen: payments != null);
     if (originalReceiptId.trim().isEmpty) {
       throw const KasseneckValidationError(name, 'originalReceiptId fehlt', 'request');
     }

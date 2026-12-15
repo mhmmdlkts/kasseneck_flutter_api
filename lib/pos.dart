@@ -57,7 +57,7 @@ export 'src/register/pairing.dart' show stockViewOf;
 export 'src/register/pairing.dart' show VoucherPerms, voucherPermsOf;
 // Leergut annehmen (Pfand & Leergut, 1.32.0): das Recht fehlt = erteilt.
 export 'src/register/pairing.dart' show depositReturnOf;
-export 'src/kasse/gutschein.dart';
+export 'src/kasse/gutschein.dart' hide GutscheinRufen, gutscheinPruefen, gutscheinNachdruck;
 export 'enums/voucher_type.dart';
 export 'enums/voucher_action.dart';
 export 'models/keck_voucher.dart';
