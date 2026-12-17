@@ -41,11 +41,18 @@ void main() {
     }
   });
 
-  test('die Marke hat je Papierbreite genau ein Mass', () {
-    expect(brandMarkImage(KeckPaperSize.mm80).width, 352);
-    expect(brandMarkImage(KeckPaperSize.mm80).height, 51);
-    expect(brandMarkImage(KeckPaperSize.mm58).width, 234);
-    expect(brandMarkImage(KeckPaperSize.mm58).height, 34);
+  // Die Marke hat auf jedem Papier dasselbe Punktmass wie die Schrift (Font A
+  // 12 x 24 auf 58 und 80 mm): 234 x 34. Bis 11.46.0 waren es auf 80 mm 352 x 51,
+  // gemessen an der Schrift anderthalbmal so gross wie auf 58 mm.
+  test('die Marke hat auf jedem Papier dasselbe Mass', () {
+    for (final papier in KeckPaperSize.values) {
+      expect(brandMarkImage(papier).width, 234, reason: papier.name);
+      expect(brandMarkImage(papier).height, 34, reason: papier.name);
+    }
+  });
+
+  test('80 mm traegt dieselben Bits wie 58 mm', () {
+    expect(brandMarkRasters[KeckPaperSize.mm80]!.bits, brandMarkRasters[KeckPaperSize.mm58]!.bits);
   });
 
   test('das Raster ist ein Punkt je Byte und traegt Schwarz, aber nicht nur', () {
@@ -101,7 +108,7 @@ void main() {
   // beide Seiten denselben Vertrag bitgenau gleich.
   test('Golden: das erzeugte Raster der echten Marke stimmt mit dem JS-Zwilling ueberein', () {
     String hash(LogoRaster bild) => sha256.convert(bild.dots).toString();
-    expect(hash(brandMarkImage(KeckPaperSize.mm80)), 'ce3a6fb81f86cae93a56870d893c437e07d97bafec16114cf63dfa5368d25e7f');
+    expect(hash(brandMarkImage(KeckPaperSize.mm80)), '7fb8dcf856622eb204e68abab4a66456500ca4cbdaea17bb1592caa499d70210');
     expect(hash(brandMarkImage(KeckPaperSize.mm58)), '7fb8dcf856622eb204e68abab4a66456500ca4cbdaea17bb1592caa499d70210');
   });
 }

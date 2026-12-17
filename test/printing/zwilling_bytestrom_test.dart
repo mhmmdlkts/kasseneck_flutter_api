@@ -74,9 +74,11 @@ void main() {
         'c70419bd79bed9a860f9f506bf72b4954b57050346ab344467f20c27d1edc9c3');
   });
 
+  // Marke auf 80 mm (11.47.0): dasselbe Mass wie auf 58 mm, 234 x 34 statt 352 x 51; nur dieser
+  // Digest ist neu gezogen. Derselbe Wert steht in `test/zwilling-bytestrom.test.ts` (npm 1.56.0).
   test('80 mm mit Marke: Byte fuer Byte wie das npm-Paket', () async {
     expect(await digest(KeckPaperSize.mm80, marke: true),
-        '0e476d59f8ff4995869b4e084d4632040f313d5dfdc6a6254c457e0396e1cd3d');
+        '22f6b74deae08f23010302c9ef65d900870b3e57118a00407fab443e3af7cd14');
   });
 
   // Bon der Schicht mit fetter Spaltenzeile („Bleibt in der Kassenlade“, Wechselgeld 11.2.0):

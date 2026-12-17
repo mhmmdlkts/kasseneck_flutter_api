@@ -1,3 +1,11 @@
+## 11.47.0 (2026-12-17)
+
+Brand mark on 80 mm as large as on 58 mm, twin of npm 1.56.0 (backend spec 2026-12-17-marke-80mm-nachtrag). Reason: the brand mark at the end of the receipt took 61 % of the print width (352 × 51 dots on 80 mm, 234 × 34 on 58 mm), while the text has the same dot size on both papers (font A, 12 × 24). Measured against the text, the mark on 80 mm was one and a half times as large as on 58 mm and looked too big. It now has the same 234 × 34 dots on both papers.
+
+- **Raster:** `brandMarkRasters[KeckPaperSize.mm80]` carries the same width, height and bits as `mm58`, copied from the contract (`marke.json`), not computed here. `brandMarkImage(KeckPaperSize.mm80)` returns 234 × 34.
+- **What changes:** only output on 80 mm with the brand mark (ESC/POS, the receipt sheet's `brandMark` block, and with it `KdLogo` on screen, which sizes itself from the block). 58 mm and everything without the mark stay byte-identical. The twin digest "80 mm mit Marke" is `22f6b74d…`, the same as in npm 1.56.0; the other three stay.
+- **Contract 1.56.0:** pulled from the registry; besides `marke.json` only the 96 `sheet48` files (the `brandMark` block), their checksums in the manifest and the files that carry the package version change. Text catalog regenerated (only the version), code-table layout record from 1.56.0 (lines unchanged).
+
 ## 11.46.0 (2026-12-15)
 
 Vouchers with the API key, twin of npm 1.55.0 (backend spec 2026-12-15-gutscheine-api-schluessel). Reason: a cash register of a business's own that runs with its API key could sell and redeem Kasseneck vouchers, but not read the voucher types, check a code, print a label again, get the codes of a sale or refund a cancellation as a voucher. The server opens these calls under `/v3` (keck#1200). Additive: every existing call, result, golden and text behaves as before.
