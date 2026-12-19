@@ -202,3 +202,45 @@ Future<Map<String, dynamic>> rufeMitDaten(RegisterTransport transport, String na
 /// DEP-Datei): derselbe Client, also auch dieselbe Attrappe im Test.
 /// Paketintern wie [kassenErfolgsHuelle].
 http.Client kassenHttpClient(RegisterTransport transport) => transport._http;
+
+/// Ein Aufruf ohne jede Anmeldung, nur `{params: …}` im Rumpf: der Ausweis
+/// (Kopplungs-Code oder Geraetegeheimnis) steht in den Parametern. Gemeinsam
+/// fuer `RegisterClient` und die Taxi-App. Paketintern.
+Future<Map<String, dynamic>> rufeOhneAnmeldung(
+  http.Client client, {
+  required String basis,
+  required V3Headers kopf,
+  required Duration timeout,
+  required String name,
+  required Map<String, dynamic> params,
+}) async {
+  // Ausserhalb des try: ein nicht serialisierbarer Parameter waere ein
+  // Programmierfehler und keine Netzstoerung.
+  final String rumpf = jsonEncode({'params': params});
+
+  // Zeitlimit getrennt vom Netzfehler: die Anfrage war draussen. Bei
+  // `pairRegisterDevice` heisst das, dass die Kopplung serverseitig
+  // vollzogen und der Code verbraucht sein kann; ein neuer Versuch mit
+  // demselben Code laeuft dann ins Leere. Von der Ursache nur der Typ: hier
+  // fahren PIN und Geraetegeheimnis im Rumpf mit.
+  final antwort = await v3Post(
+    client,
+    functionName: name,
+    basis: basis,
+    name: name,
+    headers: const {'Content-Type': 'application/json'},
+    kasseneck: kopf,
+    body: rumpf,
+    timeout: timeout,
+  );
+
+  final huelle = readEnvelope(name, antwort);
+  if (huelle['status'] == 'success') {
+    // Fehlendes `data` ist erlaubt; ein `data`, das da ist und kein Objekt
+    // ist, ist kaputt und darf nicht als leeres Objekt durchgehen.
+    return envelopeData(name, huelle, antwort.statusCode);
+  }
+  // Alles, was nicht ausdrücklich Erfolg ist, gilt als fachlicher Fehler —
+  // ein unbekannter Statuswert darf nie stillschweigend durchgehen.
+  throw envelopeError(name, huelle);
+}

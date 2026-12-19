@@ -188,6 +188,13 @@ abstract final class Aufrufe {
   static const addMyCustomerNote = 'addMyCustomerNote';
   static const deleteMyCustomerNote = 'deleteMyCustomerNote';
   static const lookupMyCustomerVatId = 'lookupMyCustomerVatId';
+  // Anmeldung der Taxi-App (taxi.dart): nur ueber den Kassenweg; das npm-Paket kennt sie nicht.
+  static const checkTaxiPin = 'checkTaxiPin';
+  static const openTaxiSession = 'openTaxiSession';
+  static const activateTaxiSession = 'activateTaxiSession';
+  static const getTaxiContext = 'getTaxiContext';
+  static const unpairTaxiDevice = 'unpairTaxiDevice';
+  static const reportTaxiDuty = 'reportTaxiDuty';
   // Kartenterminal-Zugang zentral (KasseneckApi, nur /v3 mit api_key).
   static const registerTerminalDevice = 'registerTerminalDevice';
   static const getTerminalAccess = 'getTerminalAccess';
@@ -371,6 +378,12 @@ abstract final class Aufrufe {
     addMyCustomerNote,
     deleteMyCustomerNote,
     lookupMyCustomerVatId,
+    checkTaxiPin,
+    openTaxiSession,
+    activateTaxiSession,
+    getTaxiContext,
+    unpairTaxiDevice,
+    reportTaxiDuty,
     registerTerminalDevice,
     getTerminalAccess,
     claimTerminal,

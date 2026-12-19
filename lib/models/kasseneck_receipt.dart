@@ -25,6 +25,7 @@ import '../src/kasse/rueckgabe.dart';
 import '../enums/receipt_type.dart';
 import '../enums/voucher_action.dart';
 import '../enums/voucher_type.dart';
+import '../src/kasse/belege.dart' show ReceiptOperator;
 import '../src/kasse/pfand.dart' show DepositSharedReturnPoint;
 import '../src/receipt/sumup_cloud.dart' show isSumupCloudWithoutBlock;
 import 'kasseneck_item.dart';
@@ -228,6 +229,11 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
   /// des Originals. `null` an Belegen ohne Kunden.
   ReceiptCustomer? customer;
 
+  /// Wer den Beleg ausgestellt hat (Kassen-Benutzer), vom Server eingefroren;
+  /// ein Storno traegt, wer storniert hat. `null` an Belegen, die mit dem
+  /// API-Schluessel des Betriebs entstanden sind. Steht nicht in der Signatur.
+  ReceiptOperator? operator;
+
   /// Nur am Storno-Beleg: der Grund, Code aus `cancellationReasons` (englisch, wie
   /// unter `/v3`; ein unbekannter kuenftiger Code bleibt roh stehen).
   String? cancellationReason;
@@ -315,6 +321,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
     this.sharedReturnPoint,
     this.invoicePayments,
     this.customer,
+    this.operator,
   });
 
   /// Geschaeftsname fuer den Belegkopf (Zwilling von `kopfGeschaeftsname` im
@@ -424,6 +431,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
       sharedReturnPoint: DepositSharedReturnPoint.fromJson(receipt['sharedReturnPoint']),
       invoicePayments: InvoicePaymentRef.fromJsonList(receipt['invoicePayments']),
       customer: ReceiptCustomer.fromJson(receipt['customer']),
+      operator: ReceiptOperator.fromJson(receipt['operator']),
     );
   }
 
@@ -510,6 +518,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
       'sharedReturnPoint': ?sharedReturnPoint?.toJson(),
       if (invoicePayments != null) 'invoicePayments': [for (final b in invoicePayments!) b.toJson()],
       'customer': ?customer?.toJson(),
+      'operator': ?operator?.toJson(),
     };
   }
 

@@ -1,3 +1,12 @@
+## 11.48.0 (unreleased)
+
+Sign-in of the taxi app (backend spec 2026-12-18-taxi-anmeldung-design, stage 2). Reason: the taxi app signed in with one e-mail account per driver and device; from now on a device is paired once with a code, and drivers change with their PIN on the same cash register. Additive: every existing call, result, golden and text behaves as before.
+
+- **`package:kasseneck_api/taxi.dart`** (new): `TaxiDeviceClient` with the device secret (`checkPin`, `openSession`, `unpair`) and `TaxiSessionClient` with the driver's session (`activate`, `context`, `reportDuty`). Results `TaxiDriver`, `TaxiSession`, `TaxiContext`, `TaxiDuty`; codes in `taxiErrorCodes`. `openSession` only prepares: the previous driver stays signed in until `activate`. None of the calls books anything, so none is in `unknownOutcomeCalls`. PIN and device secret never appear in an error or in `toString`.
+- **`pairRegisterDevice(deviceKind: 'taxi')`**: `PairedRegisterDevice.deviceKind` and `.driverName` (the only driver of the business, otherwise `null`). Without `deviceKind` the request is byte-identical to before.
+- **`KasseneckApi.session(idToken:, sessionId:, cashregisterId:)`**: the same client with the session of a driver instead of API key and cashregister token. Token and session are fetched for every call. Allowed are the calls the server opens for a taxi session (sale, cancellation, zero receipt, single receipt, receipt lists, e-mail, monthly report, first receipt date); every other call throws `KasseneckValidationError` (`kind: request`) before anything is sent.
+- **`KasseneckReceipt.operator`**: who issued the receipt (`ReceiptOperator`, id and name), as frozen by the server; `null` on receipts issued with the API key of the business. Not part of the signature.
+
 ## 11.47.0 (2026-12-17)
 
 Brand mark on 80 mm as large as on 58 mm, twin of npm 1.56.0 (backend spec 2026-12-17-marke-80mm-nachtrag). Reason: the brand mark at the end of the receipt took 61 % of the print width (352 × 51 dots on 80 mm, 234 × 34 on 58 mm), while the text has the same dot size on both papers (font A, 12 × 24). Measured against the text, the mark on 80 mm was one and a half times as large as on 58 mm and looked too big. It now has the same 234 × 34 dots on both papers.

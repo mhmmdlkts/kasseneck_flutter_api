@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
@@ -99,6 +98,9 @@ class PairedRegisterDevice {
     'inherited',
   };
 
+  /// Zusaetzliche Felder, wenn die Taxi-App koppelt (`deviceKind: 'taxi'`).
+  static const Set<String> taxiFields = {'deviceKind', 'driverName'};
+
   const PairedRegisterDevice({
     required this.ownerUid,
     required this.deviceId,
@@ -108,6 +110,8 @@ class PairedRegisterDevice {
     required this.cashregisterLabel,
     this.testEnvironment = false,
     this.inherited,
+    this.deviceKind,
+    this.driverName,
   });
 
   /// Kunde, unter dem das Gerät hängt.
@@ -139,6 +143,14 @@ class PairedRegisterDevice {
   /// kommt als Text durch. Kein Teil des Ausweises: ein aus dem Speicher
   /// gebautes Geraet laesst es weg.
   final String? inherited;
+
+  /// Art des Geraets, wie der Server sie gekoppelt hat; nur bei der Taxi-App
+  /// (`taxi`), sonst `null`.
+  final String? deviceKind;
+
+  /// Taxi-App: Name des Fahrers, fuer den der Code galt; `null` bei einem Code
+  /// ohne Fahrer. Reine Anzeige.
+  final String? driverName;
 }
 
 /// Was eine Kopplung von einem Vorgaenger derselben Kasse uebernehmen kann
@@ -682,7 +694,10 @@ class RegisterClient {
   /// [installationId] ist die Kennung dieser Installation (UUID v4), die die
   /// Kasse einmal erzeugt und ueber eine Neukopplung hinweg behaelt; kein
   /// Geheimnis. Kommt dieselbe Installation an dieselbe Kasse zurueck, uebernimmt
-  /// der Server ihre Einstellungen ([PairedRegisterDevice.inherited]). Die Form
+  /// der Server ihre Einstellungen ([PairedRegisterDevice.inherited]). [deviceKind] nennt eine besondere Art von
+  /// Geraet: die Taxi-App koppelt mit `taxi` und braucht dafuer einen Code aus „Taxi-App“ im Admin; ohne Angabe
+  /// koppelt die normale Kasse, und das Feld geht nicht hinaus. Passt die Art nicht zum Code, antwortet der Server
+  /// `pairing_code_unknown` und verbraucht ihn nicht. Die Form von [installationId]
   /// prueft der Server: eine Kennung, die keine UUID v4 ist, uebergeht er still,
   /// die Kopplung gelingt dann ohne diese Uebernahme. Ohne Angabe geht das Feld
   /// nicht hinaus.
@@ -693,6 +708,7 @@ class RegisterClient {
     RegisterGeo? geo,
     bool takeover = false,
     String? installationId,
+    String? deviceKind,
   }) async {
     const name = Aufrufe.pairRegisterDevice;
     _pflicht(name, 'code', code);
@@ -703,9 +719,12 @@ class RegisterClient {
       if (client != null) 'client': client.toJson(),
       if (geo != null) 'geo': geo.toJson(),
       'installationId': ?installationId,
+      'deviceKind': ?deviceKind,
     });
     // Unlesbares ist null und nie ein Fehler: der Code ist hier schon verbraucht.
     final geerbt = daten['inherited'];
+    final art = daten['deviceKind'];
+    final fahrer = daten['driverName'];
     return PairedRegisterDevice(
       deviceId: _pflichtfeld(name, daten, 'deviceId'),
       deviceSecret: _pflichtfeld(name, daten, 'deviceSecret'),
@@ -715,6 +734,8 @@ class RegisterClient {
       cashregisterLabel: _text(daten['cashregisterLabel']),
       testEnvironment: daten['testEnvironment'] == true,
       inherited: geerbt is String && geerbt.isNotEmpty ? geerbt : null,
+      deviceKind: art is String && art.isNotEmpty ? art : null,
+      driverName: fahrer is String && fahrer.isNotEmpty ? fahrer : null,
     );
   }
 
@@ -1077,37 +1098,8 @@ class RegisterClient {
   }
 
   /// Ein Aufruf ohne jede Anmeldung: nur `{params: …}` im Rumpf.
-  Future<Map<String, dynamic>> _rufen(String name, Map<String, dynamic> params) async {
-    // Ausserhalb des try: ein nicht serialisierbarer Parameter waere ein
-    // Programmierfehler und keine Netzstoerung.
-    final String rumpf = jsonEncode({'params': params});
-
-    // Zeitlimit getrennt vom Netzfehler: die Anfrage war draussen. Bei
-    // `pairRegisterDevice` heisst das, dass die Kopplung serverseitig
-    // vollzogen und der Code verbraucht sein kann; ein neuer Versuch mit
-    // demselben Code laeuft dann ins Leere. Von der Ursache nur der Typ: hier
-    // fahren PIN und Geraetegeheimnis im Rumpf mit.
-    final antwort = await v3Post(
-      _http,
-      functionName: name,
-      basis: _baseUrl,
-      name: name,
-      headers: const {'Content-Type': 'application/json'},
-      kasseneck: _kopf,
-      body: rumpf,
-      timeout: _timeout,
-    );
-
-    final huelle = readEnvelope(name, antwort);
-    if (huelle['status'] == 'success') {
-      // Fehlendes `data` ist erlaubt; ein `data`, das da ist und kein Objekt
-      // ist, ist kaputt und darf nicht als leeres Objekt durchgehen.
-      return envelopeData(name, huelle, antwort.statusCode);
-    }
-    // Alles, was nicht ausdrücklich Erfolg ist, gilt als fachlicher Fehler —
-    // ein unbekannter Statuswert darf nie stillschweigend durchgehen.
-    throw envelopeError(name, huelle);
-  }
+  Future<Map<String, dynamic>> _rufen(String name, Map<String, dynamic> params) =>
+      rufeOhneAnmeldung(_http, basis: _baseUrl, kopf: _kopf, timeout: _timeout, name: name, params: params);
 
   /// Die Sitzungsantwort beider Anmeldewege — ein Vertrag, eine Lesart.
   RegisterUserSession _sitzung(String name, Map<String, dynamic> daten) {

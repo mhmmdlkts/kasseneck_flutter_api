@@ -32,7 +32,7 @@ import 'helpers/oeffentliche_api.dart';
 
 /// Englische Woerter, die in oeffentlichen Namen vorkommen.
 final Set<String> woerter = _liste('''
-  abort abortable aborted above accept accepted account acquirer action actions active add
+  abort abortable aborted above accept accepted account acquirer action actions activate active add
   added address addresses affiliate after agent align all allocation allocations allowed allows always amount
   amounts and applies approval approved april area article articles as ask asks assert
   assign at attempt attempts attention attribute attributes august auth authority authorization authorized auto availability available average background
@@ -40,7 +40,7 @@ final Set<String> woerter = _liste('''
   bits blank block blocked blocks body bold bolt book bookable booking border both
   brand brands breakdown buckets budget build builder bundle business busy by
   byte bytes cache call calls can cancel canceled cancellation cancellations
-  cap capability capture card carried cart cash cashbox cashregister cashregisters catalog
+  cap capability capture card carried cars cart cash cashbox cashregister cashregisters catalog
   categories category cause causes cent center cents certificate change changed changes char
   charge chars charset check checked checker checkout chinese chip chips choices city clarified clarify
   clear cleared client clock clone close cloud code codes color colors column
@@ -57,7 +57,7 @@ final Set<String> woerter = _liste('''
   class dropped endpoint keep median resume
   csv domestic downloaded eco ewp fee foreign impact int master origin producer provisional usage
   dispose disposed disposition dispositions distance distribute divider documented done dots double download
-  draft drawer drawers dry due duplicate duration effect email emoji employee empty enable enabled encode encoded end endpoints
+  draft drawer drawers driver drivers dry due duplicate duration duty effect email emoji employee empty enable enabled encode encoded end endpoints
   enrollment entered entry enums envelope environment error errors euro event events
   everywhere exact exceeded exception expected expired expires expiry extend external
   extra failed failure failures fallback fast fault fax february feed field
@@ -95,13 +95,13 @@ final Set<String> woerter = _liste('''
   reversed right risk rotate row rows rule rules ruleset run safely sale saturation
   save scale scales scan scanned scheme schemes scope scopes screen search seconds
   secret seen select selected selection self sell sellable send sent september sequence serial server
-  service services session sessions set setting settings setup shadow share
+  service services session sessions set setting settings setup several shadow share
   shared sheet short shortcut shortcuts shorten shortfall shortfalls show side sign signature signed
   signing since single site size sizes sizing sleep small software sold sort
   source sources space special split staff stamp standard start started state states
   statement status statuses step steps stock stocktake stop storage store stored street strength
   strengths string style styles subnet subtitle subtotal subtracted succeeded
-  success sum summary supplier supply support supported surface symbol system table tables takeover tap tax technical
+  success sum summary supplier supply support supported surface symbol system table tables takeover tap tax taxi technical
   tendered term terminal terminals test tested text texts thanks theme tile tiles
   time timeout timestamp tip title to today token tolerance tone top total totals touch trade
   tracked tracking training transaction transfer transmitted transport tries turn
@@ -116,7 +116,7 @@ final Set<String> woerter = _liste('''
   allow claim claims closed comment counterpart denominations deviations duplicates entries eur handover
   log long manual matches non opened opening openings optional payout payouts recent recomputed
   reconciliation retained rights role running sales shift suggested take target tips float over without taken
-  balance bucket exempt face manage multi pattern positions promotion purpose redeemable refundable reprint
+  balance bucket exempt face manage manager multi pattern positions promotion purpose redeemable refundable reprint
   suffix taxed up used validity patterns
   fixed rotation template unlimited years
   access breaks chain clean export findings links revocation revoke revoked wait

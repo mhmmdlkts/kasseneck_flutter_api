@@ -111,6 +111,8 @@ const Set<String> _lesen = {
   'listMyStocktakeItems',
   'listMyStocktakes',
   'listMyTipRecipients',
+  // Taxi-App: Stand der Anmeldung, liest nur.
+  'getTaxiContext',
   'listReceipts',
   'listRegisterSessionsForDevice',
   'listRegisterUsersForDevice',
@@ -149,6 +151,13 @@ const Set<String> _wiederholbar = {
   'registerPinLogin',
   'registerUserLogin',
   'renewRegisterSession',
+  // Taxi-App: gebucht wird nichts. openTaxiSession legt eine Anmeldung an, die ohne activate nach zwei Minuten
+  // verfaellt; activateTaxiSession, reportTaxiDuty und unpairTaxiDevice enden beim zweiten Mal im selben Stand.
+  'activateTaxiSession',
+  'checkTaxiPin',
+  'openTaxiSession',
+  'reportTaxiDuty',
+  'unpairTaxiDevice',
   // Liefert denselben Code noch einmal; ein zweiter Aufruf aendert nichts.
   'reprintVoucherLabel',
   // Kartenterminal-Zugang (wie CALLS_WITHOUT_EFFECT in npm 1.28.0): nichts wird
