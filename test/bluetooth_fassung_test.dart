@@ -1,8 +1,7 @@
 // Waechter: `flutter_blue_plus` bleibt auf 1.36.8.
 //
-// 1.36.8 und die Unterpakete unten stehen unter BSD-3; ab 2.0.0 gilt eine
-// andere Lizenz. Ein Wechsel ist eine Entscheidung, kein Nebeneffekt von
-// `flutter pub upgrade`. Die Typen der
+// 1.36.8 und die Unterpakete unten stehen unter BSD-3. Ein Wechsel ist eine
+// Entscheidung, kein Nebeneffekt von `flutter pub upgrade`. Die Typen der
 // Bibliothek gehoeren ausserdem nicht in die oeffentliche Oberflaeche, sonst
 // kostete jeder spaetere Wechsel wieder eine Hauptversion.
 import 'dart:io';
