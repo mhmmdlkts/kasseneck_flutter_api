@@ -1,3 +1,11 @@
+## 12.1.0 (2026-12-19)
+
+Search for receipt printers in the local network. Reason: a register should propose a printer it finds instead of asking for an IP address. Additive: every existing call behaves as before.
+
+- **`discoverNetworkPrinters()`** (`printing.dart`): looks for devices that accept a connection on port 9100 in the networks of this device and returns them sorted by address. It only opens the connection and closes it again: not a single byte is sent, because an office laser printer prints whatever arrives on that port. Whether a hit is a receipt printer is for the caller to find out, after the user has chosen it.
+- `budget` (8 s) limits the whole run and keeps what was found so far; `shouldStop` is asked before every probe and ends the search, for example when a card payment starts (`NetworkPrinterDiscoveryResult.stopped`). The search never throws: without a network, or without the local network permission on iOS, the result is empty.
+- The network helpers of the hobex terminal search moved to a shared file; `discoverHpsTerminals` is unchanged.
+
 ## 12.0.0 (2026-12-19)
 
 Bluetooth library pinned to `flutter_blue_plus` 1.36.8 (BSD-3-Clause, like all of its platform packages), and its types removed from the public interface. Printing does not change: same bytes, same channel choice, same packet size and pauses.
