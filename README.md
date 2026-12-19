@@ -71,7 +71,7 @@ library paths. Upgrading from 9.x is one breaking step; see
 
 ```yaml
 dependencies:
-  kasseneck_api: ^12.0.0
+  kasseneck_api: ^12.1.0
 ```
 
 ```bash
@@ -1317,6 +1317,16 @@ if (printed.qrError != null) {
 }
 await printer.openDrawer();
 await printer.dispose();
+```
+
+To find printers in the local network (it only opens port 9100 and sends nothing;
+the hits can include office printers, so let the user choose):
+
+```dart
+final search = await discoverNetworkPrinters();
+for (final hit in search.found) {
+  print('${hit.host}:${hit.port}');
+}
 ```
 
 QR code garbled or missing? Printers understand different commands:

@@ -73,3 +73,13 @@ export 'enums/qr_print_mode.dart' show QrPrintMode, PosQrModePrint;
 // baut, waehlt hier den Deckel, und `QrMetrics` ist die eine Stelle, an der
 // gerechnet wird, ob ein Symbol samt Ruhezone aufs Papier passt.
 export 'src/printing/qr_groesse.dart' show QrModuleSize, QrSizing, QrMetrics;
+// Netzsuche nach Druckern: nur Verbindungsaufbau, kein gesendetes Byte.
+export 'src/printing/network_printer_discovery.dart'
+    show
+        DiscoveredNetworkPrinter,
+        LocalIpv4,
+        NetworkPrinterDiscoveryResult,
+        PrinterTcpProbe,
+        ScannedHpsSubnet,
+        discoverNetworkPrinters,
+        printerTcpReachable;
