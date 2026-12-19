@@ -1,3 +1,12 @@
+## 12.0.0 (2026-12-19)
+
+Bluetooth library pinned to `flutter_blue_plus` 1.36.8 (BSD-3-Clause, like all of its platform packages), and its types removed from the public interface. Printing does not change: same bytes, same channel choice, same packet size and pauses.
+
+- **Dependency:** `flutter_blue_plus: 1.36.8`, pinned exactly. `test/bluetooth_fassung_test.dart` keeps it there, including the platform packages in the lock file.
+- **Breaking:** an app that uses `flutter_blue_plus` 2.x itself cannot resolve together with this version. Either pin 1.36.8 as well and drop the `license:` argument of `connect()`, or stay on 11.x.
+- **Breaking:** `KasseneckApi.devicePrinter`, `KeckPrinterService.devicePrinter` and `writeToBluetoothDevice` are gone. They carried types of the Bluetooth library in the public interface. Use `initBluetoothPrinter(printerAddress: ...)` with `printReceiptBluetooth` or `KeckPrinterService.printBytesBluetooth`, or `KeckPrinter.bluetooth`; all of them take the address as a string.
+- Apps that only print through the package need no change.
+
 ## 11.47.0 (2026-12-17)
 
 Brand mark on 80 mm as large as on 58 mm, twin of npm 1.56.0 (backend spec 2026-12-17-marke-80mm-nachtrag). Reason: the brand mark at the end of the receipt took 61 % of the print width (352 × 51 dots on 80 mm, 234 × 34 on 58 mm), while the text has the same dot size on both papers (font A, 12 × 24). Measured against the text, the mark on 80 mm was one and a half times as large as on 58 mm and looked too big. It now has the same 234 × 34 dots on both papers.
