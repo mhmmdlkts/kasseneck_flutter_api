@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:http/http.dart' as http;
 import 'package:kasseneck_api/enums/cashbox_status.dart';
 import 'package:kasseneck_api/enums/keck_paper_size.dart';
@@ -1864,8 +1863,6 @@ class KasseneckApi {
     printerAddress = ipAddress;
     return KeckPrinterService.initWifiPrinter(ipAddress, size);
   }
-
-  BluetoothDevice get devicePrinter => KeckPrinterService.devicePrinter;
 
   Future initBluetoothPrinter({KeckPaperSize size = KeckPaperSize.mm58, required String printerAddress}) async {
     return await KeckPrinterService.initBluetoothPrinter(size: size, printerAddress: printerAddress);

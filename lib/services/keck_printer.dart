@@ -7,6 +7,7 @@ import 'package:kasseneck_api/models/print_paper.dart';
 
 import '../enums/keck_paper_size.dart';
 import '../enums/qr_print_mode.dart';
+import '../src/printing/bluetooth_write.dart';
 import '../src/printing/code_tables.dart' show CodeTableId;
 import '../src/printing/qr_groesse.dart';
 import 'printer_service.dart';
@@ -93,7 +94,7 @@ class BluetoothTransport implements PrinterTransport {
         .firstWhere((s) => s == BluetoothAdapterState.on)
         .timeout(timeout);
     final BluetoothDevice device = BluetoothDevice.fromId(address);
-    await device.connect(autoConnect: false, license: License.nonprofit);
+    await device.connect(autoConnect: false);
     _device = device;
     return device;
   }

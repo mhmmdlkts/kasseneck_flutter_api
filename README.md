@@ -71,7 +71,7 @@ library paths. Upgrading from 9.x is one breaking step; see
 
 ```yaml
 dependencies:
-  kasseneck_api: ^11.48.0
+  kasseneck_api: ^12.1.0
 ```
 
 ```bash
@@ -264,7 +264,8 @@ payments, you do not need to write any code:
   Android-only. The package is also used in iOS apps; there the myPOS calls do
   not work. **Web is not supported** (printing and terminal discovery use
   `dart:io` sockets).
-- Bluetooth printing uses `flutter_blue_plus`, i.e. **Bluetooth Low Energy**.
+- Bluetooth printing uses `flutter_blue_plus` 1.36.8 (BSD-3-Clause,
+  pinned), i.e. **Bluetooth Low Energy**.
   Printers that only speak classic Bluetooth (SPP) are not reachable.
 - The hobex HPS client talks HTTP to the terminal in the local network (or to
   `127.0.0.1:8080` when the app runs on the terminal itself).

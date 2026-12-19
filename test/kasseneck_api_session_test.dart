@@ -12,7 +12,7 @@ import 'package:kasseneck_api/models/kasseneck_item.dart';
 import 'helpers/test_receipts.dart';
 
 /// `KasseneckApi.session`: derselbe Client mit der Anmeldung eines Fahrers
-/// statt mit Schluessel und Kassen-Token (Taxi-App, 11.48.0).
+/// statt mit Schluessel und Kassen-Token (Taxi-App, 12.1.0).
 
 const _kopf = {'content-type': 'application/json', 'kasseneck-api-version': 'v3'};
 const _kasse = 'KASSE1';
