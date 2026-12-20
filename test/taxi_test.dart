@@ -212,7 +212,8 @@ void main() {
     final aufrufe = <String, Future<Object?> Function(TaxiSessionClient c, Map<String, dynamic> p)>{
       'activateTaxiSession': (c, p) => c.activate(),
       'getTaxiContext': (c, p) => c.context(),
-      'reportTaxiDuty': (c, p) => c.reportDuty(plate: p['plate'] as String?, app: p['app'] as String?),
+      'reportTaxiDuty': (c, p) => c.reportDuty(
+          plate: p['plate'] as String?, vehicleId: p['vehicleId'] as String?, vehicleName: p['vehicleName'] as String?, app: p['app'] as String?),
       'closeTaxiSession': (c, p) async {
         await c.close();
         return true;

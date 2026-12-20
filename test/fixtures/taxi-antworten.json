@@ -1518,6 +1518,39 @@
      }
     },
     {
+     "case": "success_interchangeable_plate",
+     "method": "POST",
+     "caller": "taxi_driver",
+     "params": {
+      "cashregisterId": "KASSE1",
+      "plate": "SL-5678TX",
+      "vehicleId": "auto_bus",
+      "vehicleName": "Bus",
+      "app": "taxi-app/2.0.0+1"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "success",
+      "message": "",
+      "data": {
+       "driver": {
+        "id": "ru_kellner",
+        "name": "Ben Kellner",
+        "manager": false
+       },
+       "severalDrivers": true,
+       "pinLength": 4,
+       "bookedCars": 2,
+       "activeCars": 1,
+       "platesInUse": []
+      }
+     }
+    },
+    {
      "case": "success_empty",
      "method": "POST",
      "caller": "taxi_driver",
