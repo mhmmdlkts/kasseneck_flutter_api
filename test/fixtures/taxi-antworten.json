@@ -1902,6 +1902,7 @@
          "message": "PIN muss aus genau 4 Ziffern bestehen."
         }
        ],
+       "pinLength": 4,
        "code": "validation"
       },
       "code": "validation"

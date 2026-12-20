@@ -145,7 +145,9 @@ class TaxiDuty {
 }
 
 /// [TaxiDuty.pinLength] aus einer Absage (`pin_required`, `login_failed`):
-/// solange niemand angemeldet ist, kennt die App sie nur von dort.
+/// solange niemand angemeldet ist, kennt die App sie nur von dort. Aus
+/// `validation` von [TaxiSessionClient.changePin]: so viele Stellen braucht die
+/// neue PIN.
 int? taxiPinLength(Object? error) => error is KasseneckApiError ? _pinLaenge(error.details['pinLength']) : null;
 
 int? _pinLaenge(Object? wert) => wert is int && wert > 0 ? wert : null;
@@ -269,9 +271,9 @@ class TaxiSessionClient {
 
   /// Der angemeldete Fahrer aendert seine PIN und bleibt angemeldet.
   /// [current] falsch: `login_failed`. [next] passt nicht zur Regel des
-  /// Betriebs: `validation`. [next] ist vergeben: `pin_not_available`, ohne
-  /// Hinweis, an wen; das zaehlt wie eine falsche PIN, zu oft heisst
-  /// `too_many_attempts`.
+  /// Betriebs: `validation`, die Stellenzahl liest [taxiPinLength]. [next] ist
+  /// vergeben: `pin_not_available`, ohne Hinweis, an wen; das zaehlt wie eine
+  /// falsche PIN, zu oft heisst `too_many_attempts`.
   Future<void> changePin({required String current, required String next}) async {
     const name = Aufrufe.changeTaxiPin;
     for (final (feld, wert) in [('pin', current), ('newPin', next)]) {

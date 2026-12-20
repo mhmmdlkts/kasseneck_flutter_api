@@ -4,7 +4,7 @@ Taxi app: sign out, change the PIN, sign in without confirming (backend spec 202
 
 - **`TaxiSessionClient.close()`**: signs the driver out on this device. The device stays paired and keeps its car; the next sign-in needs a PIN.
 - **`TaxiSessionClient.changePin(current:, next:)`**: the signed-in driver changes their own PIN and stays signed in. A PIN that is already taken answers `pin_not_available` (new in `taxiErrorCodes`), without saying whose it is, and counts as an attempt.
-- **`TaxiDuty.pinLength`** and **`taxiPinLength(error)`**: how many digits the PIN of every driver of this cash register has, so the app can sign in after the last digit. `null` when they differ, may contain letters, or the server is older; then the driver confirms as before.
+- **`TaxiDuty.pinLength`** and **`taxiPinLength(error)`**: how many digits the PIN of every driver of this cash register has, so the app can sign in after the last digit. `null` when they differ, may contain letters, or the server is older; then the driver confirms as before. On `validation` from `changePin`, `taxiPinLength(error)` is the number of digits the new PIN needs.
 
 ## 12.2.0 (2026-12-20)
 

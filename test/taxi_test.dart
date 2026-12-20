@@ -294,6 +294,12 @@ void main() {
     expect(await laenge('device_unknown'), isNull);
     expect(taxiPinLength(const SocketException('aus')), isNull);
     expect(taxiPinLength(null), isNull);
+
+    // Beim Aendern: so viele Stellen braucht die neue PIN.
+    final absage = await _sitzung(_fall('changeTaxiPin', 'pin_new_invalid'), [])
+        .changePin(current: '0001', next: '12')
+        .then<Object?>((_) => null, onError: (Object e) => e);
+    expect(taxiPinLength(absage), 4);
   });
 
   test('taxiErrorCodes: genau die Codes, mit denen diese Aufrufe antworten', () {
