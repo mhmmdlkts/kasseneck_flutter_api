@@ -71,7 +71,7 @@ library paths. Upgrading from 9.x is one breaking step; see
 
 ```yaml
 dependencies:
-  kasseneck_api: ^12.0.0
+  kasseneck_api: ^12.2.0
 ```
 
 ```bash

@@ -271,6 +271,19 @@ class KasseneckApi {
   /// `api.kasseneck.at/v3` nicht): sie gehen an [kPosBaseUrl], mit demselben
   /// api_key und `cashregister-token` (wie `isPosOnlyCall` im npm-Paket).
   static const Set<String> _nurKassenweg = {Aufrufe.logReceiptOutputs};
+
+  /// Was der Server fuer die Anmeldung eines Fahrers freigibt
+  /// (`allowTaxiSession`), mit der Basis je Aufruf. Was hier fehlt, weist er ab;
+  /// der Client sendet es gar nicht erst ([KasseneckApi.session]).
+  static const Map<String, String> _sitzungsAufrufe = {
+    Aufrufe.createReceipt: kPosBaseUrl,
+    Aufrufe.cancelReceipt: kPosBaseUrl,
+    Aufrufe.getReceipt: kPosBaseUrl,
+    Aufrufe.sendReceiptEmail: kPosBaseUrl,
+    Aufrufe.listReceipts: kPublicBaseUrl,
+    Aufrufe.getCashregisterReport: kPublicBaseUrl,
+    Aufrufe.getFirstReceiptDate: kPublicBaseUrl,
+  };
   static final String downloadBaseUrl = 'https://beleg.kasseneck.at';
   final String apiKey;
 
@@ -311,8 +324,53 @@ class KasseneckApi {
     this.signatureTimeout = const Duration(seconds: 90),
     String? clientHeader,
     bool omitKasseneckHeaders = false,
-  })  : _http = httpClient ?? http.Client(),
+  })  : _sitzung = null,
+        _http = httpClient ?? http.Client(),
         _kopf = V3Headers('KasseneckApi', clientHeader: clientHeader, omit: omitKasseneckHeaders);
+
+  /// Derselbe Client mit der **Anmeldung eines Fahrers** (Taxi-App,
+  /// `taxi.dart`) statt mit Schluessel und Kassen-Token.
+  ///
+  /// [idToken] und [sessionId] werden je Aufruf frisch geholt (das Token laeuft
+  /// nach einer Stunde ab); liefern sie nichts, wirft der Aufruf vor dem
+  /// Senden, und was sie selbst werfen, kommt unveraendert an. [testEnvironment]
+  /// (`PairedRegisterDevice.testEnvironment`): dann traegt jeder Storno-Beleg
+  /// TESTKASSE, auch ohne das Original.
+  ///
+  /// Erlaubt sind [sellReceipt], [cancelReceipt], [zeroReceipt], [getReceipt],
+  /// [sendReceiptEmail], die Beleglisten, [getCashregisterReport],
+  /// [getCashregisterReportReceipt] und [getFirstReceiptDate]. Jeder andere
+  /// Aufruf wirft [KasseneckValidationError] (`kind: request`), bevor etwas
+  /// hinausgeht. Ein Fahrer ohne Chef-Rolle sieht nur seine Belege, Berichte
+  /// weist der Server fuer ihn mit `not_permitted` ab.
+  KasseneckApi.session({
+    required Future<String?> Function() idToken,
+    required Future<String?> Function() sessionId,
+    required String cashregisterId,
+    bool testEnvironment = false,
+    this.printType,
+    http.Client? httpClient,
+    this.readTimeout = const Duration(seconds: 30),
+    this.cardTimeout = const Duration(minutes: 3),
+    this.signatureTimeout = const Duration(seconds: 90),
+  })  : apiKey = '',
+        cashregisterToken = null,
+        _sitzung = (
+          idToken: idToken,
+          sessionId: sessionId,
+          cashregisterId: cashregisterId,
+          testEnvironment: testEnvironment,
+        ),
+        _http = httpClient ?? http.Client(),
+        _kopf = V3Headers('KasseneckApi');
+
+  /// Nur bei [KasseneckApi.session] gesetzt.
+  final ({
+    Future<String?> Function() idToken,
+    Future<String?> Function() sessionId,
+    String cashregisterId,
+    bool testEnvironment,
+  })? _sitzung;
 
   /// Kasseneck-Kopfzeilen der Anfragen ([clientHeader] nennt die App in der
   /// Zaehlung des Backends, Vorgabe `kasseneck_api/<version>`).
@@ -345,16 +403,41 @@ class KasseneckApi {
   /// `server-error`. Netzfehler und Zeitlimit kommen als [KasseneckHttpError]
   /// mit `outcome`; die Frist ist je Aufruf waehlbar, ein Kartenaufruf braucht
   /// deutlich mehr Zeit als eine Belegabfrage.
-  Future<http.Response> _senden(String name, String fehlerName, Map<String, dynamic> rumpf, Duration? deadline) {
+  Future<http.Response> _senden(String name, String fehlerName, Map<String, dynamic> rumpf, Duration? deadline) async {
+    final sitzung = _sitzung;
+    final basis = sitzung == null ? (_nurKassenweg.contains(name) ? kPosBaseUrl : _baseUrl) : _sitzungsAufrufe[name];
+    if (basis == null) {
+      throw KasseneckValidationError(fehlerName, 'mit der Anmeldung eines Fahrers nicht moeglich', 'request');
+    }
+    final Map<String, String> ausweis;
+    if (sitzung == null) {
+      ausweis = {'Authorization': 'Bearer $apiKey', 'cashregister-token': ?_kassenKopf};
+    } else {
+      final token = await sitzung.idToken();
+      final kennung = await sitzung.sessionId();
+      if (token == null || token.isEmpty) {
+        throw KasseneckValidationError(fehlerName, 'idToken lieferte kein Token', 'request');
+      }
+      if (kennung == null || kennung.isEmpty) {
+        throw KasseneckValidationError(fehlerName, 'sessionId lieferte keine Sitzung', 'request');
+      }
+      ausweis = {'Authorization': 'Bearer $token', 'register-session': kennung};
+      // Welche Kasse gemeint ist, sagt ohne Kassen-Token der Parameter. Nennt der
+      // Aufrufer selbst eine (Storno), geht sie unveraendert hinaus: eine falsche
+      // soll der Server abweisen, nicht dieser Client still berichtigen.
+      rumpf = {
+        ...rumpf,
+        'params': {'cashregisterId': sitzung.cashregisterId, ...(rumpf['params'] as Map<String, dynamic>)},
+      };
+    }
     final body = jsonEncode(rumpf);
     return v3Post(
       _http,
       functionName: fehlerName,
-      basis: _nurKassenweg.contains(name) ? kPosBaseUrl : _baseUrl,
+      basis: basis,
       name: name,
       headers: {
-        'Authorization': 'Bearer $apiKey',
-        'cashregister-token': ?_kassenKopf,
+        ...ausweis,
         'Content-Type': 'application/json',
       },
       kasseneck: _kopf,
@@ -692,7 +775,7 @@ class KasseneckApi {
     // die Kennzeichen des Originals, und ein Test-Schluessel (`kr_test_`)
     // steht fuer eine Testumgebung.
     final beleg = ergebnis.receipt;
-    if (original?.testCashregister == true || apiKey.startsWith('kr_test_')) beleg.testCashregister = true;
+    if (original?.testCashregister == true || apiKey.startsWith('kr_test_') || _sitzung?.testEnvironment == true) beleg.testCashregister = true;
     if (original?.testSignature == true && !beleg.testCashregister) beleg.testSignature = true;
     await beleg.init();
     return ergebnis;
@@ -1888,7 +1971,11 @@ class KasseneckApi {
   ///
   /// Ein Token, das in keines dieser Formate passt, wirft wie bisher eine
   /// [FormatException].
+  ///
+  /// Mit [KasseneckApi.session] die Kasse der Anmeldung.
   String get cashregisterId {
+    final sitzung = _sitzung;
+    if (sitzung != null) return sitzung.cashregisterId;
     // Praefix cb_live_/cb_test_ abtrennen; base64.normalize gleicht das
     // base64url-Alphabet an und ergaenzt fehlendes Padding.
     final praefix = RegExp(r'^cb_(live|test)_', caseSensitive: false);

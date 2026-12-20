@@ -120,6 +120,18 @@ typedef CancellationItem = ({int index, int quantity});
 class ReceiptOperator {
   const ReceiptOperator({required this.uid, required this.name});
 
+  /// Aus dem Feld `operator` eines Belegs; ohne Kennung und ohne Namen `null`.
+  static ReceiptOperator? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final uid = json['uid'];
+    final name = json['name'];
+    final kennung = uid is String && uid.isNotEmpty ? uid : null;
+    final anzeige = name is String ? name : '';
+    return kennung == null && anzeige.isEmpty ? null : ReceiptOperator(uid: kennung, name: anzeige);
+  }
+
+  Map<String, dynamic> toJson() => {'uid': ?uid, 'name': name};
+
   /// Kann fehlen (Altbeleg, Geraetebenutzer).
   final String? uid;
   final String name;

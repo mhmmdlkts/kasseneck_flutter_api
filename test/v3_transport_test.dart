@@ -789,6 +789,7 @@ void main() {
         'lib/invoice.dart',
         'lib/register.dart',
         'lib/src/register/pairing.dart',
+        'lib/src/register/taxi.dart',
         'lib/src/register/transport.dart',
         'lib/src/rechnung/transport.dart',
         'lib/src/lager/transport.dart',
