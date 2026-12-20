@@ -1,3 +1,19 @@
+## 12.3.0 (2026-12-20)
+
+Cancellations: refund of a free amount, discount in proportion, cancellations written on paper; twin of npm 1.57.0 and 1.58.0 (backend specs 2026-12-19-storno-teilbetrag, 2026-12-20-storno-rabatt and the addendum in 2026-10-30-nacherfassung-handbeleg). Reason: only whole quantities could be refunded; a partial cancellation left the whole discount on the rest, so one of three items gave back its full price; and a cancellation handwritten during an outage could not be recorded. Additive: every existing call, result, golden and text behaves as before. The new parameters are on both `cancelReceipt` methods (`KasseneckApi`, `RegisterReceiptClient`).
+
+- **`itemAmountsCents: {index: cents}`:** refunds an amount of a line instead of a quantity. Quantities in `items` may go next to it, never on the same line. Needs `idempotencyKey`, because unlike a quantity a repeated amount would go through twice. Amounts below 1, an empty map, a line named twice and a missing key throw `KasseneckValidationError` before anything is sent.
+- **`prorateDiscount: true`:** the server takes back the share of the discount lines that belongs to the cancelled goods. 3 x 10.00 with 6.00 off: one item returns 8.00. Without it exactly what `items` names goes back; the server refuses (`cancellation_refund_exceeds_payment`) when that would be more than was paid.
+- **`proratedDiscountCents(receipt, items:, itemAmountsCents:)`** (`pos.dart`): the same share, per line in cents, for a register that shows the amount and refunds a card before the cancellation receipt exists. Shared cases with npm and the backend. Throws when a line was not read exactly (`lossyRead`) instead of guessing.
+- **`cancellationRefund(receipt, items:, itemAmountsCents:)`** (`pos.dart`): what the cancellation pays back with `prorateDiscount: true`, per line and in total, also after refunds by amount. Vouchers are not included.
+- **`refundableAmountsCents(receipt)`** (`pos.dart`): per line, the highest amount `itemAmountsCents` can still refund; the same numbers as `remainingCents`, before the first call.
+- **`manualReceipt`:** the paper of the cancellation, with its own number, one at a time.
+- **Result:** `CancelReceiptResult.remainingCents`, only when an amount has been refunded on the original.
+- **Error codes:** `cancellationErrorCodes` adds `invalid_refund_amount`, `amount_exceeds_remaining`, `amount_not_allowed`.
+- **Reading:** `KasseneckItem.partialRefundOf` names the original line on the cancellation receipt; `remainingQuantities` returns 0 for a line, and for every line of a VAT rate, whose value has been refunded completely by amounts; `migrateStoredReceiptJson` reads the stored names; `ReceiptCancelledItem.amountCents` on the webhook `receipt.cancelled`.
+- **Half cents in the amount due:** `receiptDueCents` rounds each VAT rate once and away from zero, as the server does since 2026-12-20 (backend spec 2026-12-20-beleg-rundung), so a full cancellation gives back exactly what was sold. Only fractional quantities can land on half a cent; whole quantities give the same cent as before.
+- **Contract 1.58.0:** the text catalog gains the words for a refund by amount, for the share of a discount and for a cancellation written on paper (`cancellation.scope_amount`, `cancellation.discount_share`, `cancellation.paper_*`, `manual_receipt.*`), code-table layout record from 1.58.0 (lines unchanged).
+
 ## 12.2.0 (2026-12-20)
 
 Sign-in of the taxi app (backend spec 2026-12-18-taxi-anmeldung-design, stage 2). Reason: the taxi app signed in with one e-mail account per driver and device; from now on a device is paired once with a code, and drivers change with their PIN on the same cash register. Additive: every existing call, result, golden and text behaves as before.

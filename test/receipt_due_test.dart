@@ -283,10 +283,10 @@ void main() {
     expect(abweichend.take(5).toList(), isEmpty, reason: '${abweichend.length} Abweichungen');
   });
 
-  test('Review-Faelle: 0,5 x 29 ct ist 14, der Mischfall ist 464, die Inhaber-Aufteilung 48/96', () {
+  test('Review-Faelle: 0,5 x 29 ct ist 15, der Mischfall ist 465, die Inhaber-Aufteilung 48/96', () {
     ReceiptDueBreakdown nach(String name) => _genRechnen(generiert.firstWhere((f) => f['name'] == name)['input'] as Map<String, dynamic>);
-    expect(nach('half_cent_single').dueCents, 14);
-    expect(nach('half_cent_promo_value_staff_tip').dueCents, 464);
+    expect(nach('half_cent_single').dueCents, 15);
+    expect(nach('half_cent_promo_value_staff_tip').dueCents, 465);
     final split = nach('half_cent_owner_split').bucketsCents!;
     expect([split['amountRateStandard'], split['amountRateReduced1']], [48, 96]);
     expect(nach('owner_login_promo_exceeds').dueCents, 0);
@@ -313,14 +313,14 @@ void main() {
     expect(receiptDueBreakdown(const [], const [], ReceiptType.zero).bucketsCents, isNull);
   });
 
-  test('JS-Rundung: halbe Cent am Storno runden Richtung plus unendlich wie Math.round', () {
-    // -0,5 x 29 ct = -14,5 ct: Math.round gibt -14, Dart .round() gaebe -15.
-    final e = receiptDueBreakdownForLines(
-      const [ReceiptDueLine(quantity: -0.5, priceCents: 29, vatRate: 20)],
-      const [],
-      ReceiptType.cancellation,
-    );
-    expect(e.dueCents, -14);
+  test('halbe Cent gehen weg von der Null: ein Vollstorno hebt seinen Verkauf auf den Cent auf', () {
+    // 1,5 x 1,45 = 2,175 ist in Gleitkomma 2,17499... und zaehlt trotzdem als halber Cent.
+    for (final (menge, preis, cents) in const [(0.5, 29, 15), (0.5, 35, 18), (1.5, 145, 218)]) {
+      int betrag(double m, ReceiptType art) =>
+          receiptDueBreakdownForLines([ReceiptDueLine(quantity: m, priceCents: preis, vatRate: 20)], const [], art).dueCents;
+      expect(betrag(menge, ReceiptType.standard), cents);
+      expect(betrag(-menge, ReceiptType.cancellation), -cents);
+    }
   });
 
   test('Unbrauchbare Eingaben werfen ReceiptDueError mit Grund statt still falsch zu rechnen', () {

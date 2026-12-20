@@ -125,7 +125,7 @@ final List<String> cancellationErrorCodes = _mitRand(const [
   'cashregister_incomplete', // api_key/token fehlen am Konto bzw. an der Kasse
   'cancellation_failed', // der Storno-Beleg selbst wurde abgelehnt (z. B. Signatur)
   'cancellation_payments_required', // Teilstorno eines Belegs mit mehreren Zahlungen ohne payments
-  'cancellation_refund_exceeds_payment', // Rueckzahlungen auf eine Zahlung uebersteigen deren Rest
+  'cancellation_refund_exceeds_payment', // Rueckzahlungen uebersteigen den Rest einer Zahlung oder das Bezahlte (Ware ohne ihren Rabatt)
   'cancellation_refund_reference_required', // Karten-Rueckzahlung ohne refundOf einer Kartenzahlung
   'cancellation_refund_reference_unknown', // refundOf nennt keine Zahlung des Originals
   'cancellation_outcome_unknown', // Ausgang unklar: nachlesen, nie wiederholen
@@ -143,9 +143,13 @@ final List<String> cancellationErrorCodes = _mitRand(const [
   'refund_as_voucher_with_voucher', // am Original haengt ein Gutschein mit Code
   'refund_as_voucher_no_type', // keine passende Rueckgabe-Sorte eingestellt
   'refund_as_voucher_amount', // Betrag ohne Trinkgeld ausserhalb 1,00 bis 10.000,00 Euro
-  'idempotency_key_required', // refundAs ohne idempotencyKey
+  'idempotency_key_required', // refundAs oder Betrag ohne idempotencyKey, oder er ist laenger als 120 Zeichen
   // Zahlung auf Rechnung (npm 1.38.0): ein Zahlungsbeleg wird nur im Kundenbereich bei der Rechnung storniert
   'invoice_payment_not_cancellable', // Original ist ein Zahlungsbeleg (Positionen invoice_payment)
+  // Teilerstattung ueber einen Betrag (items[].amountCents, npm 1.57.0)
+  'invalid_refund_amount', // amountCents nicht ganzzahlig ab 1 oder zusammen mit quantity
+  'amount_exceeds_remaining', // mehr, als von Position, Steuersatz oder Beleg noch offen ist (data.remainingCents)
+  'amount_not_allowed', // Trinkgeld, Pfand, Rabattzeile oder Beleg mit Gutschein
 ], _signierend);
 
 /// Codes rund um `payments` an `createReceipt` und `cancelReceipt`.

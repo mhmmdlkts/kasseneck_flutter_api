@@ -188,7 +188,16 @@ int centSumme(Iterable<Innen> liste) {
   for (final it in liste) {
     s = s + it.priceOne * it.amount;
   }
-  return jsRound(s * 100).toInt();
+  return centAusEuro(s);
+}
+
+/// Darstellung, nicht Bruchteil: 2.175 * 100 ist in Gleitkomma 217.49999999999997 und zaehlt als halber Cent.
+const _centToleranz = 1e-6;
+
+/// `geld.centAusEuro` mit `rundung: 'dezimal'`: halbe Cent weg von der Null, damit sich Verkauf und Storno aufheben.
+int centAusEuro(double euro) {
+  final cent = jsRound(euro.abs() * 100 + _centToleranz).toInt();
+  return euro < 0 ? -cent : cent;
 }
 
 /// `gutschein-core.satzBpAusVat`.

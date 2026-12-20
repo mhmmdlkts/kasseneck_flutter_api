@@ -261,6 +261,7 @@ class CancelReceiptResult {
     this.originalTimeStamp,
     this.issuedVouchers = const [],
     this.replayed = false,
+    this.remainingCents,
   });
 
   final KasseneckReceipt receipt;
@@ -290,6 +291,7 @@ class CancelReceiptResult {
     if (rest is! List || rest.any((n) => n is! int)) {
       throw KasseneckValidationError(name, 'Antwort enthaelt keine Restmengen (data.remaining fehlt)', 'response');
     }
+    final offen = data['remainingCents'];
     return CancelReceiptResult(
       receipt: receipt(),
       originalReceiptId: bezug.receiptId,
@@ -301,12 +303,17 @@ class CancelReceiptResult {
           ?ReturnIssuedVoucher.fromJson(g),
       ],
       replayed: data['replayed'] == true,
+      remainingCents: offen is List && offen.every((n) => n is int) ? offen.cast<int>() : null,
     );
   }
 
   /// Was von jeder Position des Originals noch offen ist — daraus weiss die
   /// Kasse, ob ein weiteres Teilstorno noch moeglich ist.
   final List<int> remaining;
+
+  /// Was ueber Betraege je Position noch erstattet werden kann, in Cent; nur,
+  /// wenn am Original schon ein Betrag erstattet wurde, sonst `null`.
+  final List<int>? remainingCents;
 }
 
 const int _anmerkungHoechstlaenge = 200;
@@ -690,6 +697,24 @@ class RegisterReceiptClient {
   /// dazu rechnet `cancellationItemsForTip`. An einem Beleg mit Wertgutschein
   /// gibt es `false` nicht (`tip_keep_not_possible_with_voucher`,
   /// `asksRefundTip`).
+  ///
+  /// **Teilerstattung:** [itemAmountsCents] gibt je Position (Schluessel =
+  /// Index im Original) einen freien Betrag in Cent zurueck statt einer Menge;
+  /// Mengen in [items] gehen daneben, nur nie an derselben Position. Braucht
+  /// [idempotencyKey]. Was danach offen ist, steht in
+  /// `CancelReceiptResult.remainingCents`.
+  ///
+  /// **Rabatt:** mit [prorateDiscount] `true` gehen die Rabattzeilen anteilig
+  /// mit der stornierten Ware zurueck (3 x 10,00 mit 6,00 Rabatt: ein Stueck
+  /// bringt 8,00). Wer [payments] selbst nennt, rechnet den Anteil mit
+  /// `proratedDiscountCents`. Ohne das Feld gilt genau, was in [items] steht;
+  /// ginge damit mehr zurueck als bezahlt, lehnt der Server ab
+  /// (`cancellation_refund_exceeds_payment`).
+  ///
+  /// [manualReceipt]: Storno, der waehrend eines Ausfalls auf Papier
+  /// geschrieben wurde. Der Zettel des Stornos mit eigener Nummer, immer
+  /// einzeln (ohne `numberTo` und `count`), nicht zusammen mit [refundAs];
+  /// zuerst den Verkauf nacherfassen, dann seinen Storno.
   Future<CancelReceiptResult> cancelReceipt({
     required String originalReceiptId,
     required String reason,
@@ -704,29 +729,25 @@ class RegisterReceiptClient {
     String? tipRefundSource,
     String? refundAs,
     String? idempotencyKey,
+    Map<int, int>? itemAmountsCents,
+    bool? prorateDiscount,
+    ManualReceipt? manualReceipt,
   }) async {
     const name = Aufrufe.cancelReceipt;
     // Rueckgabe als Gutschein (npm 1.25.0): nur `voucher`, nie mit payments, immer mit Schluessel.
-    refundAsPruefen(name, refundAs: refundAs, idempotencyKey: idempotencyKey, mitZahlungen: payments != null);
+    refundAsPruefen(name, refundAs: refundAs, idempotencyKey: idempotencyKey, mitZahlungen: payments != null, mitBetrag: itemAmountsCents != null);
     if (originalReceiptId.trim().isEmpty) {
       throw const KasseneckValidationError(name, 'originalReceiptId fehlt', 'request');
     }
     if (!cancellationReasons.containsKey(reason)) {
       throw const KasseneckValidationError(name, 'Storno-Grund fehlt oder ist unbekannt', 'request');
     }
-    if (items != null) {
-      if (items.isEmpty) {
-        throw const KasseneckValidationError(name, 'positionen muss eine nicht leere Liste sein', 'request');
-      }
-      if (items.any((p) => p.index < 0 || p.quantity < 1)) {
-        throw const KasseneckValidationError(name, 'Storno-Menge muss eine ganze Zahl >= 1 sein', 'request');
-      }
-    }
     final nutzlast = cancellationPayload(
       name,
       items: items,
       returnDisposition: returnDisposition,
       itemReturnDispositions: itemReturnDispositions,
+      itemAmountsCents: itemAmountsCents,
     );
     if (note != null && note.length > _anmerkungHoechstlaenge) {
       throw const KasseneckValidationError(name, 'Anmerkung ist zu lang', 'request');
@@ -754,8 +775,10 @@ class RegisterReceiptClient {
         if (payments != null) 'payments': [for (final z in payments) z.toJson()],
         'drawerId': ?drawerId,
         ...trinkgeld,
+        'prorateDiscount': ?prorateDiscount,
         'refundAs': ?refundAs,
         'idempotencyKey': ?idempotencyKey,
+        'manualReceipt': ?manualReceipt?.toJson(),
       },
     );
 

@@ -17,12 +17,34 @@ import 'storno.dart' show isTipRefundSource, tipRefundSources;
 /// `quantity`; sie braucht ihre Position in [items] (ohne [items] ist es ein
 /// Vollstorno, dann gilt allein [returnDisposition]). Ein Wert ausserhalb von
 /// [returnDispositions] wirft [KasseneckValidationError] (`request`).
+///
+/// [itemAmountsCents] sind Teilerstattungen: Index im Original -> Cent. Sie
+/// haengen hinter den Mengen; eine Position traegt entweder eine Menge oder
+/// einen Betrag.
 ({List<Map<String, Object>>? items, String? returnDisposition}) cancellationPayload(
   String name, {
   List<CancellationItem>? items,
   String? returnDisposition,
   Map<int, String>? itemReturnDispositions,
+  Map<int, int>? itemAmountsCents,
 }) {
+  if (items != null && items.isEmpty) {
+    throw KasseneckValidationError(name, 'positionen muss eine nicht leere Liste sein', 'request');
+  }
+  if (items != null && items.any((p) => p.index < 0 || p.quantity < 1)) {
+    throw KasseneckValidationError(name, 'Storno-Menge muss eine ganze Zahl >= 1 sein', 'request');
+  }
+  if (itemAmountsCents != null) {
+    if (itemAmountsCents.isEmpty) {
+      throw KasseneckValidationError(name, 'itemAmountsCents darf nicht leer sein (weglassen)', 'request');
+    }
+    if (itemAmountsCents.entries.any((e) => e.key < 0 || e.value < 1)) {
+      throw KasseneckValidationError(name, 'itemAmountsCents: je Position ganze Cent ab 1', 'request');
+    }
+    if ((items ?? const []).any((p) => itemAmountsCents.containsKey(p.index))) {
+      throw KasseneckValidationError(name, 'itemAmountsCents: eine Position traegt entweder eine Menge oder einen Betrag', 'request');
+    }
+  }
   if (returnDisposition != null) _gueltig(name, returnDisposition, 'returnDisposition');
   final wahl = itemReturnDispositions ?? const <int, String>{};
   if (wahl.isNotEmpty) {
@@ -37,15 +59,17 @@ import 'storno.dart' show isTipRefundSource, tipRefundSources;
       }
     }
   }
-  final positionen = items == null
+  final positionen = items == null && itemAmountsCents == null
       ? null
       : [
-          for (final (i, p) in items.indexed)
+          for (final (i, p) in (items ?? const <CancellationItem>[]).indexed)
             {
               'index': p.index,
               'quantity': p.quantity,
               if (wahl[p.index] case final w?) 'returnDisposition': _gueltig(name, w, 'items[$i].returnDisposition'),
             },
+          for (final MapEntry(key: index, value: cents) in (itemAmountsCents ?? const <int, int>{}).entries)
+            {'index': index, 'amountCents': cents},
         ];
   return (items: positionen, returnDisposition: returnDisposition);
 }
@@ -75,19 +99,21 @@ Map<String, Object> tipChoicePayload(String name, {bool? refundTip, String? tipR
 
 /// Rueckgabe als Gutschein (npm 1.25.0, mit API-Schluessel seit npm 1.55.0):
 /// nur `voucher`, nie mit Zahlungen, immer mit Schluessel (1 bis 120 Zeichen).
-/// Wirft vor dem Senden; ohne [refundAs] und [idempotencyKey] passiert nichts.
-/// Gilt fuer Kassenweg und Fassade gleich.
-void refundAsPruefen(String name, {String? refundAs, String? idempotencyKey, required bool mitZahlungen}) {
+/// Den Schluessel braucht auch eine Teilerstattung ([mitBetrag]): anders als
+/// eine Menge ginge ein Betrag bei einer Wiederholung sonst zweimal durch.
+/// Wirft vor dem Senden; ohne [refundAs], [mitBetrag] und [idempotencyKey]
+/// passiert nichts. Gilt fuer Kassenweg und Fassade gleich.
+void refundAsPruefen(String name, {String? refundAs, String? idempotencyKey, required bool mitZahlungen, bool mitBetrag = false}) {
   if (refundAs != null) {
     if (refundAs != 'voucher') throw KasseneckValidationError(name, 'refundAs: erlaubt ist nur voucher (oder weglassen)', 'request');
     if (mitZahlungen) {
       throw KasseneckValidationError(name, 'refundAs und payments gehen nicht zusammen: die Rueckzahlung baut der Server', 'request');
     }
   }
-  if (refundAs != null || idempotencyKey != null) {
+  if (refundAs != null || mitBetrag || idempotencyKey != null) {
     final k = idempotencyKey;
     if (k == null || k.trim().isEmpty || k.length > 120) {
-      throw KasseneckValidationError(name, 'idempotencyKey muss ein Text mit 1 bis 120 Zeichen sein (Pflicht mit refundAs)', 'request');
+      throw KasseneckValidationError(name, 'idempotencyKey muss ein Text mit 1 bis 120 Zeichen sein (Pflicht mit refundAs und mit Betraegen)', 'request');
     }
   }
 }

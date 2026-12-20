@@ -299,18 +299,26 @@ class ReceiptCreatedEventData {
 
 /// Eine stornierte Position aus dem Storno-Beleg (`cancelledItems[]`).
 class ReceiptCancelledItem {
-  const ReceiptCancelledItem({required this.index, required this.quantity});
+  const ReceiptCancelledItem({required this.index, required this.quantity, this.amountCents});
 
   /// Index der Position im Original; `null`, wenn der Storno-Beleg ihn nicht
   /// traegt (Positionen ohne Artikel).
   final int? index;
+
+  /// Stornierte Menge; 0, wenn die Zeile einen Betrag traegt ([amountCents]).
   final int? quantity;
 
-  @override
-  bool operator ==(Object other) => other is ReceiptCancelledItem && other.index == index && other.quantity == quantity;
+  /// Betrag in Cent, wo keine Menge storniert wurde: eine Teilerstattung
+  /// positiv; negativ, was ein Storno abzieht (schon Erstattetes oder der
+  /// anteilige Rabatt). Sonst `null`.
+  final int? amountCents;
 
   @override
-  int get hashCode => Object.hash(index, quantity);
+  bool operator ==(Object other) =>
+      other is ReceiptCancelledItem && other.index == index && other.quantity == quantity && other.amountCents == amountCents;
+
+  @override
+  int get hashCode => Object.hash(index, quantity, amountCents);
 }
 
 /// Eine Rueckzahlung des Storno-Belegs (`refunds[]`): Betrag positiv in Cent.
@@ -490,7 +498,8 @@ ReceiptCancelledEventData _stornoDaten(Map<String, dynamic> data) {
     cancellationOf: _textOderNull(bezug),
     cancelledItems: List.unmodifiable([
       for (final p in positionen.map(objekt))
-        ReceiptCancelledItem(index: ganzzahlVon(p!['index']), quantity: ganzzahlVon(p['quantity'])),
+        ReceiptCancelledItem(
+            index: ganzzahlVon(p!['index']), quantity: ganzzahlVon(p['quantity']), amountCents: ganzzahlVon(p['amountCents'])),
     ]),
     refunds: List.unmodifiable([
       for (final r in rueck.map(objekt))

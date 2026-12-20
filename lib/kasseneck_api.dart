@@ -678,6 +678,24 @@ class KasseneckApi {
   /// `restock`; Zeilen ohne `articleId` bucht er nie. Ein unbekannter Wert
   /// wirft, bevor etwas hinausgeht. Ohne Wahl ist die Nutzlast dieselbe wie
   /// vor 10.2.
+  ///
+  /// **Teilerstattung:** [itemAmountsCents] gibt je Position (Schluessel =
+  /// Index im Original) einen freien Betrag in Cent zurueck statt einer Menge;
+  /// Mengen in [items] gehen daneben, nur nie an derselben Position. Braucht
+  /// [idempotencyKey]. Was danach offen ist, steht in
+  /// `CancelReceiptResult.remainingCents`.
+  ///
+  /// **Rabatt:** mit [prorateDiscount] `true` gehen die Rabattzeilen anteilig
+  /// mit der stornierten Ware zurueck (3 x 10,00 mit 6,00 Rabatt: ein Stueck
+  /// bringt 8,00). Wer [payments] selbst nennt, rechnet den Anteil mit
+  /// `proratedDiscountCents`. Ohne das Feld gilt genau, was in [items] steht;
+  /// ginge damit mehr zurueck als bezahlt, lehnt der Server ab
+  /// (`cancellation_refund_exceeds_payment`).
+  ///
+  /// [manualReceipt]: Storno, der waehrend eines Ausfalls auf Papier
+  /// geschrieben wurde. Der Zettel des Stornos mit eigener Nummer, immer
+  /// einzeln (ohne `numberTo` und `count`), nicht zusammen mit [refundAs];
+  /// zuerst den Verkauf nacherfassen, dann seinen Storno.
   Future<CancelReceiptResult> cancelReceipt({
     required String cashregisterId,
     required String originalReceiptId,
@@ -692,10 +710,13 @@ class KasseneckApi {
     String? tipRefundSource,
     String? refundAs,
     String? idempotencyKey,
+    Map<int, int>? itemAmountsCents,
+    bool? prorateDiscount,
+    ManualReceipt? manualReceipt,
   }) async {
     const name = Aufrufe.cancelReceipt;
     // Rueckgabe als Gutschein, mit API-Schluessel seit dem Server vom Dezember 2026.
-    refundAsPruefen(name, refundAs: refundAs, idempotencyKey: idempotencyKey, mitZahlungen: payments != null);
+    refundAsPruefen(name, refundAs: refundAs, idempotencyKey: idempotencyKey, mitZahlungen: payments != null, mitBetrag: itemAmountsCents != null);
     if (cashregisterId.trim().isEmpty) {
       throw const KasseneckValidationError(name, 'cashregisterId fehlt', 'request');
     }
@@ -705,19 +726,12 @@ class KasseneckApi {
     if (!cancellationReasons.containsKey(reason)) {
       throw const KasseneckValidationError(name, 'Storno-Grund fehlt oder ist unbekannt', 'request');
     }
-    if (items != null) {
-      if (items.isEmpty) {
-        throw const KasseneckValidationError(name, 'positionen muss eine nicht leere Liste sein', 'request');
-      }
-      if (items.any((p) => p.index < 0 || p.quantity < 1)) {
-        throw const KasseneckValidationError(name, 'Storno-Menge muss eine ganze Zahl >= 1 sein', 'request');
-      }
-    }
     final nutzlast = cancellationPayload(
       name,
       items: items,
       returnDisposition: returnDisposition,
       itemReturnDispositions: itemReturnDispositions,
+      itemAmountsCents: itemAmountsCents,
     );
     if (note != null && note.length > 200) {
       throw const KasseneckValidationError(name, 'Anmerkung ist zu lang', 'request');
@@ -747,8 +761,10 @@ class KasseneckApi {
         if (note != null && note.isNotEmpty) 'note': note,
         if (payments != null) 'payments': [for (final z in payments) z.toJson()],
         ...trinkgeld,
+        'prorateDiscount': ?prorateDiscount,
         'refundAs': ?refundAs,
         'idempotencyKey': ?idempotencyKey,
+        'manualReceipt': ?manualReceipt?.toJson(),
       },
       deadline: signatureTimeout,
     );

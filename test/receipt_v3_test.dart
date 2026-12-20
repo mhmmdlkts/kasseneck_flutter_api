@@ -228,7 +228,9 @@ void main() {
 
     Future<CancelReceiptResult> stornieren(Map<String, dynamic> fall, http.Client client) {
       final p = fall['params'] as Map<String, dynamic>;
-      final positionen = (p['items'] as List?)?.cast<Map>().map((e) => (index: e['index'] as int, quantity: e['quantity'] as int)).toList();
+      final roh = (p['items'] as List?)?.cast<Map>();
+      final positionen = [for (final e in roh ?? const <Map>[]) if (e['quantity'] != null) (index: e['index'] as int, quantity: e['quantity'] as int)];
+      final betraege = {for (final e in roh ?? const <Map>[]) if (e['amountCents'] != null) e['index'] as int: e['amountCents'] as int};
       // Rueckgabe-Wahl je Position, falls ein Vertragsfall sie zeigt.
       final wahl = {
         for (final e in (p['items'] as List? ?? const []).cast<Map>())
@@ -238,7 +240,11 @@ void main() {
           ? _kasse(client).cancelReceipt(
               originalReceiptId: p['originalReceiptId'] as String,
               reason: p['reason'] as String,
-              items: positionen,
+              items: positionen.isEmpty ? null : positionen,
+              itemAmountsCents: betraege.isEmpty ? null : betraege,
+              prorateDiscount: p['prorateDiscount'] as bool?,
+              idempotencyKey: p['idempotencyKey'] as String?,
+              manualReceipt: ManualReceipt.fromJson(p['manualReceipt']),
               returnDisposition: p['returnDisposition'] as String?,
               itemReturnDispositions: wahl.isEmpty ? null : wahl,
               payments: zahlungen(p),
@@ -247,7 +253,11 @@ void main() {
               cashregisterId: p['cashregisterId'] as String,
               originalReceiptId: p['originalReceiptId'] as String,
               reason: p['reason'] as String,
-              items: positionen,
+              items: positionen.isEmpty ? null : positionen,
+              itemAmountsCents: betraege.isEmpty ? null : betraege,
+              prorateDiscount: p['prorateDiscount'] as bool?,
+              idempotencyKey: p['idempotencyKey'] as String?,
+              manualReceipt: ManualReceipt.fromJson(p['manualReceipt']),
               returnDisposition: p['returnDisposition'] as String?,
               itemReturnDispositions: wahl.isEmpty ? null : wahl,
               payments: zahlungen(p),
@@ -265,6 +275,13 @@ void main() {
           expect(m.log, isEmpty);
           return;
         }
+        if (fall['name'] == 'error_amount_without_idempotency_key') {
+          // Ein Betrag ohne Schluessel geht nicht hinaus (der Server antwortet idempotency_key_required).
+          await expectLater(stornieren(fall, m.client), throwsA(isA<KasseneckValidationError>()));
+          expect(m.log, isEmpty);
+          expect(isCancellationErrorCode(resp['code']), isTrue);
+          return;
+        }
         if (resp['status'] == 'success') {
           final erg = await stornieren(fall, m.client);
           final daten = resp['data'] as Map<String, dynamic>;
@@ -272,6 +289,7 @@ void main() {
           expect(erg.originalFullReceiptId, (daten['cancellationOf'] as Map)['fullReceiptId']);
           expect(erg.originalTimeStamp, (daten['cancellationOf'] as Map)['timeStamp']);
           expect(erg.remaining, daten['remaining']);
+          expect(erg.remainingCents, daten['remainingCents']);
           expect(erg.receipt.cancellationReason, (daten['receipt'] as Map)['cancellationReason']);
           expect(erg.receipt.cancellationOf?.timeStamp, isNotNull);
         } else {
@@ -285,6 +303,17 @@ void main() {
         }
         expect(m.log, hasLength(1));
         expect(_params(m.log.single), fall['params'], reason: 'genau die Parameter des Vertrags');
+      });
+    }
+
+    for (final kanal in ['api', 'app']) {
+      test('$kanal: Storno vom Papier traegt seinen Zettel', () async {
+        final m = _einmal(_storno.firstWhere((f) => f['channel'] == kanal && f['response']['status'] == 'success'));
+        const zettel = ManualReceipt(number: 'P-2', date: '2026-12-19', time: '15:10', reason: 'network_outage');
+        await (kanal == 'app'
+            ? _kasse(m.client).cancelReceipt(originalReceiptId: 'KECK-1-ID-1', reason: 'other', manualReceipt: zettel)
+            : _api(m.client).cancelReceipt(cashregisterId: 'KECK-1', originalReceiptId: 'KECK-1-ID-1', reason: 'other', manualReceipt: zettel));
+        expect(_params(m.log.single)['manualReceipt'], {'number': 'P-2', 'date': '2026-12-19', 'time': '15:10', 'reason': 'network_outage'});
       });
     }
 

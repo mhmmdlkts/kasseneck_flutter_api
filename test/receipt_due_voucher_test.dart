@@ -523,14 +523,14 @@ void main() {
       expect(voucherRedeemMaxCentsForLines([pos('Rabatt', -500, 20)], mehrzweck(5000)), 0);
     });
 
-    test('an halben Cent: 1478 x 0,25 zu 4,9 % deckt 369, nicht 370 (der Topf liefe auf -1 Cent)', () {
+    test('an halben Cent: 1478 x 0,25 zu 4,9 % deckt 369, ein Cent bleibt offen (370 liefe auf -1 Cent)', () {
       final items = [pos('Brot', 1478, 4.9, quantity: 0.25)];
       final check = einzweck(5000, 490);
       expect(voucherRedeemMaxCentsForLines(items, check), 369);
       ReceiptDueBreakdown mit(int cents) => receiptDueBreakdownForLines(items, [einloesen(VoucherType.singlePurpose, codeE, cents)],
           ReceiptType.standard,
           voucherInfo: [info(codeE, check)]);
-      expect(mit(369).dueCents, 0);
+      expect(mit(369).dueCents, 1);
       expect(() => mit(370), wirft('voucher_exceeds_total'));
     });
 

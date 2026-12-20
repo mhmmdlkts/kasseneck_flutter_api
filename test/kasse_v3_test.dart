@@ -302,6 +302,7 @@ Future<_Lauf?> _rufe(String endpunkt, Map<String, dynamic> fall) async {
           client: _clientInfo(p['client']),
           geo: _geo(p['geo']),
           installationId: p['installationId'] as String?,
+          deviceKind: p['deviceKind'] as String?,
         );
       case 'listRegisterUsersForDevice':
         return register.listRegisterUsersForDevice(
@@ -1553,7 +1554,7 @@ void main() {
       // Pfad in der Antwort -> Felder, die das Modell liest, und Felder, die
       // der Vertrag heute nicht in jedem Fall zeigt (optional).
       final modelle = <String, (Set<String>, Set<String>)>{
-        'pairRegisterDevice': (PairedRegisterDevice.fields, const {}),
+        'pairRegisterDevice': ({...PairedRegisterDevice.fields, ...PairedRegisterDevice.taxiFields}, const {}),
         'listRegisterUsersForDevice': (RegisterDeviceUsers.fields, const {}),
         'listRegisterUsersForDevice.users[]': (RegisterUserSummary.fields, const {}),
         'listRegisterUsersForDevice.policy': (RegisterPinPolicy.fields, const {}),
