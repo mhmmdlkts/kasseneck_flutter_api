@@ -195,6 +195,8 @@ abstract final class Aufrufe {
   static const getTaxiContext = 'getTaxiContext';
   static const unpairTaxiDevice = 'unpairTaxiDevice';
   static const reportTaxiDuty = 'reportTaxiDuty';
+  static const closeTaxiSession = 'closeTaxiSession';
+  static const changeTaxiPin = 'changeTaxiPin';
   // Kartenterminal-Zugang zentral (KasseneckApi, nur /v3 mit api_key).
   static const registerTerminalDevice = 'registerTerminalDevice';
   static const getTerminalAccess = 'getTerminalAccess';
@@ -384,6 +386,8 @@ abstract final class Aufrufe {
     getTaxiContext,
     unpairTaxiDevice,
     reportTaxiDuty,
+    closeTaxiSession,
+    changeTaxiPin,
     registerTerminalDevice,
     getTerminalAccess,
     claimTerminal,

@@ -155,6 +155,7 @@
       "status": "error",
       "message": "Anmeldung fehlgeschlagen.",
       "data": {
+       "pinLength": 4,
        "code": "login_failed"
       },
       "code": "login_failed"
@@ -385,6 +386,7 @@
       "status": "error",
       "message": "Anmeldung fehlgeschlagen.",
       "data": {
+       "pinLength": 4,
        "code": "login_failed"
       },
       "code": "login_failed"
@@ -463,6 +465,7 @@
       "status": "error",
       "message": "Bitte die PIN eingeben.",
       "data": {
+       "pinLength": 4,
        "code": "pin_required"
       },
       "code": "pin_required"
@@ -1160,6 +1163,7 @@
       "status": "error",
       "message": "Anmeldung fehlgeschlagen.",
       "data": {
+       "pinLength": 4,
        "code": "login_failed"
       },
       "code": "login_failed"
@@ -1445,6 +1449,7 @@
         "manager": false
        },
        "severalDrivers": true,
+       "pinLength": 4,
        "bookedCars": 2,
        "activeCars": 1
       }
@@ -1472,9 +1477,481 @@
         "manager": false
        },
        "severalDrivers": true,
+       "pinLength": 4,
        "bookedCars": 2,
        "activeCars": 1
       }
+     }
+    },
+    {
+     "case": "preflight_options",
+     "method": "OPTIONS",
+     "caller": "other",
+     "params": {
+      "$body": {}
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Bitte verwenden Sie eine POST-Anfrage",
+      "data": {
+       "code": "method_not_allowed"
+      },
+      "code": "method_not_allowed"
+     }
+    }
+   ]
+  },
+  "closeTaxiSession": {
+   "codebase": "kasse",
+   "cases": [
+    {
+     "case": "without_token",
+     "method": "POST",
+     "caller": "none",
+     "params": {
+      "cashregisterId": "KASSE1"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Ungültiger Request: Authorization key erwartet.",
+      "data": {
+       "code": "unauthorized"
+      },
+      "code": "unauthorized"
+     }
+    },
+    {
+     "case": "owner",
+     "method": "POST",
+     "caller": "owner",
+     "params": {
+      "cashregisterId": "KASSE1"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Fehlende Daten: cashregisterToken",
+      "data": {
+       "code": "cashregister_token_missing"
+      },
+      "code": "cashregister_token_missing"
+     }
+    },
+    {
+     "case": "cashier",
+     "method": "POST",
+     "caller": "register_user_cashier",
+     "params": {
+      "cashregisterId": "KASSE1"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Zugriff verweigert: Dieser Endpunkt ist für Kassen-Benutzer nicht freigegeben.",
+      "data": {
+       "code": "register_user_not_allowed"
+      },
+      "code": "register_user_not_allowed"
+     }
+    },
+    {
+     "case": "session_unknown",
+     "method": "POST",
+     "caller": "taxi_driver_prepared",
+     "params": {
+      "cashregisterId": "KASSE1"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Sitzung abgelaufen oder übernommen – bitte neu anmelden.",
+      "data": {
+       "code": "session_expired"
+      },
+      "code": "session_expired"
+     }
+    },
+    {
+     "case": "data_missing",
+     "method": "POST",
+     "caller": "taxi_driver",
+     "params": {},
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Ungültige Daten: Nicht alle erforderlichen Parameter wurden übergeben oder Typen stimmen nicht überein: cashregisterId",
+      "data": {
+       "code": "validation",
+       "errors": [
+        {
+         "field": "cashregisterId",
+         "message": "Pflichtfeld fehlt."
+        }
+       ]
+      },
+      "code": "validation"
+     }
+    },
+    {
+     "case": "other_cashregister",
+     "method": "POST",
+     "caller": "taxi_driver",
+     "params": {
+      "cashregisterId": "KASSE3"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Diese Kasse ist dem Benutzer nicht zugewiesen.",
+      "data": {
+       "code": "cashregister_not_assigned"
+      },
+      "code": "cashregister_not_assigned"
+     }
+    },
+    {
+     "case": "success",
+     "method": "POST",
+     "caller": "taxi_driver",
+     "params": {
+      "cashregisterId": "KASSE1"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "success",
+      "message": "",
+      "data": {
+       "closed": true
+      }
+     }
+    },
+    {
+     "case": "preflight_options",
+     "method": "OPTIONS",
+     "caller": "other",
+     "params": {
+      "$body": {}
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Bitte verwenden Sie eine POST-Anfrage",
+      "data": {
+       "code": "method_not_allowed"
+      },
+      "code": "method_not_allowed"
+     }
+    }
+   ]
+  },
+  "changeTaxiPin": {
+   "codebase": "kasse",
+   "cases": [
+    {
+     "case": "without_token",
+     "method": "POST",
+     "caller": "none",
+     "params": {
+      "cashregisterId": "KASSE1",
+      "pin": "0002",
+      "newPin": "0011"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Ungültiger Request: Authorization key erwartet.",
+      "data": {
+       "code": "unauthorized"
+      },
+      "code": "unauthorized"
+     }
+    },
+    {
+     "case": "owner",
+     "method": "POST",
+     "caller": "owner",
+     "params": {
+      "cashregisterId": "KASSE1",
+      "pin": "0002",
+      "newPin": "0011"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Fehlende Daten: cashregisterToken",
+      "data": {
+       "code": "cashregister_token_missing"
+      },
+      "code": "cashregister_token_missing"
+     }
+    },
+    {
+     "case": "cashier",
+     "method": "POST",
+     "caller": "register_user_cashier",
+     "params": {
+      "cashregisterId": "KASSE1",
+      "pin": "0002",
+      "newPin": "0011"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Zugriff verweigert: Dieser Endpunkt ist für Kassen-Benutzer nicht freigegeben.",
+      "data": {
+       "code": "register_user_not_allowed"
+      },
+      "code": "register_user_not_allowed"
+     }
+    },
+    {
+     "case": "session_unknown",
+     "method": "POST",
+     "caller": "taxi_driver_prepared",
+     "params": {
+      "cashregisterId": "KASSE1",
+      "pin": "0002",
+      "newPin": "0011"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Sitzung abgelaufen oder übernommen – bitte neu anmelden.",
+      "data": {
+       "code": "session_expired"
+      },
+      "code": "session_expired"
+     }
+    },
+    {
+     "case": "data_missing",
+     "method": "POST",
+     "caller": "taxi_driver",
+     "params": {},
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Ungültige Daten: Nicht alle erforderlichen Parameter wurden übergeben oder Typen stimmen nicht überein: cashregisterId, pin, newPin",
+      "data": {
+       "code": "validation",
+       "errors": [
+        {
+         "field": "cashregisterId",
+         "message": "Pflichtfeld fehlt."
+        },
+        {
+         "field": "pin",
+         "message": "Pflichtfeld fehlt."
+        },
+        {
+         "field": "newPin",
+         "message": "Pflichtfeld fehlt."
+        }
+       ]
+      },
+      "code": "validation"
+     }
+    },
+    {
+     "case": "other_cashregister",
+     "method": "POST",
+     "caller": "taxi_driver",
+     "params": {
+      "cashregisterId": "KASSE3",
+      "pin": "0002",
+      "newPin": "0011"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Diese Kasse ist dem Benutzer nicht zugewiesen.",
+      "data": {
+       "code": "cashregister_not_assigned"
+      },
+      "code": "cashregister_not_assigned"
+     }
+    },
+    {
+     "case": "success",
+     "method": "POST",
+     "caller": "taxi_driver",
+     "params": {
+      "cashregisterId": "KASSE1",
+      "pin": "0002",
+      "newPin": "0011"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "success",
+      "message": "",
+      "data": {
+       "changed": true
+      }
+     }
+    },
+    {
+     "case": "pin_wrong",
+     "method": "POST",
+     "caller": "taxi_driver",
+     "params": {
+      "cashregisterId": "KASSE1",
+      "pin": "0006",
+      "newPin": "0011"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Anmeldung fehlgeschlagen.",
+      "data": {
+       "code": "login_failed"
+      },
+      "code": "login_failed"
+     }
+    },
+    {
+     "case": "pin_new_invalid",
+     "method": "POST",
+     "caller": "taxi_driver",
+     "params": {
+      "cashregisterId": "KASSE1",
+      "pin": "0002",
+      "newPin": "00"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Bitte Eingaben prüfen.",
+      "data": {
+       "errors": [
+        {
+         "field": "newPin",
+         "message": "PIN muss aus genau 4 Ziffern bestehen."
+        }
+       ],
+       "code": "validation"
+      },
+      "code": "validation"
+     }
+    },
+    {
+     "case": "pin_taken",
+     "method": "POST",
+     "caller": "taxi_driver",
+     "params": {
+      "cashregisterId": "KASSE1",
+      "pin": "0002",
+      "newPin": "0001"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Bitte eine andere PIN wählen.",
+      "data": {
+       "code": "pin_not_available"
+      },
+      "code": "pin_not_available"
+     }
+    },
+    {
+     "case": "lock",
+     "method": "POST",
+     "caller": "taxi_driver",
+     "params": {
+      "cashregisterId": "KASSE1",
+      "pin": "0002",
+      "newPin": "0011"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Zu viele Fehlversuche. Bitte in 25 Sekunden erneut.",
+      "data": {
+       "retryAfterSec": 25,
+       "code": "too_many_attempts"
+      },
+      "code": "too_many_attempts"
      }
     },
     {

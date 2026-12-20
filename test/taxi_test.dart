@@ -203,6 +203,14 @@ void main() {
       'activateTaxiSession': (c, p) => c.activate(),
       'getTaxiContext': (c, p) => c.context(),
       'reportTaxiDuty': (c, p) => c.reportDuty(plate: p['plate'] as String?, app: p['app'] as String?),
+      'closeTaxiSession': (c, p) async {
+        await c.close();
+        return true;
+      },
+      'changeTaxiPin': (c, p) async {
+        await c.changePin(current: p['pin'] as String, next: p['newPin'] as String);
+        return true;
+      },
     };
 
     for (final MapEntry(key: name, value: rufe) in aufrufe.entries) {
@@ -236,7 +244,29 @@ void main() {
       expect((k.ownerUid, k.company, k.cashregisterId, k.deviceId, k.driver, k.severalDrivers),
           ('kw_betrieb1', 'Café Welt', 'KASSE1', 'dev_taxi', ben, true));
       final d = await _sitzung(_fall('reportTaxiDuty', 'success'), []).reportDuty(plate: 'SL-5678TX');
-      expect((d.driver, d.severalDrivers, d.bookedCars, d.activeCars), (ben, true, 2, 1));
+      expect((d.driver, d.severalDrivers, d.bookedCars, d.activeCars, d.pinLength), (ben, true, 2, 1, 4));
+    });
+
+    test('pinLength fehlt (aelterer Server), ist null oder unbrauchbar: null, dann bestaetigt der Fahrer selbst', () async {
+      final voll = _fall('reportTaxiDuty', 'success');
+      for (final wert in [null, '4', 0, 4.5]) {
+        final daten = {...((voll['response'] as Map)['data'] as Map), 'pinLength': wert};
+        if (wert == null) daten.remove('pinLength');
+        final fall = {...voll, 'response': {...(voll['response'] as Map), 'data': daten}};
+        expect((await _sitzung(fall, []).reportDuty()).pinLength, isNull, reason: '$wert');
+      }
+    });
+
+    test('PIN aendern: Leeres geht nicht hinaus, keine PIN steht in einer Meldung', () async {
+      final log = <http.Request>[];
+      final c = _sitzung(_fall('changeTaxiPin', 'pin_taken'), log);
+      for (final (alt, neu) in [('', _pin), (' ', _pin), (_pin, ''), (_pin, '  ')]) {
+        await expectLater(c.changePin(current: alt, next: neu),
+            throwsA(isA<KasseneckValidationError>().having((e) => '$e', 'Text', isNot(contains(_pin)))));
+      }
+      expect(log, isEmpty);
+      await expectLater(c.changePin(current: _pin, next: '00017391'),
+          throwsA(isA<KasseneckApiError>().having((e) => '$e ${e.details}', 'Text', allOf(isNot(contains(_pin)), isNot(contains('00017391'))))));
     });
 
     test('ohne Fahrer in der Antwort ist sie ein Fehler', () async {
@@ -247,6 +277,23 @@ void main() {
         await expectLater(aufrufe[name]!(_sitzung(fall, []), const {}), throwsA(isA<KasseneckValidationError>()), reason: name);
       }
     });
+  });
+
+  test('taxiPinLength liest die Laenge aus „PIN noetig“ und „PIN falsch“, sonst null', () async {
+    Future<int?> laenge(String fall) async {
+      try {
+        await _geraet(_fall('openTaxiSession', fall), []).openSession(pin: '0001');
+      } catch (e) {
+        return taxiPinLength(e);
+      }
+      return fail('haette scheitern muessen');
+    }
+
+    expect(await laenge('pin_missing'), 4);
+    expect(await laenge('pin_wrong'), 4);
+    expect(await laenge('device_unknown'), isNull);
+    expect(taxiPinLength(const SocketException('aus')), isNull);
+    expect(taxiPinLength(null), isNull);
   });
 
   test('taxiErrorCodes: genau die Codes, mit denen diese Aufrufe antworten', () {

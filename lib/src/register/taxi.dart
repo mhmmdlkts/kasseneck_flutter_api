@@ -12,7 +12,9 @@
 ///    zweite Aufruf dasselbe.
 ///
 /// Anders als die Sitzung der normalen Kasse laeuft eine aktive
-/// Taxi-Anmeldung **nie** ab und braucht keine Erneuerung.
+/// Taxi-Anmeldung **nie** ab und braucht keine Erneuerung. Sie endet mit dem
+/// naechsten Wechsel, mit [TaxiSessionClient.close] oder dem Entfernen des
+/// Geraets.
 library;
 
 import 'package:http/http.dart' as http;
@@ -34,6 +36,7 @@ const List<String> taxiErrorCodes = [
   'login_unavailable',
   'manager_only',
   'method_not_allowed',
+  'pin_not_available',
   'pin_required',
   'register_user_not_allowed',
   'register_user_not_found',
@@ -122,6 +125,7 @@ class TaxiDuty {
     required this.severalDrivers,
     required this.bookedCars,
     required this.activeCars,
+    this.pinLength,
   });
 
   /// Wer laut Server angemeldet ist, mit heutigem Namen und heutiger Rolle.
@@ -131,7 +135,20 @@ class TaxiDuty {
   /// Vereinbarte und gerade fahrende Autos. Gezaehlt wird nur, gesperrt nie.
   final int bookedCars;
   final int activeCars;
+
+  /// So viele Ziffern hat die PIN jedes Fahrers dieser Kasse: nach der letzten
+  /// darf die App gleich anmelden. `null`, wenn sie verschieden sind,
+  /// Buchstaben haben koennen oder der Server es nicht weiss; dann bestaetigt
+  /// der Fahrer selbst. Nie raten: eine zu frueh gesendete PIN zaehlt als
+  /// Fehlversuch.
+  final int? pinLength;
 }
+
+/// [TaxiDuty.pinLength] aus einer Absage (`pin_required`, `login_failed`):
+/// solange niemand angemeldet ist, kennt die App sie nur von dort.
+int? taxiPinLength(Object? error) => error is KasseneckApiError ? _pinLaenge(error.details['pinLength']) : null;
+
+int? _pinLaenge(Object? wert) => wert is int && wert > 0 ? wert : null;
 
 /// Aufrufe, bei denen sich das gekoppelte Geraet ausweist.
 class TaxiDeviceClient {
@@ -241,7 +258,26 @@ class TaxiSessionClient {
       severalDrivers: daten['severalDrivers'] == true,
       bookedCars: zahl(daten['bookedCars']),
       activeCars: zahl(daten['activeCars']),
+      pinLength: _pinLaenge(daten['pinLength']),
     );
+  }
+
+  /// Meldet den Fahrer an diesem Geraet ab. Das Geraet bleibt gekoppelt, sein
+  /// Auto gemerkt; weiter geht es mit [TaxiDeviceClient.openSession] und einer
+  /// PIN. `session_ended` und `session_expired` heissen: er war es schon.
+  Future<void> close() => transport.call(Aufrufe.closeTaxiSession);
+
+  /// Der angemeldete Fahrer aendert seine PIN und bleibt angemeldet.
+  /// [current] falsch: `login_failed`. [next] passt nicht zur Regel des
+  /// Betriebs: `validation`. [next] ist vergeben: `pin_not_available`, ohne
+  /// Hinweis, an wen; das zaehlt wie eine falsche PIN, zu oft heisst
+  /// `too_many_attempts`.
+  Future<void> changePin({required String current, required String next}) async {
+    const name = Aufrufe.changeTaxiPin;
+    for (final (feld, wert) in [('pin', current), ('newPin', next)]) {
+      if (wert.trim().isEmpty) throw KasseneckValidationError(name, '$feld fehlt', 'request');
+    }
+    await transport.call(name, params: {'pin': current, 'newPin': next});
   }
 }
 
