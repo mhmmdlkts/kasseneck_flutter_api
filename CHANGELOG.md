@@ -7,6 +7,7 @@ Taxi app: sign out, change the PIN, sign in without confirming (backend spec 202
 - **`TaxiDuty.pinLength`** and **`taxiPinLength(error)`**: how many digits the PIN of every driver of this cash register has, so the app can sign in after the last digit. `null` when they differ, may contain letters, or the server is older; then the driver confirms as before. On `validation` from `changePin`, `taxiPinLength(error)` is the number of digits the new PIN needs.
 - **`TaxiDeviceClient.openSession(withoutDriver: true)`** and **`TaxiDriver.anonymous`**: a driver who forgot the PIN can still issue receipts, even while the PIN is locked. The paired device is signed in, not a person; cancellations, reports and receipts of the drivers are not available.
 - **`TaxiDuty.platesInUse`**: plates currently driven on other devices, for a hint when choosing a car. Empty with an older server.
+- **`TaxiSessionClient.reportDuty(vehicleId:, vehicleName:)`**: tells two cars with the same plate apart (Austrian interchangeable plates). Stored with the receipt and shown in the monthly report; the printed receipt still carries only the plate. An older server ignores both.
 
 ## 12.2.0 (2026-12-20)
 

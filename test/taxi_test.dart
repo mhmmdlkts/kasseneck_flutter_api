@@ -257,6 +257,18 @@ void main() {
       expect((d.driver, d.severalDrivers, d.bookedCars, d.activeCars, d.pinLength), (ben, true, 2, 1, 4));
     });
 
+    test('welches Auto bei gleichem Kennzeichen: Kennung und Name gehen mit, ohne sie ist die Anfrage wie bisher', () async {
+      for (final (kennung, name, soll) in [
+        ('auto_2', 'Kombi', {'vehicleId': 'auto_2', 'vehicleName': 'Kombi'}),
+        ('auto_2', null, {'vehicleId': 'auto_2'}),
+        (null, null, <String, dynamic>{}),
+      ]) {
+        final log = <http.Request>[];
+        await _sitzung(_fall('reportTaxiDuty', 'success'), log).reportDuty(plate: 'SL-1234TX', vehicleId: kennung, vehicleName: name);
+        expect(_params(log.single), {'cashregisterId': 'KASSE1', 'plate': 'SL-1234TX', ...soll});
+      }
+    });
+
     test('platesInUse: was gerade an anderen Geraeten faehrt; fehlt es (aelterer Server) oder ist es unbrauchbar, leer', () async {
       final voll = _fall('reportTaxiDuty', 'success');
       for (final (wert, soll) in [

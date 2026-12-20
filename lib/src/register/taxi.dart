@@ -267,9 +267,15 @@ class TaxiSessionClient {
   /// Meldet das gewaehlte Auto: es steht am naechsten Beleg und zaehlt als
   /// fahrend. Immer der ganze Stand: ohne [plate] faehrt hier kein gewaehltes
   /// Auto (mehr). [app] ist die Fassung, `taxi-app/<version+build>`.
-  Future<TaxiDuty> reportDuty({String? plate, String? app}) async {
+  ///
+  /// Zwei Autos koennen dasselbe Kennzeichen tragen (Wechselkennzeichen).
+  /// [vehicleId] (hoechstens 64 Zeichen, Buchstaben, Ziffern, `-`, `_`) und
+  /// der kurze [vehicleName] sagen, welches es ist. Beides steht nur im
+  /// gespeicherten Beleg und im Bericht, gedruckt wird nur das Kennzeichen.
+  /// Ein aelterer Server uebergeht beides.
+  Future<TaxiDuty> reportDuty({String? plate, String? vehicleId, String? vehicleName, String? app}) async {
     const name = Aufrufe.reportTaxiDuty;
-    final daten = await transport.call(name, params: {'plate': plate, 'app': app});
+    final daten = await transport.call(name, params: {'plate': plate, 'vehicleId': vehicleId, 'vehicleName': vehicleName, 'app': app});
     int zahl(Object? v) => v is int ? v : 0;
     return TaxiDuty(
       driver: _fahrer(name, daten['driver']),
