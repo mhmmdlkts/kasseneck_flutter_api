@@ -23,6 +23,7 @@ import '../models/print_paper.dart';
 import '../src/kasse/gutschein_wunsch.dart' show artOderNull;
 import '../src/kasse/zusaetze.dart' show isValidAddOnAt;
 import '../src/receipt/pfand_bon.dart';
+import '../src/receipt/rabattgutschein.dart';
 
 
 /// Ein Beleg am Bildschirm. Traegt er ein vollstaendiges Zeilenmodell des
@@ -124,6 +125,10 @@ class _KeckReceiptWidgetState extends State<KeckReceiptWidget> {
         ),
       );
 
+  /// Was die Rabattgutscheine mindern: dieselbe Rechnung wie am Papier und am signierten Beleg.
+  Rabattwirkung _rabatt() =>
+      rabattwirkung(widget.receipt.items, widget.receipt.vouchers, storno: widget.receipt.valueVoucherSign == -1);
+
   void setTemp() {
     temp = [
       [CrossAxisAlignment.start, 'MwSt%'],
@@ -154,41 +159,11 @@ class _KeckReceiptWidgetState extends State<KeckReceiptWidget> {
       }
     }
 
-    final int totalPromoVoucherValueCents = widget.receipt.totalPromoVoucherValueCents;
-    final int totalAmountCents = bruttoByVatCents.values.fold(0, (sum, value) => sum + value);
-    final int totalRedeemPromoVoucherUsableValueCents =
-        totalPromoVoucherValueCents > totalAmountCents ? totalAmountCents : totalPromoVoucherValueCents;
-
-    final Map<VatRate, int> promoByVatCents = {
-      for (final VatRate key in widget.receipt.vatCategories) key: 0,
-    };
-
-    if (totalRedeemPromoVoucherUsableValueCents > 0 && totalAmountCents > 0) {
-      int usedPromoCents = 0;
-
-      for (final VatRate key in widget.receipt.vatCategories) {
-        final int bruttoCents = bruttoByVatCents[key] ?? 0;
-        final int proportionalCents =
-            (totalRedeemPromoVoucherUsableValueCents * bruttoCents) ~/ totalAmountCents;
-        promoByVatCents[key] = proportionalCents;
-        usedPromoCents += proportionalCents;
-      }
-
-      final int remainingPromoCents = totalRedeemPromoVoucherUsableValueCents - usedPromoCents;
-      if (remainingPromoCents > 0) {
-        final List<VatRate> sortedKeys = [...widget.receipt.vatCategories]
-          ..sort((a, b) => (bruttoByVatCents[b] ?? 0).compareTo(bruttoByVatCents[a] ?? 0));
-
-        if (sortedKeys.isNotEmpty && (bruttoByVatCents[sortedKeys.first] ?? 0) > 0) {
-          promoByVatCents[sortedKeys.first] =
-              (promoByVatCents[sortedKeys.first] ?? 0) + remainingPromoCents;
-        }
-      }
-    }
+    final rabatt = _rabatt();
 
     for (VatRate key in widget.receipt.vatCategories) {
       final int bruttoCentsBeforePromo = bruttoByVatCents[key] ?? 0;
-      final int promoCents = promoByVatCents[key] ?? 0;
+      final int promoCents = rabatt.jeSatz[key] ?? 0;
       final int bruttoCents = bruttoCentsBeforePromo - promoCents;
       // Ganzzahlig zerlegen und die MwSt als Differenz nehmen -- getrennt aus
       // Gleitkommazahlen gerundet ging die Zeile nicht auf (39 Cent zu 20 %
@@ -221,6 +196,7 @@ class _KeckReceiptWidgetState extends State<KeckReceiptWidget> {
     final einwegCents = singleUseDepositCents(widget.receipt.items);
     final auszahlung = returnOnlyPayoutLines(widget.receipt, formatCents: formatCents);
     final ruecknahme = returnPointLine(widget.receipt);
+    final rabatt = _rabatt();
     return SizedBox(
       child: Container(
         decoration: BoxDecoration(
@@ -333,7 +309,7 @@ class _KeckReceiptWidgetState extends State<KeckReceiptWidget> {
                       ),
                       // Am Storno-Beleg nur als Bezug, ohne Betrag (siehe subSumCents).
                       if (widget.receipt.valueVoucherSign == 1)
-                        Text('-${formatCents(voucher.valueCents??0)} EUR', style: textStyle),
+                        Text('-${formatCents(rabatt.fuer(voucher))} EUR', style: textStyle),
                     ],
                   ),
                 ],

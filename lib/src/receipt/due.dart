@@ -59,6 +59,7 @@ import 'package:kreiseck_validator/kreiseck_validator.dart' show VoucherCode;
 import '../kasse/gutschein.dart';
 import '../register/fehler.dart' show ErrorOutcome;
 import 'gutschein_plan.dart';
+import 'rabattgutschein.dart' show verteileRabatt;
 
 /// Stabiler Code von [ReceiptDueError], gleich fuer jede Ursache.
 const String receiptDueErrorCode = 'receipt_due_unavailable';
@@ -969,21 +970,7 @@ const _fuenf = [topfStandard, topfReduced1, topfReduced2, topfZero, topfSpecial]
     // Deckel auf die gerundeten Toepfe: sonst bliebe bei Bruchmengen ein Cent offen oder ginge unter null.
     final rabattCents = centAusEuro(rabatt);
     final nutzbarCents = rabattCents > basis ? basis : rabattCents;
-    final anteil = List<int>.filled(cents.length, 0);
-    if (basis > 0 && nutzbarCents > 0) {
-      for (var i = 0; i < cents.length; i++) {
-        anteil[i] = ((nutzbarCents * cents[i]) / basis).floor();
-      }
-      final rest = nutzbarCents - anteil.fold<int>(0, (s, a) => s + a);
-      if (rest > 0) {
-        // Groesster Topf; bei Gleichstand der erste.
-        var groesster = 0;
-        for (var i = 1; i < cents.length; i++) {
-          if (cents[i] > cents[groesster]) groesster = i;
-        }
-        if (cents[groesster] > 0) anteil[groesster] += rest;
-      }
-    }
+    final anteil = verteileRabatt(cents, nutzbarCents);
     for (var i = 0; i < _fuenf.length; i++) {
       t[_fuenf[i]] = (cents[i] - anteil[i]) / 100;
     }

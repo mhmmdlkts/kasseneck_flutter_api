@@ -27,6 +27,7 @@ import '../enums/voucher_action.dart';
 import '../enums/voucher_type.dart';
 import '../src/kasse/belege.dart' show ReceiptOperator;
 import '../src/kasse/pfand.dart' show DepositSharedReturnPoint;
+import '../src/receipt/rabattgutschein.dart' show rabattwirkung;
 import '../src/receipt/sumup_cloud.dart' show isSumupCloudWithoutBlock;
 import 'kasseneck_item.dart';
 import 'receipt_customer.dart';
@@ -640,6 +641,9 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
   /// (`kind: 'discount'`) zurueck, und belegToepfe verteilt einen Promo-Eintrag
   /// nur auf eine positive Topfsumme, die ein Storno nie hat.
   ///
+  /// Ein eingeloester Promo-Gutschein mindert hoechstens das Entgelt des Betriebs, nie das Trinkgeld fuer Mitarbeiter
+  /// oder Pfand -- genau wie am signierten Beleg.
+  ///
   /// Gutscheine der neuen Form (Spec 2026-10-14): ihr Betrag steht als Position
   /// (`kind: 'voucher'` bei Einzweck/Leistung, `'voucher_float'` im 0-%-Topf)
   /// und zaehlt hier schon mit den Positionen. Ein Eintrag mit
@@ -654,14 +658,11 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
     }
     for (KeckVoucher voucher in vouchers??[]) {
       if (voucher.zeroRateBucket == true) continue;
-      if (valueVoucherSign == 1 && voucher.action == VoucherAction.redeem && artOderNull(voucher) == VoucherType.promo) {
-        cents -= voucher.valueCents ?? 0;
-      }
       if (voucher.action == VoucherAction.sell && artOderNull(voucher) == VoucherType.value) {
         cents += valueVoucherSign * (voucher.valueCents ?? 0);
       }
     }
-    return cents;
+    return cents - rabattwirkung(items, vouchers, storno: valueVoucherSign == -1).gesamtCents;
   }
 
   /// Gesamtsumme in **Cent** (exakte Integer-Arithmetik); eingeloeste
@@ -727,7 +728,8 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
 
   String get taxInfo => (vatId?.isNotEmpty ?? false) ? vatId! : taxNumber;
 
-  /// Summe der eingeloesten Promo-Gutscheine in **Cent** (exakt).
+  /// Summe der eingeloesten Promo-Gutscheine in **Cent** (exakt), zum Nennwert. Was sie am Beleg wirklich mindern,
+  /// kann kleiner sein: nie mehr als das Entgelt, siehe [subSumCents].
   int get totalPromoVoucherValueCents {
     int cents = 0;
     for (KeckVoucher voucher in vouchers??[]) {

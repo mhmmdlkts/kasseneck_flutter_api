@@ -28,6 +28,7 @@ import '../src/receipt/sumup_cloud.dart' show sumupCloudLines;
 import '../src/kasse/gutschein_wunsch.dart' show artOderNull;
 import '../src/kasse/zusaetze.dart' show isValidAddOnAt;
 import '../src/receipt/gutschein_bon.dart';
+import '../src/receipt/rabattgutschein.dart';
 import '../src/vat_math.dart';
 import 'kasseneck_item.dart';
 import 'receipt_grid.dart' show wrapWords;
@@ -511,7 +512,7 @@ class PrintPaper {
       _positionsZeile(item, item.name, betrag, zusatz: zusatz);
     }
 
-    int totalPromoVoucherValueCents = 0;
+    final rabatt = rabattwirkung(receipt.items, receipt.vouchers, storno: receipt.valueVoucherSign == -1);
     for (KeckVoucher voucher in receipt.vouchers??[]) {
       // Betrag steht als Position (Einzweck, Leistung, 0-%-Topf): weder Zeile
       // noch 0-%-Zeile aus dem Eintrag, sonst zaehlte er doppelt.
@@ -540,8 +541,7 @@ class PrintPaper {
         // Am Storno-Beleg nur als Bezug: den Rabatt nimmt die Position
         // „Gutschein-Ausgleich“ zurueck (siehe subSumCents).
         final bool storno = receipt.valueVoucherSign == -1;
-        if (!storno) totalPromoVoucherValueCents += voucher.valueCents ?? 0;
-        addDoubleText(voucher.receiptText, storno ? '' : '-${formatCents(voucher.valueCents??0)} EUR', leftWidth: 7, rightWidth: 5);
+        addDoubleText(voucher.receiptText, storno ? '' : '-${formatCents(rabatt.fuer(voucher))} EUR', leftWidth: 7, rightWidth: 5);
       }
     }
 
@@ -557,37 +557,9 @@ class PrintPaper {
       vatTableBruttoByVatCents[key] = bruttoCents;
     });
 
-    final int totalAmountCents = vatTableBruttoByVatCents.values.fold(0, (sum, value) => sum + value);
-    final int usablePromoVoucherValueCents =
-        totalPromoVoucherValueCents > totalAmountCents ? totalAmountCents : totalPromoVoucherValueCents;
-
-    if (usablePromoVoucherValueCents > 0 && totalAmountCents > 0) {
-      final Map<VatRate, int> promoByVatCents = {
-        for (final VatRate key in vatTableBruttoByVatCents.keys) key: 0,
-      };
-
-      int usedPromoCents = 0;
-      vatTableBruttoByVatCents.forEach((key, bruttoCents) {
-        final int proportionalCents = (usablePromoVoucherValueCents * bruttoCents) ~/ totalAmountCents;
-        promoByVatCents[key] = proportionalCents;
-        usedPromoCents += proportionalCents;
-      });
-
-      final int remainingPromoCents = usablePromoVoucherValueCents - usedPromoCents;
-      if (remainingPromoCents > 0) {
-        final List<MapEntry<VatRate, int>> sortedGroups = vatTableBruttoByVatCents.entries.toList()
-          ..sort((a, b) => b.value.compareTo(a.value));
-
-        if (sortedGroups.isNotEmpty && sortedGroups.first.value > 0) {
-          promoByVatCents[sortedGroups.first.key] =
-              (promoByVatCents[sortedGroups.first.key] ?? 0) + remainingPromoCents;
-        }
-      }
-
-      promoByVatCents.forEach((key, promoCents) {
-        vatTableBruttoByVatCents[key] = (vatTableBruttoByVatCents[key] ?? 0) - promoCents;
-      });
-    }
+    rabatt.jeSatz.forEach((satz, cents) {
+      vatTableBruttoByVatCents[satz] = (vatTableBruttoByVatCents[satz] ?? 0) - cents;
+    });
 
     // Ein Zahlungsbeleg hat keine Steuertabelle (seine Umsatzsteuer steht auf der Rechnung).
     final bool ohneSteuertabelle = istNurRechnungszahlung(receipt) && vatTableBruttoByVatCents.isEmpty;
