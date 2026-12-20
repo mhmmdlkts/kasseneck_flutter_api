@@ -153,9 +153,12 @@ const Set<String> _wiederholbar = {
   'renewRegisterSession',
   // Taxi-App: gebucht wird nichts. openTaxiSession legt eine Anmeldung an, die ohne activate nach zwei Minuten
   // verfaellt; activateTaxiSession, reportTaxiDuty und unpairTaxiDevice enden beim zweiten Mal im selben Stand.
+  // closeTaxiSession: beim zweiten Mal „schon abgemeldet“. changeTaxiPin: beim zweiten Mal stimmt die alte PIN nicht mehr.
   'activateTaxiSession',
   'checkTaxiPin',
   'openTaxiSession',
+  'changeTaxiPin',
+  'closeTaxiSession',
   'reportTaxiDuty',
   'unpairTaxiDevice',
   // Liefert denselben Code noch einmal; ein zweiter Aufruf aendert nichts.
