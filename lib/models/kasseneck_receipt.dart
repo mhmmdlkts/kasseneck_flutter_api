@@ -889,7 +889,8 @@ Object? _zeilenMitRueckgabe(Object? positionen) {
 /// `deposit`/`deposit_return`, `pfandartId` -> `depositTypeId`, `pfandZu` ->
 /// `depositFor`, `pfandArt` `einweg`/`mehrweg` -> `depositKind`
 /// `single_use`/`reusable`, `jeStueck` -> `perUnit`, `eigen` -> `ownFilling`,
-/// `zusatzZu` -> `addOnOf`. Ein schon englischer Schluessel gewinnt; kopiert,
+/// `zusatzZu` -> `addOnOf`, dazu die Betraege eines Stornos (Teilerstattung,
+/// schon Erstattetes, Rabattanteil). Ein schon englischer Schluessel gewinnt; kopiert,
 /// veraendert die Eingabe nie.
 const Map<String, String> _positionNamen = {
   'zusatzZu': 'addOnOf',
@@ -898,6 +899,10 @@ const Map<String, String> _positionNamen = {
   'pfandArt': 'depositKind',
   'jeStueck': 'perUnit',
   'eigen': 'ownFilling',
+  'teilbetragZu': 'partialRefundOf',
+  'betragCents': 'amountCents',
+  'ausgleichCents': 'alreadyRefundedCents',
+  'rabattCents': 'discountCents',
 };
 const Map<Object?, String> _pfandArtNachAussen = {'einweg': 'single_use', 'mehrweg': 'reusable'};
 const Map<Object?, String> _pfandKindNachAussen = {'pfand': 'deposit', 'pfand_rueckgabe': 'deposit_return'};

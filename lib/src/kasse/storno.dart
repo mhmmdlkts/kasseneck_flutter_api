@@ -11,10 +11,13 @@
 /// Zurücknehmen — nur einen weiteren Beleg.
 library;
 
+import 'dart:math' show max, min;
+
 import '../../enums/credit_card_provider.dart';
 import '../../enums/keck_payment_method.dart';
 import '../../enums/voucher_action.dart';
 import '../../enums/voucher_type.dart';
+import '../../enums/vat_rate.dart';
 import '../../models/kasseneck_item.dart';
 import '../../models/kasseneck_receipt.dart';
 import '../../models/keck_payment.dart';
@@ -55,25 +58,212 @@ bool isCancellationErrorCode(Object? value) => value is String && cancellationEr
 /// ein Abbruch irgendwann einmal eine Reservierung stehen ließ.
 const int cancellationReservationMs = 120000;
 
-/// Restmenge je Position: Belegmenge minus alles, was storniert oder **frisch**
-/// reserviert ist; nie unter null.
-List<int> remainingQuantities(KasseneckReceipt receipt, {int? nowMs}) {
-  final rest = [for (final p in receipt.items) p.quantity];
+/// Eine Position aus `cancellations[].items[]`, die zaehlt. An einer Teilerstattung ist [quantity] 0 und [amountCents]
+/// der Betrag; [alreadyRefundedCents] mindert eine Menge um schon Erstattetes; [discountCents] ist der zurueckgenommene
+/// Anteil einer Rabattzeile (`null` = folgt aus der Menge, 0 = es war nichts mehr offen).
+typedef _StornoPosition = ({int index, int quantity, int amountCents, int alreadyRefundedCents, int? discountCents});
+
+int _cent(Object? wert) => wert is int && wert > 0 ? wert : 0;
+
+/// Die Positionen aller Eintraege, die zaehlen: abgeschlossene immer, Reservierungen nur, solange sie frisch sind.
+Iterable<_StornoPosition> _stornoPositionen(KasseneckReceipt receipt, int? nowMs) sync* {
   final zeit = nowMs ?? DateTime.now().millisecondsSinceEpoch;
   for (final eintrag in receipt.cancellations) {
     final at = eintrag['at'];
-    // Eine Reservierung zählt nur, solange sie frisch ist.
     if (eintrag['pending'] == true && (at is! num || at < zeit - cancellationReservationMs)) continue;
     for (final pos in (eintrag['items'] as List?) ?? const []) {
       if (pos is! Map) continue;
       final index = pos['index'];
       final menge = pos['quantity'];
-      if (index is! int || index < 0 || index >= rest.length) continue;
-      if (menge is! int) continue;
-      rest[index] = rest[index] - menge < 0 ? 0 : rest[index] - menge;
+      if (index is! int || index < 0 || index >= receipt.items.length || menge is! int) continue;
+      yield (
+        index: index,
+        quantity: menge,
+        amountCents: _cent(pos['amountCents']),
+        alreadyRefundedCents: _cent(pos['alreadyRefundedCents']),
+        discountCents: pos['discountCents'] is int && pos['discountCents'] as int >= 0 ? pos['discountCents'] as int : null,
+      );
     }
   }
-  return rest;
+}
+
+/// Woraus die Erstattung einer Position kommt: aus dem ganzen Beleg (`null`) und aus ihrem Steuersatz; ein Rabatt
+/// mindert beide. Pfand wird nie rabattiert und zaehlt nur zum Beleg, Trinkgeld ist kein Teil des Preises.
+List<VatRate?> _toepfeVon(KasseneckItem z) => z.isTip ? const [] : (z.kind == 'deposit' ? const [null] : [null, z.vat]);
+
+/// Was am Beleg noch offen ist: Menge und Wert je Position und Cent je Topf. Zwilling von `offenes` im npm-Paket.
+({List<int> rest, List<int> wert, Map<VatRate?, int> toepfe, Set<int> mitBetrag}) _offenes(KasseneckReceipt receipt, int? nowMs) {
+  final zeilen = receipt.items;
+  final rest = [for (final z in zeilen) z.quantity];
+  final wert = [for (final z in zeilen) z.quantity * z.priceCents];
+  final toepfe = <VatRate?, int>{};
+  void buche(int i, int cents) {
+    for (final t in _toepfeVon(zeilen[i])) {
+      toepfe[t] = (toepfe[t] ?? 0) + cents;
+    }
+  }
+
+  for (var i = 0; i < zeilen.length; i++) {
+    buche(i, wert[i]);
+  }
+  final mitBetrag = <int>{};
+  for (final p in _stornoPositionen(receipt, nowMs)) {
+    rest[p.index] = max(0, rest[p.index] - p.quantity);
+    final anteil = p.discountCents;
+    final zurueck = anteil != null ? -anteil : p.quantity * zeilen[p.index].priceCents + p.amountCents - p.alreadyRefundedCents;
+    wert[p.index] -= zurueck;
+    buche(p.index, -zurueck);
+    if (p.amountCents > 0) mitBetrag.add(p.index);
+  }
+  // Was ueber Betraege ganz erstattet ist, zaehlt als storniert: die Position selbst und jeder Topf, aus dem sie kam.
+  final leer = {for (final i in mitBetrag) ..._toepfeVon(zeilen[i]).where((t) => toepfe[t]! <= 0)};
+  for (var i = 0; i < zeilen.length; i++) {
+    if ((mitBetrag.contains(i) && wert[i] <= 0) || _toepfeVon(zeilen[i]).any(leer.contains)) rest[i] = 0;
+  }
+  return (rest: rest, wert: wert, toepfe: toepfe, mitBetrag: mitBetrag);
+}
+
+/// Restmenge je Position: Belegmenge minus alles, was storniert oder **frisch**
+/// reserviert ist; nie unter null. Eine Teilerstattung ueber einen Betrag nimmt
+/// keine Menge; was ueber Betraege ganz erstattet ist, hat die Restmenge 0.
+List<int> remainingQuantities(KasseneckReceipt receipt, {int? nowMs}) => _offenes(receipt, nowMs).rest;
+
+/// Wie viel je Position noch als Betrag erstattet werden kann (`itemAmountsCents`
+/// an `cancelReceipt`), in Cent: ihr offener Wert, hoechstens was von ihrem
+/// Steuersatz und vom ganzen Beleg offen ist (ein Rabatt mindert beides). 0, wo
+/// es keinen Betrag gibt: Trinkgeld, Rabatt, Pfand, Gutschein, Zahlung auf
+/// Rechnung und jeder Beleg mit Gutschein.
+///
+/// Dieselben Zahlen wie `CancelReceiptResult.remainingCents`, nur vor dem ersten
+/// Aufruf. Mehrere Betraege zusammen duerfen den Steuersatz und den Beleg
+/// trotzdem nicht ueberziehen; das prueft der Server (`amount_exceeds_remaining`).
+///
+/// Wirft [KasseneckValidationError], wenn eine Position nicht exakt gelesen ist.
+List<int> refundableAmountsCents(KasseneckReceipt receipt, {int? nowMs}) {
+  if (receipt.vouchers?.isNotEmpty ?? false) return [for (final _ in receipt.items) 0];
+  _nurExakt(receipt);
+  final (rest: _, :wert, :toepfe, mitBetrag: _) = _offenes(receipt, nowMs);
+  return [
+    for (final (i, z) in receipt.items.indexed)
+      const {'tip', 'discount', 'voucher', 'voucher_float', 'invoice_payment', 'deposit'}.contains(z.kind) || z.priceCents <= 0 || z.quantity <= 0
+          ? 0
+          : max(0, [wert[i], for (final t in _toepfeVon(z)) toepfe[t]!].reduce(min)),
+  ];
+}
+
+/// Ein gerundet gelesener Wert (`lossyRead`) ergaebe einen falschen Betrag: lieber ein Fehler.
+void _nurExakt(KasseneckReceipt receipt) {
+  for (final z in receipt.items) {
+    if (z.lossyRead != null) {
+      throw KasseneckValidationError(Aufrufe.cancelReceipt, 'Position "${z.name}" ist nicht exakt gelesen (${z.lossyRead})', 'request');
+    }
+  }
+}
+
+int _summe(Iterable<num> zahlen) => zahlen.fold<num>(0, (s, z) => s + z).round();
+
+/// Was `cancelReceipt` mit `prorateDiscount: true` an den Rabattzeilen
+/// zuruecknimmt: je Position Cent, positiv, an jeder anderen Zeile 0. Der offene
+/// Rabatt verteilt sich je Steuersatz nach Wert auf die offene Ware, die letzte
+/// Ware nimmt den Rest; ist in einem Satz mehr Rabatt offen als Ware, traegt ihn
+/// die ganze Ware des Belegs. Trinkgeld und Pfand zaehlen nicht.
+///
+/// Fuer die Kasse: sie zeigt den Betrag und bucht eine Karte zurueck, bevor der
+/// Storno-Beleg entsteht, und braucht darum denselben Betrag wie der Server.
+/// Zwilling von `proratedDiscountCents` im npm-Paket, gemeinsame Faelle in
+/// `cancellation-discount-cases.json`. [items] und [itemAmountsCents] wie an
+/// `cancelReceipt`; fehlen beide, gilt alles, was offen ist. Eine genannte
+/// Rabattzeile zaehlt nicht.
+///
+/// Wirft [KasseneckValidationError], wenn eine Position nicht exakt gelesen ist
+/// ([KasseneckItem.lossyRead]): ein geschaetzter Anteil waere ein falscher Betrag.
+List<int> proratedDiscountCents(KasseneckReceipt receipt, {List<CancellationItem>? items, Map<int, int>? itemAmountsCents, int? nowMs}) {
+  final zeilen = receipt.items;
+  final raus = List<int>.filled(zeilen.length, 0);
+  final rabatte = [for (final (i, z) in zeilen.indexed) if (z.isDiscount && z.priceCents < 0 && z.quantity > 0) i];
+  if (rabatte.isEmpty) return raus;
+  _nurExakt(receipt);
+  final ware = [
+    for (final (i, z) in zeilen.indexed)
+      if (!const {'tip', 'deposit', 'deposit_return'}.contains(z.kind) && z.priceCents > 0 && z.quantity > 0) i,
+  ];
+
+  final (:rest, wert: offen, toepfe: _, mitBetrag: _) = _offenes(receipt, nowMs);
+  final ganz = items == null && itemAmountsCents == null;
+  int menge(int i) => ganz ? rest[i] : _summe([for (final p in items ?? const <CancellationItem>[]) if (p.index == i) p.quantity]);
+  final offenerRabatt = [for (final i in Iterable<int>.generate(zeilen.length)) rabatte.contains(i) && rest[i] > 0 ? max(0, -offen[i]) : 0];
+  final offeneWare = [
+    for (final i in Iterable<int>.generate(zeilen.length))
+      ware.contains(i) && rest[i] > 0 ? max(0, offen[i] - (itemAmountsCents?[i] ?? 0)) : 0,
+  ];
+  final jetzt = [for (final i in Iterable<int>.generate(zeilen.length)) offeneWare[i] > 0 ? offeneWare[i] * menge(i) / rest[i] : 0.0];
+
+  num werte(Iterable<int> liste, List<num> w) => liste.fold<num>(0, (s, i) => s + w[i]);
+  // Anteil einer Gruppe; auf ihre Zeilen nach dem offenen Betrag verteilt, in Summe genau.
+  int verteile(List<int> liste, num offeneCents, num zurueckCents) {
+    final gesamt = werte(liste, offenerRabatt);
+    final cents = offeneCents > 0 ? min((gesamt * zurueckCents / offeneCents).round(), zurueckCents.floor()) : 0;
+    var bisher = 0;
+    var vergeben = 0;
+    for (final i in liste) {
+      bisher += offenerRabatt[i];
+      raus[i] = (gesamt > 0 ? (cents * bisher / gesamt).round() : 0) - vergeben;
+      vergeben += raus[i];
+    }
+    return cents;
+  }
+
+  final uebrig = <int>[];
+  num gedeckterRabatt = 0;
+  var vergeben = 0;
+  for (final satz in {for (final i in rabatte) zeilen[i].vat}) {
+    final rabatteImSatz = [for (final i in rabatte) if (zeilen[i].vat == satz) i];
+    final wareImSatz = [for (final i in ware) if (zeilen[i].vat == satz) i];
+    final rabattCents = werte(rabatteImSatz, offenerRabatt);
+    final wareCents = werte(wareImSatz, offeneWare);
+    if (rabattCents > wareCents) {
+      uebrig.addAll(rabatteImSatz);
+      continue;
+    }
+    gedeckterRabatt += rabattCents;
+    vergeben += verteile(rabatteImSatz, wareCents, werte(wareImSatz, jetzt));
+  }
+  verteile(uebrig, werte(ware, offeneWare) - gedeckterRabatt, werte(ware, jetzt) - vergeben);
+  return raus;
+}
+
+/// Was `cancelReceipt` mit `prorateDiscount: true` zurueckzahlt, in Cent: je
+/// Position (ein Rabattanteil negativ) und zusammen. Fuer die Kasse: sie zeigt
+/// den Betrag und bucht eine Karte zurueck, bevor der Storno-Beleg entsteht.
+/// [items] und [itemAmountsCents] wie an `cancelReceipt`; fehlen beide, gilt
+/// alles, was offen ist. Nach einer Teilerstattung bringt eine Menge nur noch
+/// ihren Anteil am offenen Wert. Gutscheine sind nicht enthalten.
+///
+/// Wirft [KasseneckValidationError], wenn eine Position nicht exakt gelesen ist.
+({List<int> lineCents, int totalCents}) cancellationRefund(KasseneckReceipt receipt, {List<CancellationItem>? items, Map<int, int>? itemAmountsCents, int? nowMs}) {
+  _nurExakt(receipt);
+  final (:rest, :wert, toepfe: _, :mitBetrag) = _offenes(receipt, nowMs);
+  final rabatt = proratedDiscountCents(receipt, items: items, itemAmountsCents: itemAmountsCents, nowMs: nowMs);
+  final ganz = items == null && itemAmountsCents == null;
+  final lineCents = [
+    for (final (i, z) in receipt.items.indexed)
+      if (z.isDiscount && z.priceCents < 0)
+        -rabatt[i]
+      else
+        _mengenWert(
+              ganz ? rest[i] : _summe([for (final p in items ?? const <CancellationItem>[]) if (p.index == i) p.quantity]),
+              z.priceCents,
+              mitBetrag.contains(i) ? (rest: rest[i], wert: wert[i]) : null,
+            ) +
+            (itemAmountsCents?[i] ?? 0),
+  ];
+  return (lineCents: lineCents, totalCents: _summe(lineCents));
+}
+
+/// Wert einer Menge; nach einer Teilerstattung ([offen]) ihr Anteil am offenen Wert, der letzte Rest genau.
+int _mengenWert(int menge, int priceCents, ({int rest, int wert})? offen) {
+  if (menge <= 0 || offen == null) return menge * priceCents;
+  return menge >= offen.rest ? offen.wert : (offen.wert * menge / offen.rest).round();
 }
 
 /// Darf dieser Beleg storniert werden?

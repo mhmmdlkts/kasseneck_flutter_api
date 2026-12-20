@@ -69,6 +69,11 @@ class KasseneckItem {
   /// faellt beim Lesen weg (`null`), wie am Rand des Servers.
   final String? returnDisposition;
 
+  /// Nur an Storno-Zeilen, die einen Betrag statt einer Menge zuruecknehmen
+  /// (Teilerstattung, schon Erstattetes, anteiliger Rabatt): Index der Position
+  /// im Original. Setzt der Server; `null` an allen anderen Zeilen.
+  final int? partialRefundOf;
+
   /// Zusatz-Kacheln (11.18.0): Index der Hauptposition im selben Beleg; nur
   /// an Zusatzpositionen. Der Server prueft: ganze Zahl, zeigt nach vorne auf
   /// eine Warenposition, die selbst kein Zusatz ist (`invalid_add_on_reference`).
@@ -115,6 +120,7 @@ class KasseneckItem {
     this.lossyRead,
     this.originalIndex,
     this.returnDisposition,
+    this.partialRefundOf,
     this.addOnOf,
     this.depositTypeId,
     this.depositFor,
@@ -261,6 +267,7 @@ class KasseneckItem {
       // sie); eine Verkaufszeile traegt beides nie.
       'originalIndex': ?originalIndex,
       'returnDisposition': ?returnDisposition,
+      'partialRefundOf': ?partialRefundOf,
       // Zusatz-Kacheln: Verweis auf die Hauptposition nur, wenn gesetzt.
       if (addOnOf != null && addOnOf! >= 0) 'addOnOf': addOnOf,
     };
@@ -300,6 +307,7 @@ class KasseneckItem {
       // unbekannter Wert faellt weg wie im JS-Zwilling).
       originalIndex: json['originalIndex'] is int && (json['originalIndex'] as int) >= 0 ? json['originalIndex'] as int : null,
       returnDisposition: isReturnDisposition(json['returnDisposition']) ? json['returnDisposition'] as String : null,
+      partialRefundOf: json['partialRefundOf'] is int && (json['partialRefundOf'] as int) >= 0 ? json['partialRefundOf'] as int : null,
       // Zusatz-Kacheln: nur eine ganze Zahl >= 0 (wie im JS-Zwilling).
       addOnOf: json['addOnOf'] is int && (json['addOnOf'] as int) >= 0 ? json['addOnOf'] as int : null,
       // Pfand & Leergut (wie im JS-Zwilling nur an Pfandzeilen gelesen).
