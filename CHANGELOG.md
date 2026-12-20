@@ -1,4 +1,4 @@
-## 12.3.0 (not yet published)
+## 12.3.0 (2026-12-20)
 
 Cancellations: refund of a free amount, discount in proportion, cancellations written on paper; twin of npm 1.57.0 and 1.58.0 (backend specs 2026-12-19-storno-teilbetrag, 2026-12-20-storno-rabatt and the addendum in 2026-10-30-nacherfassung-handbeleg). Reason: only whole quantities could be refunded; a partial cancellation left the whole discount on the rest, so one of three items gave back its full price; and a cancellation handwritten during an outage could not be recorded. Additive: every existing call, result, golden and text behaves as before. The new parameters are on both `cancelReceipt` methods (`KasseneckApi`, `RegisterReceiptClient`).
 
