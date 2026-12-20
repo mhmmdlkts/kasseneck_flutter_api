@@ -11,6 +11,7 @@ Cancellations: refund of a free amount, discount in proportion, cancellations wr
 - **Result:** `CancelReceiptResult.remainingCents`, only when an amount has been refunded on the original.
 - **Error codes:** `cancellationErrorCodes` adds `invalid_refund_amount`, `amount_exceeds_remaining`, `amount_not_allowed`.
 - **Reading:** `KasseneckItem.partialRefundOf` names the original line on the cancellation receipt; `remainingQuantities` returns 0 for a line, and for every line of a VAT rate, whose value has been refunded completely by amounts; `migrateStoredReceiptJson` reads the stored names; `ReceiptCancelledItem.amountCents` on the webhook `receipt.cancelled`.
+- **Half cents in the amount due:** `receiptDueCents` rounds each VAT rate once and away from zero, as the server does since 2026-12-20 (backend spec 2026-12-20-beleg-rundung), so a full cancellation gives back exactly what was sold. Only fractional quantities can land on half a cent; whole quantities give the same cent as before.
 - **Contract 1.58.0:** the text catalog gains the words for a refund by amount, for the share of a discount and for a cancellation written on paper (`cancellation.scope_amount`, `cancellation.discount_share`, `cancellation.paper_*`, `manual_receipt.*`), code-table layout record from 1.58.0 (lines unchanged).
 
 ## 12.2.0 (2026-12-20)
