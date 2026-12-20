@@ -51,9 +51,9 @@ const List<String> taxiErrorCodes = [
   'validation',
 ];
 
-/// Ein Fahrer, wie ihn der Server nennt.
+/// Wer angemeldet ist, wie ihn der Server nennt.
 class TaxiDriver {
-  const TaxiDriver({required this.id, required this.name, required this.manager});
+  const TaxiDriver({required this.id, required this.name, required this.manager, this.anonymous = false});
 
   /// Kennung des Kassen-Benutzers; steht auch als `operator.uid` am Beleg.
   final String id;
@@ -62,12 +62,16 @@ class TaxiDriver {
   /// Chef: sieht alle Belege und Berichte und darf das Geraet entfernen.
   final bool manager;
 
-  @override
-  bool operator ==(Object other) =>
-      other is TaxiDriver && other.id == id && other.name == name && other.manager == manager;
+  /// Niemand: das Geraet kassiert ohne Anmeldung
+  /// ([TaxiDeviceClient.openSession] mit `withoutDriver`).
+  final bool anonymous;
 
   @override
-  int get hashCode => Object.hash(id, name, manager);
+  bool operator ==(Object other) =>
+      other is TaxiDriver && other.id == id && other.name == name && other.manager == manager && other.anonymous == anonymous;
+
+  @override
+  int get hashCode => Object.hash(id, name, manager, anonymous);
 
   @override
   String toString() => 'TaxiDriver($id, manager: $manager)';
@@ -126,6 +130,7 @@ class TaxiDuty {
     required this.bookedCars,
     required this.activeCars,
     this.pinLength,
+    this.platesInUse = const [],
   });
 
   /// Wer laut Server angemeldet ist, mit heutigem Namen und heutiger Rolle.
@@ -142,6 +147,10 @@ class TaxiDuty {
   /// der Fahrer selbst. Nie raten: eine zu frueh gesendete PIN zaehlt als
   /// Fehlversuch.
   final int? pinLength;
+
+  /// Kennzeichen, die gerade an anderen Geraeten fahren, ohne die eigenen des
+  /// Fahrers. Nur ein Hinweis: waehlen darf er das Auto trotzdem.
+  final List<String> platesInUse;
 }
 
 /// [TaxiDuty.pinLength] aus einer Absage (`pin_required`, `login_failed`):
@@ -188,9 +197,14 @@ class TaxiDeviceClient {
   /// Bereitet die Anmeldung eines Fahrers vor. Ohne [pin] nur, wenn der Server
   /// weiss, wer faehrt: die erste Anmeldung mit einem Code fuer einen Fahrer,
   /// oder der einzige Fahrer dieser Kasse; sonst `pin_required`.
-  Future<TaxiSession> openSession({String? pin}) async {
+  ///
+  /// Mit [withoutDriver] kassiert das Geraet ohne Anmeldung, auch waehrend
+  /// einer PIN-Sperre: wer seine PIN vergessen hat, soll trotzdem kassieren
+  /// koennen. Stornieren, Berichte und fremde Belege gehen dann nicht.
+  Future<TaxiSession> openSession({String? pin, bool withoutDriver = false}) async {
     const name = Aufrufe.openTaxiSession;
-    final daten = await _rufen(name, pin: pin, pinPflicht: pin != null);
+    if (withoutDriver && pin != null) throw KasseneckValidationError(name, 'pin und withoutDriver zugleich', 'request');
+    final daten = await _rufen(name, pin: pin, pinPflicht: pin != null, dazu: {if (withoutDriver) 'withoutDriver': true});
     final ablauf = daten['expiresAt'];
     if (ablauf is! int) throw _fehlt(name, 'expiresAt');
     return TaxiSession(
@@ -205,7 +219,8 @@ class TaxiDeviceClient {
   /// Danach nimmt der Server nichts mehr von ihm an.
   Future<void> unpair(String pin) => _rufen(Aufrufe.unpairTaxiDevice, pin: pin, pinPflicht: true);
 
-  Future<Map<String, dynamic>> _rufen(String name, {required String? pin, required bool pinPflicht}) async {
+  Future<Map<String, dynamic>> _rufen(String name,
+      {required String? pin, required bool pinPflicht, Map<String, dynamic> dazu = const {}}) async {
     for (final (feld, wert) in [('ownerUid', ownerUid), ('deviceId', deviceId), ('deviceSecret', deviceSecret)]) {
       if (wert.trim().isEmpty) throw KasseneckValidationError(name, '$feld fehlt', 'request');
     }
@@ -217,6 +232,7 @@ class TaxiDeviceClient {
       'deviceId': deviceId,
       'deviceSecret': deviceSecret,
       'pin': ?pin,
+      ...dazu,
     });
   }
 }
@@ -261,6 +277,7 @@ class TaxiSessionClient {
       bookedCars: zahl(daten['bookedCars']),
       activeCars: zahl(daten['activeCars']),
       pinLength: _pinLaenge(daten['pinLength']),
+      platesInUse: switch (daten['platesInUse']) { final List<dynamic> l => l.whereType<String>().toList(), _ => const [] },
     );
   }
 
@@ -292,6 +309,7 @@ TaxiDriver _fahrer(String name, Object? wert) {
     id: _pflichtfeld(name, daten, 'id'),
     name: _text(daten['name']),
     manager: daten['manager'] == true,
+    anonymous: daten['anonymous'] == true,
   );
 }
 

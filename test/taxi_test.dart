@@ -55,7 +55,7 @@ Map<String, dynamic> _params(http.Request r) => (jsonDecode(r.body) as Map)['par
 Matcher _mitCode(String code) => throwsA(isA<KasseneckApiError>().having((e) => e.code, 'code', code));
 
 /// Faelle, die der Client so nie sendet (falsche Methode, fehlende Angaben, Vorabfrage des Browsers).
-const _nieGesendet = {'get', 'data_missing', 'preflight_options'};
+const _nieGesendet = {'get', 'data_missing', 'preflight_options', 'without_driver_invalid'};
 
 void main() {
   group('Koppeln', () {
@@ -83,11 +83,11 @@ void main() {
   });
 
   group('Ausweis ist das Geraet', () {
-    final aufrufe = <String, Future<Object?> Function(TaxiDeviceClient c, String? pin)>{
-      'checkTaxiPin': (c, pin) => c.checkPin(pin ?? ''),
-      'openTaxiSession': (c, pin) => c.openSession(pin: pin),
-      'unpairTaxiDevice': (c, pin) async {
-        await c.unpair(pin ?? '');
+    final aufrufe = <String, Future<Object?> Function(TaxiDeviceClient c, Map<String, dynamic> p)>{
+      'checkTaxiPin': (c, p) => c.checkPin(p['pin'] as String? ?? ''),
+      'openTaxiSession': (c, p) => c.openSession(pin: p['pin'] as String?, withoutDriver: p['withoutDriver'] == true),
+      'unpairTaxiDevice': (c, p) async {
+        await c.unpair(p['pin'] as String? ?? '');
         return true;
       },
     };
@@ -102,10 +102,10 @@ void main() {
           final c = _geraet(fall, log, ausweis: p);
           final antwort = fall['response'] as Map;
           if (antwort['status'] == 'success') {
-            expect(await rufe(c, p['pin'] as String?), isNotNull, reason: '${fall['case']}');
+            expect(await rufe(c, p), isNotNull, reason: '${fall['case']}');
             erfolge++;
           } else {
-            await expectLater(rufe(c, p['pin'] as String?), _mitCode(antwort['code'] as String), reason: '${fall['case']}');
+            await expectLater(rufe(c, p), _mitCode(antwort['code'] as String), reason: '${fall['case']}');
             expect(taxiErrorCodes, contains(antwort['code']), reason: '${fall['case']}');
             fehler++;
           }
@@ -130,7 +130,17 @@ void main() {
     test('openSession ohne PIN sendet kein Feld pin', () async {
       final log = <http.Request>[];
       await _geraet(_fall('openTaxiSession', 'code_success'), log).openSession();
-      expect(_params(log.single).containsKey('pin'), isFalse);
+      expect(_params(log.single).keys, ['ownerUid', 'deviceId', 'deviceSecret']);
+    });
+
+    test('ohne Fahrer: das Geraet ist angemeldet und heisst auch so; mit PIN zusammen geht es nicht hinaus', () async {
+      final log = <http.Request>[];
+      final c = _geraet(_fall('openTaxiSession', 'without_driver_success'), log);
+      final s = await c.openSession(withoutDriver: true);
+      expect(s.driver, const TaxiDriver(id: 'taxi_device_dev_taxi', name: 'Ohne Anmeldung', manager: false, anonymous: true));
+      expect(s.driver == const TaxiDriver(id: 'taxi_device_dev_taxi', name: 'Ohne Anmeldung', manager: false), isFalse);
+      await expectLater(c.openSession(pin: '0001', withoutDriver: true), throwsA(isA<KasseneckValidationError>()));
+      expect(log, hasLength(1));
     });
 
     test('die Sperre nennt die Sekunden', () async {
@@ -245,6 +255,21 @@ void main() {
           ('kw_betrieb1', 'Café Welt', 'KASSE1', 'dev_taxi', ben, true));
       final d = await _sitzung(_fall('reportTaxiDuty', 'success'), []).reportDuty(plate: 'SL-5678TX');
       expect((d.driver, d.severalDrivers, d.bookedCars, d.activeCars, d.pinLength), (ben, true, 2, 1, 4));
+    });
+
+    test('platesInUse: was gerade an anderen Geraeten faehrt; fehlt es (aelterer Server) oder ist es unbrauchbar, leer', () async {
+      final voll = _fall('reportTaxiDuty', 'success');
+      for (final (wert, soll) in [
+        (['SL-1234TX', 'SL-9012TX'], ['SL-1234TX', 'SL-9012TX']),
+        (['SL-1234TX', 7, null], ['SL-1234TX']),
+        (null, <String>[]),
+        ('SL-1234TX', <String>[]),
+      ]) {
+        final daten = {...((voll['response'] as Map)['data'] as Map), 'platesInUse': wert};
+        if (wert == null) daten.remove('platesInUse');
+        final fall = {...voll, 'response': {...(voll['response'] as Map), 'data': daten}};
+        expect((await _sitzung(fall, []).reportDuty()).platesInUse, soll, reason: '$wert');
+      }
     });
 
     test('pinLength fehlt (aelterer Server), ist null oder unbrauchbar: null, dann bestaetigt der Fahrer selbst', () async {

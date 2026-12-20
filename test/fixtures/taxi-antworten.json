@@ -501,6 +501,67 @@
      }
     },
     {
+     "case": "without_driver_success",
+     "method": "POST",
+     "caller": "none",
+     "params": {
+      "ownerUid": "kw_betrieb1",
+      "deviceId": "dev_taxi",
+      "deviceSecret": "EXAMPLEF4B2146DAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "withoutDriver": true
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "success",
+      "message": "",
+      "data": {
+       "customToken": "EXAMPLE-custom-token-E38C6696",
+       "sessionId": "11111111-2222-4333-8444-555555555555",
+       "expiresAt": 1790409720000,
+       "driver": {
+        "id": "taxi_device_dev_taxi",
+        "name": "Ohne Anmeldung",
+        "manager": false,
+        "anonymous": true
+       }
+      }
+     }
+    },
+    {
+     "case": "without_driver_invalid",
+     "method": "POST",
+     "caller": "none",
+     "params": {
+      "ownerUid": "kw_betrieb1",
+      "deviceId": "dev_taxi",
+      "deviceSecret": "EXAMPLEF4B2146DAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "withoutDriver": "true"
+     },
+     "httpStatus": 200,
+     "headers": {
+      "Kasseneck-Api-Version": "v3",
+      "Access-Control-Expose-Headers": "Kasseneck-Api-Version"
+     },
+     "response": {
+      "status": "error",
+      "message": "Bitte Eingaben prüfen.",
+      "data": {
+       "errors": [
+        {
+         "field": "withoutDriver",
+         "message": "Nur true ist erlaubt."
+        }
+       ],
+       "code": "validation"
+      },
+      "code": "validation"
+     }
+    },
+    {
      "case": "credential_failed",
      "method": "POST",
      "caller": "none",
@@ -1451,7 +1512,8 @@
        "severalDrivers": true,
        "pinLength": 4,
        "bookedCars": 2,
-       "activeCars": 1
+       "activeCars": 1,
+       "platesInUse": []
       }
      }
     },
@@ -1479,7 +1541,8 @@
        "severalDrivers": true,
        "pinLength": 4,
        "bookedCars": 2,
-       "activeCars": 1
+       "activeCars": 1,
+       "platesInUse": []
       }
      }
     },
