@@ -1,3 +1,12 @@
+## 12.3.1 (2026-12-20)
+
+Discount voucher on the receipt as signed; twin of npm 1.58.1 (backend spec 2026-12-20-rabattgutschein-verteilung). Reason: the server takes staff tips, deposits and invoice payments out before it applies a discount voucher (`promo`) and caps it at what is left; paper and screen calculated with the whole total. The tax table differed from the QR code, and a voucher above the value of the goods showed a wrong, sometimes negative total. What was signed was always right.
+
+- **Paper, `KeckReceiptWidget`, `subSumCents`, `sumCents`:** a discount voucher reduces goods, services and the tip of the owner, never a staff tip, a deposit or an invoice payment, and never more than that sum. 40.00 plus 5.00 staff tip with 4.00 off: 36.00 at 20 % and 5.00 at 0 % (was 36.44 and 4.56).
+- **Voucher line:** shows what the voucher really takes off. 40.00 of goods with a voucher of 45.00 shows -40.00. `totalPromoVoucherValueCents` stays the face value.
+- **Remaining cent:** goes to the largest VAT rate only until that rate is zero, then to the next largest; `receiptDueBreakdown` follows the same rule, as the server does. The amount due never changes.
+- **Contract 1.58.1:** four new golden receipts with a discount voucher; all others unchanged.
+
 ## 12.3.0 (2026-12-20)
 
 Cancellations: refund of a free amount, discount in proportion, cancellations written on paper; twin of npm 1.57.0 and 1.58.0 (backend specs 2026-12-19-storno-teilbetrag, 2026-12-20-storno-rabatt and the addendum in 2026-10-30-nacherfassung-handbeleg). Reason: only whole quantities could be refunded; a partial cancellation left the whole discount on the rest, so one of three items gave back its full price; and a cancellation handwritten during an outage could not be recorded. Additive: every existing call, result, golden and text behaves as before. The new parameters are on both `cancelReceipt` methods (`KasseneckApi`, `RegisterReceiptClient`).
