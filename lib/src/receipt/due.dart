@@ -14,13 +14,9 @@
 /// **Bewusst dieselbe Rechnung wie der Server, nicht die exakte.** Das Backend
 /// rechnet die RKSV-Toepfe in Euro-Gleitkomma (Einzelpreis `Math.round(cents)/100`,
 /// je Topf `priceOne * amount` in Positionsreihenfolge, Trinkgeld-Positionen
-/// hinten angehaengt, gerundet mit `Math.round(euro * 100)`, Rabatt-Deckel in
-/// Euro). Diese Reihenfolge ist signiert und aendert sich nicht; ein exakter
-/// Zwilling wiche bei Bruchmengen auf halbem Cent ab (0,5 x 29 ct: Server 14,
-/// exakt 15). Darum steht hier dieselbe Arithmetik, Schritt fuer Schritt, mit
-/// IEEE-Doubles wie in JavaScript. Gerundet wird wie `Math.round` (halbe Werte
-/// Richtung plus unendlich), nicht wie Darts `round()` (von null weg): am
-/// Storno sind die Betraege negativ, und dort unterscheiden sich die beiden.
+/// hinten angehaengt) und rundet jeden Topf genau einmal, halbe Cent weg von der
+/// Null (0,5 x 29 ct = 15, im Storno -15). Darum steht hier dieselbe Arithmetik,
+/// Schritt fuer Schritt, mit IEEE-Doubles wie in JavaScript.
 ///
 /// Geprueft gegen die Vertragsfaelle aus `v3/zahlbetrag-faelle.json`, gegen
 /// die 1206 mit dem echten Backend-Code erzeugten Faelle aus
@@ -63,6 +59,7 @@ import 'package:kreiseck_validator/kreiseck_validator.dart' show VoucherCode;
 import '../kasse/gutschein.dart';
 import '../register/fehler.dart' show ErrorOutcome;
 import 'gutschein_plan.dart';
+import 'rabattgutschein.dart' show verteileRabatt;
 
 /// Stabiler Code von [ReceiptDueError], gleich fuer jede Ursache.
 const String receiptDueErrorCode = 'receipt_due_unavailable';
@@ -791,7 +788,7 @@ _Rechnung _rechne(List<ReceiptDueLine> lines, List<KeckVoucher> vouchers, Receip
       dueCents: dueCents,
       counterDeltaCents: t.zaehlerDeltaCents,
       valueVoucherFlowCents: fluss,
-      bucketsCents: {for (final n in topfReihenfolge) n: _euroToCent(t.toepfe[n]!)},
+      bucketsCents: {for (final n in topfReihenfolge) n: centAusEuro(t.toepfe[n]!)},
       payout: leergutAuszahlung ? 'deposit' : null,
     ),
     kunde,
@@ -813,9 +810,6 @@ const _zahlarten = {
   KeckPaymentMethod.boltCard,
   KeckPaymentMethod.boltCash,
 };
-
-/// `receipt-toepfe.euroToCent`.
-int _euroToCent(double euro) => jsRound(euro * 100).toInt();
 
 TrinkgeldArt? _art(ReceiptDueTipRecipient? r) => switch (r) {
       ReceiptDueTipRecipient.owner => TrinkgeldArt.owner,
@@ -913,7 +907,7 @@ Map<double, int> _warenCentsJeSatz(List<Innen> positionen) {
     if (p.tip != null) continue;
     roh[p.vat] = (roh[p.vat] ?? 0) + p.amount * p.priceOne;
   }
-  return {for (final MapEntry(:key, :value) in roh.entries) key: _euroToCent(value)};
+  return {for (final MapEntry(:key, :value) in roh.entries) key: jsRound(value * 100).toInt()};
 }
 
 /// `tip-core.splitOwnerTip`.
@@ -965,31 +959,18 @@ const _fuenf = [topfStandard, topfReduced1, topfReduced2, topfZero, topfSpecial]
       t[n] = t[n]! + p.priceOne * p.amount;
     }
   }
-  final gesamt = t[topfStandard]! + t[topfReduced1]! + t[topfReduced2]! + t[topfZero]! + t[topfSpecial]!;
 
   if (gutscheine.isNotEmpty) {
     var rabatt = 0.0;
     for (final v in gutscheine) {
       if (v.action == VoucherAction.redeem && v.type == VoucherType.promo) rabatt += v.value;
     }
-    final nutzbarCents = _euroToCent(rabatt > gesamt ? gesamt : rabatt);
-    final cents = [for (final n in _fuenf) _euroToCent(t[n]!)];
+    final cents = [for (final n in _fuenf) centAusEuro(t[n]!)];
     final basis = cents.fold<int>(0, (s, c) => s + c);
-    final anteil = List<int>.filled(cents.length, 0);
-    if (basis > 0 && nutzbarCents > 0) {
-      for (var i = 0; i < cents.length; i++) {
-        anteil[i] = ((nutzbarCents * cents[i]) / basis).floor();
-      }
-      final rest = nutzbarCents - anteil.fold<int>(0, (s, a) => s + a);
-      if (rest > 0) {
-        // Groesster Topf; bei Gleichstand der erste.
-        var groesster = 0;
-        for (var i = 1; i < cents.length; i++) {
-          if (cents[i] > cents[groesster]) groesster = i;
-        }
-        if (cents[groesster] > 0) anteil[groesster] += rest;
-      }
-    }
+    // Deckel auf die gerundeten Toepfe: sonst bliebe bei Bruchmengen ein Cent offen oder ginge unter null.
+    final rabattCents = centAusEuro(rabatt);
+    final nutzbarCents = rabattCents > basis ? basis : rabattCents;
+    final anteil = verteileRabatt(cents, nutzbarCents);
     for (var i = 0; i < _fuenf.length; i++) {
       t[_fuenf[i]] = (cents[i] - anteil[i]) / 100;
     }
@@ -999,7 +980,7 @@ const _fuenf = [topfStandard, topfReduced1, topfReduced2, topfZero, topfSpecial]
   }
   var delta = 0;
   for (final n in topfReihenfolge) {
-    delta += _euroToCent(t[n]!);
+    delta += centAusEuro(t[n]!);
   }
   return (toepfe: t, zaehlerDeltaCents: delta);
 }
@@ -1012,7 +993,7 @@ int _wertgutscheinFlussCents(List<PlanGutschein> gutscheine, ReceiptType art) {
   var cents = 0;
   for (final v in gutscheine) {
     if (v.type != VoucherType.value || v.imNullTopf || !v.value.isFinite) continue;
-    final c = _euroToCent(v.value);
+    final c = centAusEuro(v.value);
     if (v.action == VoucherAction.sell) {
       cents += c;
     } else if (v.action == VoucherAction.redeem || v.action == VoucherAction.payout) {

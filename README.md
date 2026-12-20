@@ -71,7 +71,7 @@ library paths. Upgrading from 9.x is one breaking step; see
 
 ```yaml
 dependencies:
-  kasseneck_api: ^12.3.0
+  kasseneck_api: ^12.4.0
 ```
 
 ```bash
@@ -613,6 +613,35 @@ final result2 = await client.cancelReceipt(originalReceiptId: id, reason: 'input
   print fallback.
 - `remainingQuantities(receipt)` (from `pos.dart`) computes remaining quantities
   locally from the original's `cancellations`; the server has the final word.
+
+**Discounts.** A discount is a line of its own. With `prorateDiscount: true` the
+server takes back the share that belongs to the cancelled goods: 3 × EUR 10 with
+EUR 6 off is EUR 8 per piece. Do not name the discount line in `items` then.
+Without it, exactly what `items` names goes back, and the server refuses
+(`cancellation_refund_exceeds_payment`) once that would be more than was paid.
+If you pass `payments` yourself, `cancellationRefund(receipt, items: ...)` (from
+`pos.dart`) gives what the server pays back, in total and per line.
+
+**Part of a price.** `itemAmountsCents` refunds an amount instead of a quantity,
+for example EUR 35.10 of a treatment for EUR 50. It needs an `idempotencyKey`:
+repeat the request with the same key after a timeout.
+`refundableAmountsCents(receipt)` (from `pos.dart`) tells how much each line
+still allows.
+
+```dart
+final result = await kasseneck.cancelReceipt(
+  cashregisterId: original.cashregisterId,
+  originalReceiptId: original.receiptId,
+  reason: 'other',
+  itemAmountsCents: {0: 3510},          // line of the original -> cents
+  idempotencyKey: 'refund-4711',        // your own id of this refund
+);
+result.remainingCents;                  // what can still be refunded, per line
+```
+
+**Written on paper.** A cancellation handwritten during an outage is recorded
+with `manualReceipt` (`ManualReceipt`: its own number, date, time, reason), after
+the sale it belongs to.
 
 **Vouchers.** A value voucher is only mirrored on a full cancellation (without
 `items`); it cannot be split. A promo voucher is already part of the

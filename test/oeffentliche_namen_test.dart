@@ -85,7 +85,7 @@ final Set<String> woerter = _liste('''
   placeholders plain plate plates
   platform platforms policy port position present pressed preview previous price prices
   print printed printer printers printing probe production profile progress project
-  promo proof provider public purchase quantities quantity quick quiet radius raised random
+  promo proof prorate prorated provider public purchase quantities quantity quick quiet radius raised random
   range raster rasters rate rated rates ratio raw read readable ready
   reason reasons recalculated receipt receipts receive received recipient recipients record redeem
   redeemed reduced reference refresh refund refunded refunds register registered registration rejected

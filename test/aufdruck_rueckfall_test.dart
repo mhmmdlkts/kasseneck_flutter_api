@@ -17,7 +17,7 @@ import 'helpers/test_receipts.dart';
 
 /// Der Rueckfall ohne Server-Layout (`setKeckReceipt`) druckt denselben
 /// Aufdruck wie das Server-Layout: Warnrahmen TESTKASSE/TESTSIGNATUR und die
-/// Belegart bzw. die Nacherfassung. Die Regeln werden gegen die 96 Golden-Belege des npm-Pakets
+/// Belegart bzw. die Nacherfassung. Die Regeln werden gegen die 100 Golden-Belege des npm-Pakets
 /// geprueft (Eingabe `receipts/*.json`, Erwartung `expected/*.lines.json`).
 final _wurzel = Directory('test/fixtures/vertrag');
 
@@ -36,7 +36,7 @@ void main() {
     // add-ons (11.18.0), deposit und deposit-return (npm 1.32.0), dazu acht Zahlungsbelege auf Rechnung
     // (invoice-payment-*, npm 1.38.0), dazu drei SumUp-Solo-Belege (card-sumup-cloud, card-sumup-cloud-hand,
     // cancellation-sumup-cloud, npm 1.43.0), dazu vier Belege mit Geschaeftsnamen (trade-name*, npm 1.46.0).
-    test('alle 96 Eingaben da', () => expect(dateien, hasLength(96)));
+    test('alle 100 Eingaben da', () => expect(dateien, hasLength(100)));
     for (final datei in dateien) {
       final name = datei.uri.pathSegments.last.replaceAll('.json', '');
       test(name, () {

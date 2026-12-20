@@ -1,12 +1,12 @@
 // ERZEUGT aus test/fixtures/vertrag/pos-texts.json
-// (@kreiseck/kasseneck-api 1.56.0). Nicht von Hand aendern;
+// (@kreiseck/kasseneck-api 1.58.1). Nicht von Hand aendern;
 // neu erzeugen: dart run tool/texte_erzeugen.dart
 // dart format off
 
 part of 'texte.dart';
 
 /// Version des Vertrags, aus dem dieser Katalog erzeugt ist.
-const String posTextsVersion = '1.56.0';
+const String posTextsVersion = '1.58.1';
 
 /// Was die Kasse selbst sagt: ein Satz je Schluessel (`bereich.name`), gleich wie im Web.
 const Map<String, PosText> posMessages = {
@@ -179,6 +179,12 @@ const Map<String, PosText> posMessages = {
   'cancellation.failed': PosText('Das Storno ist fehlgeschlagen.'),
   'cancellation.reason_missing': PosText('Bitte einen Grund wählen.'),
   'cancellation.item_missing': PosText('Bitte mindestens eine Position wählen.'),
+  'cancellation.amount_too_high': PosText('Höchstens {amount} möglich.', placeholders: ['amount']),
+  'cancellation.paper_number_missing': PosText('Bitte die Nummer vom Zettel eingeben.'),
+  'cancellation.paper_date_missing': PosText('Bitte das Datum vom Zettel eingeben.'),
+  'cancellation.paper_in_future': PosText('Datum und Uhrzeit liegen in der Zukunft.'),
+  'cancellation.paper_reason_missing': PosText('Bitte wählen, warum auf Papier storniert wurde.'),
+  'cancellation.paper_note_missing': PosText('Bitte kurz schreiben, was los war.'),
   'cancellation.payments_missing': PosText('Dieser Beleg wurde in mehreren Zahlungen bezahlt – bitte angeben, wie zurückgegeben wird.'),
   'cancellation.refund_too_high': PosText('Eine Rückgabe ist höher als der Rest ihrer Zahlung – bitte die Beträge prüfen.'),
   'cancellation.refund_without_reference': PosText('Eine Rückgabe nennt keine Zahlung des Belegs – bitte das Storno neu beginnen.'),
@@ -588,6 +594,25 @@ const Map<String, PosText> posLabels = {
   'payment_method.cash': PosText('Barzahlung'),
   'payment_method.multiple': PosText('Mehrere'),
   'cancellation.title': PosText('Storno zu {receipt}', placeholders: ['receipt']),
+  'cancellation.scope_amount': PosText('Betrag'),
+  'cancellation.amount_max': PosText('höchstens {amount}', placeholders: ['amount']),
+  'cancellation.discount_share': PosText('von {amount} · geht anteilig mit', placeholders: ['amount']),
+  'cancellation.paper_open': PosText('Vom Papier …'),
+  'cancellation.paper_title': PosText('Storno vom Papier'),
+  'cancellation.paper_remove': PosText('Entfernen'),
+  'cancellation.paper_number': PosText('Nummer'),
+  'cancellation.paper_date': PosText('Datum'),
+  'cancellation.paper_time': PosText('Uhrzeit'),
+  'cancellation.paper_reason': PosText('Warum auf Papier?'),
+  'cancellation.paper_reason_choose': PosText('Bitte wählen'),
+  'cancellation.paper_note': PosText('Was war los?'),
+  'cancellation.already_refunded': PosText('{amount} schon zurückgegeben', placeholders: ['amount']),
+  'manual_receipt.network_outage': PosText('Internet'),
+  'manual_receipt.power_outage': PosText('Strom'),
+  'manual_receipt.device_failure': PosText('Gerät defekt'),
+  'manual_receipt.system_outage': PosText('Störung'),
+  'manual_receipt.outside_premises': PosText('Leistung außer Haus'),
+  'manual_receipt.other': PosText('Sonstiger Ausfall'),
   'cancellation.how_to_refund': PosText('Wie zurückgeben?'),
   'cancellation.as_paid': PosText('wie bezahlt'),
   'cancellation.cash': PosText('bar'),
