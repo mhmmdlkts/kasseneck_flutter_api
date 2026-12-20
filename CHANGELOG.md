@@ -1,4 +1,4 @@
-## 12.2.0 (unreleased)
+## 12.2.0 (2026-12-20)
 
 Sign-in of the taxi app (backend spec 2026-12-18-taxi-anmeldung-design, stage 2). Reason: the taxi app signed in with one e-mail account per driver and device; from now on a device is paired once with a code, and drivers change with their PIN on the same cash register. Additive: every existing call, result, golden and text behaves as before.
 
