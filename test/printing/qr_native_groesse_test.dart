@@ -51,26 +51,40 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('gerechnete Modulgroesse am nativen Befehl', () {
-    test('kurze Nutzlast bleibt bei 6 — der Bestand aendert sich nicht', () {
+    test('kurze Nutzlast: ohne Wahl 4, mit medium der fruehere Wert 6', () {
       final PrintPaper p = papier();
       p.addQrCode('TESTQRDATA');
-      expect(modulgroesseByte(p), 6);
+      expect(modulgroesseByte(p), 4);
       expect(p.qrError, isNull);
       expect(p.qrFallback, isNull);
+
+      final PrintPaper mittel = papier();
+      mittel.addQrCode('TESTQRDATA', moduleSize: QrModuleSize.medium);
+      expect(modulgroesseByte(mittel), 6);
     });
 
-    test('realer Beleg-QR auf 58 mm: 5 statt 6 — und damit ueberhaupt ein QR', () {
+    test('realer Beleg-QR auf 58 mm: ohne Wahl 4; mit medium 5 statt 6 — und damit ueberhaupt ein QR', () {
       final PrintPaper p = papier();
       p.addQrCode(echterQr);
-      expect(modulgroesseByte(p), 5);
+      expect(modulgroesseByte(p), 4);
       expect(p.qrError, isNull);
       expect(p.qrFallback, isNull);
+
+      final PrintPaper mittel = papier();
+      mittel.addQrCode(echterQr, moduleSize: QrModuleSize.medium);
+      expect(modulgroesseByte(mittel), 5);
+      expect(mittel.qrError, isNull);
+      expect(mittel.qrFallback, isNull);
     });
 
-    test('derselbe QR auf 80 mm bleibt bei 6', () {
+    test('derselbe QR auf 80 mm: ohne Wahl 4, mit medium 6', () {
       final PrintPaper p = papier(KeckPaperSize.mm80);
       p.addQrCode(echterQr);
-      expect(modulgroesseByte(p), 6);
+      expect(modulgroesseByte(p), 4);
+
+      final PrintPaper mittel = papier(KeckPaperSize.mm80);
+      mittel.addQrCode(echterQr, moduleSize: QrModuleSize.medium);
+      expect(modulgroesseByte(mittel), 6);
     });
 
     test('ausdruecklich gewaehlte Groesse deckelt, hebt aber nicht an', () {
@@ -162,7 +176,11 @@ void main() {
     test('Modell 1 nimmt dieselbe gerechnete Modulgroesse', () {
       final PrintPaper p = papier();
       p.addQrCode(echterQr, model1: true);
-      expect(modulgroesseByte(p), 5);
+      expect(modulgroesseByte(p), 4);
+
+      final PrintPaper mittel = papier();
+      mittel.addQrCode(echterQr, model1: true, moduleSize: QrModuleSize.medium);
+      expect(modulgroesseByte(mittel), 5);
     });
   });
 

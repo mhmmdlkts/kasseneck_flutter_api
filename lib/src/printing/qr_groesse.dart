@@ -4,20 +4,22 @@ import 'package:qr/qr.dart';
 /// Vorgabe: gedruckt wird immer die groesste Groesse, die noch aufs Papier
 /// passt, hoechstens aber diese hier.
 ///
-/// [auto] und [medium] decken beide bei 6 – das ist kein Versehen. 6 ist der
-/// Wert, den der native Weg seit jeher fest gedruckt hat; ohne diesen Deckel
-/// bekaeme jedes 80-mm-Geraet ab sofort ungefragt einen groesseren QR als
-/// gestern. [auto] heisst also "rechne, aber aendere den Bestand nicht", und
-/// [large] ist der einzige Weg darueber hinaus – den waehlt ein Mensch.
+/// [auto] und [small] decken beide bei 4 – das ist kein Versehen. Seit
+/// 21.12.2026 ist der Beleg-QR auf jedem Papier klein (rund 33 mm samt
+/// Ruhezone): so druckt karteck auf 58 mm seit Oktober 2026, gut lesbar, und
+/// ein grosser QR bringt am Bon nichts. Vorher deckelte [auto] bei 6, dem
+/// alten festen Wert des nativen Wegs. Wer den QR groesser will, waehlt
+/// [medium] (6, der fruehere Wert) oder [large] (8) – das entscheidet ein
+/// Mensch, nie die Vorgabe.
 enum QrModuleSize {
-  /// Gerechnet, gedeckelt auf den Bestandswert 6. Vorgabe ueberall.
-  auto(6),
+  /// Gerechnet, gedeckelt bei 4 Punkten (rund 0,5 mm je Modul). Vorgabe ueberall.
+  auto(4),
 
   /// Kleiner Deckel fuer Geraete, die viel Nutzlast auf schmales Papier
   /// bringen muessen.
   small(4),
 
-  /// Wie [auto], nur ausdruecklich gewaehlt.
+  /// Bis 6 Punkte je Modul, so gross wie die Vorgabe bis Dezember 2026.
   medium(6),
 
   /// Bis 8 Punkte je Modul — auf 80 mm sichtbar groesser und aus der Ferne
