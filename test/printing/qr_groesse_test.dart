@@ -14,9 +14,9 @@ void main() {
       // 21 Module + 8 Ruhezone = 29; 384 / 29 = 13 -> der Deckel entscheidet.
       final QrSizing g = QrMetrics.compute(paperWidthDots: 384, moduleCount: 21);
       expect(g.fits, isTrue);
-      expect(g.moduleDots, 6, reason: 'auto deckelt auf den Bestandswert 6');
+      expect(g.moduleDots, 4, reason: 'auto deckelt bei 4: der QR soll klein bleiben');
       expect(g.modules, 21);
-      expect(g.widthDots, 29 * 6);
+      expect(g.widthDots, 29 * 4);
       expect(g.belowMinimum, isFalse);
     });
 
@@ -25,14 +25,22 @@ void main() {
       for (final QrModuleSize w in QrModuleSize.values) {
         final QrSizing g =
             QrMetrics.compute(paperWidthDots: 384, moduleCount: 57, moduleSize: w);
-        expect(g.moduleDots, w == QrModuleSize.small ? 4 : 5, reason: w.name);
+        final bool klein = w == QrModuleSize.small || w == QrModuleSize.auto;
+        expect(g.moduleDots, klein ? 4 : 5, reason: w.name);
       }
     });
 
-    test('80 mm: gerechnet waeren 8, `auto` bleibt bei 6', () {
-      // Hier haengt die Byteidentitaet des Bestands: ohne Deckel druckte jedes
-      // 80-mm-Geraet ab sofort einen groesseren QR als gestern.
-      expect(QrMetrics.compute(paperWidthDots: 576, moduleCount: 57).moduleDots, 6);
+    test('80 mm: gerechnet waeren 8, `auto` bleibt bei 4 wie auf 58 mm', () {
+      // Der Beleg-QR ist auf jedem Papier gleich klein (rund 33 mm); groesser
+      // nur, wenn ein Mensch `medium` oder `large` waehlt.
+      expect(QrMetrics.compute(paperWidthDots: 576, moduleCount: 57).moduleDots, 4);
+      expect(
+          QrMetrics.compute(
+                  paperWidthDots: 576,
+                  moduleCount: 57,
+                  moduleSize: QrModuleSize.medium)
+              .moduleDots,
+          6);
       expect(
           QrMetrics.compute(
                   paperWidthDots: 576,
@@ -89,7 +97,7 @@ void main() {
   });
 
   group('QrMass.fuer', () {
-    test('realer Beleg-QR auf 58 mm: 5 Punkte statt gar kein QR', () {
+    test('realer Beleg-QR auf 58 mm: 4 Punkte statt gar kein QR', () {
       const String qr =
           '_R1-AT1_Demo-Kassa-01_AT0_2026-09-11T12:34:56_10,00_0,00_0,00_0,00_0,00_'
           'qVTG5xZ8kQA=_a1b2c3d4_wO4NfGk2pLQ=_hIRFbbuAUUk9j7t0lwdZQtVUqbLfOyvF6Qr8zZ3+'
@@ -97,8 +105,8 @@ void main() {
       final QrSizing g =
           QrMetrics.forPayload(payload: qr, paperWidthDots: KeckPaperSize.mm58.printWidthDots);
       expect(g.modules, 57);
-      expect(g.moduleDots, 5);
-      expect(g.widthDots, 325);
+      expect(g.moduleDots, 4);
+      expect(g.widthDots, 260);
       expect(g.widthDots, lessThanOrEqualTo(384));
       // Mit der alten festen Groesse waere es 390 gewesen -- zu breit.
       expect(65 * 6, greaterThan(KeckPaperSize.mm58.printWidthDots));
