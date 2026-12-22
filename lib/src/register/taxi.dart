@@ -12,7 +12,9 @@
 ///    zweite Aufruf dasselbe.
 ///
 /// Anders als die Sitzung der normalen Kasse laeuft eine aktive
-/// Taxi-Anmeldung **nie** ab und braucht keine Erneuerung.
+/// Taxi-Anmeldung **nie** ab und braucht keine Erneuerung. Sie endet mit dem
+/// naechsten Wechsel, mit [TaxiSessionClient.close] oder dem Entfernen des
+/// Geraets.
 library;
 
 import 'package:http/http.dart' as http;
@@ -34,6 +36,7 @@ const List<String> taxiErrorCodes = [
   'login_unavailable',
   'manager_only',
   'method_not_allowed',
+  'pin_not_available',
   'pin_required',
   'register_user_not_allowed',
   'register_user_not_found',
@@ -48,9 +51,9 @@ const List<String> taxiErrorCodes = [
   'validation',
 ];
 
-/// Ein Fahrer, wie ihn der Server nennt.
+/// Wer angemeldet ist, wie ihn der Server nennt.
 class TaxiDriver {
-  const TaxiDriver({required this.id, required this.name, required this.manager});
+  const TaxiDriver({required this.id, required this.name, required this.manager, this.anonymous = false});
 
   /// Kennung des Kassen-Benutzers; steht auch als `operator.uid` am Beleg.
   final String id;
@@ -59,12 +62,16 @@ class TaxiDriver {
   /// Chef: sieht alle Belege und Berichte und darf das Geraet entfernen.
   final bool manager;
 
-  @override
-  bool operator ==(Object other) =>
-      other is TaxiDriver && other.id == id && other.name == name && other.manager == manager;
+  /// Niemand: das Geraet kassiert ohne Anmeldung
+  /// ([TaxiDeviceClient.openSession] mit `withoutDriver`).
+  final bool anonymous;
 
   @override
-  int get hashCode => Object.hash(id, name, manager);
+  bool operator ==(Object other) =>
+      other is TaxiDriver && other.id == id && other.name == name && other.manager == manager && other.anonymous == anonymous;
+
+  @override
+  int get hashCode => Object.hash(id, name, manager, anonymous);
 
   @override
   String toString() => 'TaxiDriver($id, manager: $manager)';
@@ -122,6 +129,8 @@ class TaxiDuty {
     required this.severalDrivers,
     required this.bookedCars,
     required this.activeCars,
+    this.pinLength,
+    this.platesInUse = const [],
   });
 
   /// Wer laut Server angemeldet ist, mit heutigem Namen und heutiger Rolle.
@@ -131,7 +140,26 @@ class TaxiDuty {
   /// Vereinbarte und gerade fahrende Autos. Gezaehlt wird nur, gesperrt nie.
   final int bookedCars;
   final int activeCars;
+
+  /// So viele Ziffern hat die PIN jedes Fahrers dieser Kasse: nach der letzten
+  /// darf die App gleich anmelden. `null`, wenn sie verschieden sind,
+  /// Buchstaben haben koennen oder der Server es nicht weiss; dann bestaetigt
+  /// der Fahrer selbst. Nie raten: eine zu frueh gesendete PIN zaehlt als
+  /// Fehlversuch.
+  final int? pinLength;
+
+  /// Kennzeichen, die gerade an anderen Geraeten fahren, ohne die eigenen des
+  /// Fahrers. Nur ein Hinweis: waehlen darf er das Auto trotzdem.
+  final List<String> platesInUse;
 }
+
+/// [TaxiDuty.pinLength] aus einer Absage (`pin_required`, `login_failed`):
+/// solange niemand angemeldet ist, kennt die App sie nur von dort. Aus
+/// `validation` von [TaxiSessionClient.changePin]: so viele Stellen braucht die
+/// neue PIN.
+int? taxiPinLength(Object? error) => error is KasseneckApiError ? _pinLaenge(error.details['pinLength']) : null;
+
+int? _pinLaenge(Object? wert) => wert is int && wert > 0 ? wert : null;
 
 /// Aufrufe, bei denen sich das gekoppelte Geraet ausweist.
 class TaxiDeviceClient {
@@ -169,9 +197,14 @@ class TaxiDeviceClient {
   /// Bereitet die Anmeldung eines Fahrers vor. Ohne [pin] nur, wenn der Server
   /// weiss, wer faehrt: die erste Anmeldung mit einem Code fuer einen Fahrer,
   /// oder der einzige Fahrer dieser Kasse; sonst `pin_required`.
-  Future<TaxiSession> openSession({String? pin}) async {
+  ///
+  /// Mit [withoutDriver] kassiert das Geraet ohne Anmeldung, auch waehrend
+  /// einer PIN-Sperre: wer seine PIN vergessen hat, soll trotzdem kassieren
+  /// koennen. Stornieren, Berichte und fremde Belege gehen dann nicht.
+  Future<TaxiSession> openSession({String? pin, bool withoutDriver = false}) async {
     const name = Aufrufe.openTaxiSession;
-    final daten = await _rufen(name, pin: pin, pinPflicht: pin != null);
+    if (withoutDriver && pin != null) throw KasseneckValidationError(name, 'pin und withoutDriver zugleich', 'request');
+    final daten = await _rufen(name, pin: pin, pinPflicht: pin != null, dazu: {if (withoutDriver) 'withoutDriver': true});
     final ablauf = daten['expiresAt'];
     if (ablauf is! int) throw _fehlt(name, 'expiresAt');
     return TaxiSession(
@@ -186,7 +219,8 @@ class TaxiDeviceClient {
   /// Danach nimmt der Server nichts mehr von ihm an.
   Future<void> unpair(String pin) => _rufen(Aufrufe.unpairTaxiDevice, pin: pin, pinPflicht: true);
 
-  Future<Map<String, dynamic>> _rufen(String name, {required String? pin, required bool pinPflicht}) async {
+  Future<Map<String, dynamic>> _rufen(String name,
+      {required String? pin, required bool pinPflicht, Map<String, dynamic> dazu = const {}}) async {
     for (final (feld, wert) in [('ownerUid', ownerUid), ('deviceId', deviceId), ('deviceSecret', deviceSecret)]) {
       if (wert.trim().isEmpty) throw KasseneckValidationError(name, '$feld fehlt', 'request');
     }
@@ -198,6 +232,7 @@ class TaxiDeviceClient {
       'deviceId': deviceId,
       'deviceSecret': deviceSecret,
       'pin': ?pin,
+      ...dazu,
     });
   }
 }
@@ -232,16 +267,42 @@ class TaxiSessionClient {
   /// Meldet das gewaehlte Auto: es steht am naechsten Beleg und zaehlt als
   /// fahrend. Immer der ganze Stand: ohne [plate] faehrt hier kein gewaehltes
   /// Auto (mehr). [app] ist die Fassung, `taxi-app/<version+build>`.
-  Future<TaxiDuty> reportDuty({String? plate, String? app}) async {
+  ///
+  /// Zwei Autos koennen dasselbe Kennzeichen tragen (Wechselkennzeichen).
+  /// [vehicleId] (hoechstens 64 Zeichen, Buchstaben, Ziffern, `-`, `_`) und
+  /// der kurze [vehicleName] sagen, welches es ist. Beides steht nur im
+  /// gespeicherten Beleg und im Bericht, gedruckt wird nur das Kennzeichen.
+  /// Ein aelterer Server uebergeht beides.
+  Future<TaxiDuty> reportDuty({String? plate, String? vehicleId, String? vehicleName, String? app}) async {
     const name = Aufrufe.reportTaxiDuty;
-    final daten = await transport.call(name, params: {'plate': plate, 'app': app});
+    final daten = await transport.call(name, params: {'plate': plate, 'vehicleId': vehicleId, 'vehicleName': vehicleName, 'app': app});
     int zahl(Object? v) => v is int ? v : 0;
     return TaxiDuty(
       driver: _fahrer(name, daten['driver']),
       severalDrivers: daten['severalDrivers'] == true,
       bookedCars: zahl(daten['bookedCars']),
       activeCars: zahl(daten['activeCars']),
+      pinLength: _pinLaenge(daten['pinLength']),
+      platesInUse: switch (daten['platesInUse']) { final List<dynamic> l => l.whereType<String>().toList(), _ => const [] },
     );
+  }
+
+  /// Meldet den Fahrer an diesem Geraet ab. Das Geraet bleibt gekoppelt, sein
+  /// Auto gemerkt; weiter geht es mit [TaxiDeviceClient.openSession] und einer
+  /// PIN. `session_ended` und `session_expired` heissen: er war es schon.
+  Future<void> close() => transport.call(Aufrufe.closeTaxiSession);
+
+  /// Der angemeldete Fahrer aendert seine PIN und bleibt angemeldet.
+  /// [current] falsch: `login_failed`. [next] passt nicht zur Regel des
+  /// Betriebs: `validation`, die Stellenzahl liest [taxiPinLength]. [next] ist
+  /// vergeben: `pin_not_available`, ohne Hinweis, an wen; das zaehlt wie eine
+  /// falsche PIN, zu oft heisst `too_many_attempts`.
+  Future<void> changePin({required String current, required String next}) async {
+    const name = Aufrufe.changeTaxiPin;
+    for (final (feld, wert) in [('pin', current), ('newPin', next)]) {
+      if (wert.trim().isEmpty) throw KasseneckValidationError(name, '$feld fehlt', 'request');
+    }
+    await transport.call(name, params: {'pin': current, 'newPin': next});
   }
 }
 
@@ -254,6 +315,7 @@ TaxiDriver _fahrer(String name, Object? wert) {
     id: _pflichtfeld(name, daten, 'id'),
     name: _text(daten['name']),
     manager: daten['manager'] == true,
+    anonymous: daten['anonymous'] == true,
   );
 }
 
