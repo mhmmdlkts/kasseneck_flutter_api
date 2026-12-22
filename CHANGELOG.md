@@ -1,4 +1,4 @@
-## 12.4.0 (unreleased)
+## 12.4.0 (2026-12-22)
 
 Two parts: the taxi app sign-in (additive) and a smaller receipt QR (changes printed output).
 
