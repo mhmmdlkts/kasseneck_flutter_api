@@ -10,6 +10,7 @@ import 'package:kasseneck_api/models/kasseneck_receipt.dart';
 import 'package:kasseneck_api/models/keck_voucher.dart';
 import 'package:kasseneck_api/models/print_paper.dart';
 import 'package:kasseneck_api/src/printing/escpos/escpos.dart';
+import 'package:kasseneck_api/src/printing/qr_groesse.dart';
 
 import '../helpers/test_receipts.dart';
 
@@ -47,6 +48,12 @@ import '../helpers/test_receipts.dart';
 ///    QR-Nutzlast-Token byteidentisch. Nachweis: .superpowers/sdd/
 ///    2026-09-21-marke-einheitlich/task-7-punkt1-2-digest-nachweis/
 ///    (separate Ablage, nicht in diesem Repo).
+/// 4. (Dezember 2026, Entscheidung des Inhabers) der kleine Beleg-QR: `auto`
+///    deckelt bei 4 statt 6, auf 58 wie auf 80 mm. Die Digests bleiben
+///    stehen und gelten jetzt fuer `medium` -- damit kommt Byte fuer Byte der
+///    Strom von vorher heraus. Ohne Wahl unterscheidet sich der ganze Bon in
+///    genau einem Byte, dem `n` der Modulgroesse (`GS ( k 03 00 31 43 n`);
+///    das pruefen die beiden Tests am Ende.
 ///
 /// **Der Zeitstempel ist absolut (UTC), nicht oertlich.** Der Bon druckt die
 /// Wiener Wanduhrzeit (`ViennaTime.toWallClock`); ein oertlich gebautes
@@ -83,10 +90,14 @@ void main() {
   /// unten erwarteten Digests -- sie laesst sich nicht punktuell zuruecksetzen,
   /// weil sie an jeder von `text()` gedruckten Zeile im Beleg auftritt. Jede
   /// andere Verschiebung macht den Digest weiterhin rot.
-  Future<String> belegDigest(KeckPaperSize size) async {
+  Future<List<int>> belegBytes(KeckPaperSize size, {QrModuleSize qrModuleSize = QrModuleSize.auto}) async {
     final PrintPaper paper = PrintPaper(paperSize: size, profile: CapabilityProfile());
-    await paper.setKeckReceipt(belegAbsolut(), qrMode: QrPrintMode.native);
-    final List<int> bytes = paper.bytes.expand((e) => e).toList();
+    await paper.setKeckReceipt(belegAbsolut(), qrMode: QrPrintMode.native, qrModuleSize: qrModuleSize);
+    return paper.bytes.expand((e) => e).toList();
+  }
+
+  Future<String> belegDigest(KeckPaperSize size, {QrModuleSize qrModuleSize = QrModuleSize.auto}) async {
+    final List<int> bytes = await belegBytes(size, qrModuleSize: qrModuleSize);
     final List<int> korrekturM = [...'\x1D(k'.codeUnits, 0x03, 0x00, 0x31, 0x45, 49];
     final List<int> treffer = [
       for (int i = 0; i + korrekturM.length <= bytes.length; i++)
@@ -97,7 +108,7 @@ void main() {
     return sha256.convert(bytes).toString();
   }
 
-  test('58 mm: Beleg ohne Wahl byteidentisch mit 6.8.0', () async {
+  test('58 mm: Beleg mit medium byteidentisch mit 6.8.0', () async {
     // Digest seit dem Ausrichtung-vor-Position-Umbau neu gezogen. Haupttreiber
     // ist der Wegfall von `ESC $ 0 0`: `text()` ruft `_text` immer mit
     // `colInd=0, colWidth=12` auf (siehe `generator.dart:248`), also trug
@@ -149,14 +160,16 @@ void main() {
     // Nachtrag Ersatzdaten (23.10.2026): der Hilfsbeleg `buildReceipt` fuehrt die
     // UID jetzt als pruefziffernrichtiges ATU12345675 (statt ATU12345678); nur die
     // UID-Zeile des Bons aendert sich, beide Digests daraus neu gezogen.
-    expect(await belegDigest(KeckPaperSize.mm58),
+    //
+    // Kleiner Beleg-QR (Dezember 2026): derselbe Digest, jetzt mit `medium`.
+    expect(await belegDigest(KeckPaperSize.mm58, qrModuleSize: QrModuleSize.medium),
         '94a1919866e4284a458df475faed1ce85d2c7ab1d961c9feacd9e5807536aab7');
   });
 
-  test('80 mm: Beleg ohne Wahl byteidentisch mit 6.8.0', () async {
+  test('80 mm: Beleg mit medium byteidentisch mit 6.8.0', () async {
     // Der wichtigere der beiden: auf 80 mm passte das Symbol schon immer, und
-    // die gerechnete Groesse waere hier 8 statt 6. Nur der Deckel bei `auto`
-    // haelt den Bestand -- faellt er, faellt dieser Test.
+    // die gerechnete Groesse waere hier 8 statt 6. Nur der Deckel bei `medium`
+    // haelt den frueheren Bestand -- faellt er, faellt dieser Test.
     //
     // Digest aus demselben Grund wie beim 58-mm-Fall neu gezogen: ueberwiegend
     // der flaechendeckende Wegfall von `ESC $ 0 0` bei vollen Zeilen, dazu die
@@ -191,7 +204,24 @@ void main() {
     //
     // Nachtrag Aktionsgutschein (23.10.2026): neu gezogen wie im 58-mm-Fall.
     // Nachtrag Ersatzdaten (23.10.2026): UID ATU12345675, siehe 58-mm-Fall.
-    expect(await belegDigest(KeckPaperSize.mm80),
+    // Kleiner Beleg-QR (Dezember 2026): derselbe Digest, jetzt mit `medium`.
+    expect(await belegDigest(KeckPaperSize.mm80, qrModuleSize: QrModuleSize.medium),
         'c1ec44dc48f6716a8bcc8761c9fbfd75cb865f0a9da057b24418ce1cbb2477a9');
   });
+
+  for (final KeckPaperSize size in [KeckPaperSize.mm58, KeckPaperSize.mm80]) {
+    test('${size.name}: ohne Wahl derselbe Bon, nur die Modulgroesse 4 statt 6', () async {
+      final List<int> ohneWahl = await belegBytes(size);
+      final List<int> mittel = await belegBytes(size, qrModuleSize: QrModuleSize.medium);
+      expect(ohneWahl.length, mittel.length);
+      final List<int> abweichend = [
+        for (int i = 0; i < ohneWahl.length; i++)
+          if (ohneWahl[i] != mittel[i]) i,
+      ];
+      expect(abweichend, hasLength(1), reason: 'mehr als die Modulgroesse hat sich verschoben');
+      final int i = abweichend.single;
+      expect(ohneWahl.sublist(i - 7, i), [0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43]);
+      expect([ohneWahl[i], mittel[i]], [4, 6]);
+    });
+  }
 }

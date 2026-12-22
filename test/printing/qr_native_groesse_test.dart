@@ -1,7 +1,11 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kasseneck_api/enums/keck_paper_size.dart';
 import 'package:kasseneck_api/enums/qr_print_mode.dart';
 import 'package:kasseneck_api/models/print_paper.dart';
+import 'package:kasseneck_api/models/receipt_layout.dart';
 import 'package:kasseneck_api/src/printing/escpos/escpos.dart';
 import 'package:kasseneck_api/src/printing/qr_groesse.dart';
 
@@ -51,26 +55,40 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('gerechnete Modulgroesse am nativen Befehl', () {
-    test('kurze Nutzlast bleibt bei 6 — der Bestand aendert sich nicht', () {
+    test('kurze Nutzlast: ohne Wahl 4, mit medium der fruehere Wert 6', () {
       final PrintPaper p = papier();
       p.addQrCode('TESTQRDATA');
-      expect(modulgroesseByte(p), 6);
+      expect(modulgroesseByte(p), 4);
       expect(p.qrError, isNull);
       expect(p.qrFallback, isNull);
+
+      final PrintPaper mittel = papier();
+      mittel.addQrCode('TESTQRDATA', moduleSize: QrModuleSize.medium);
+      expect(modulgroesseByte(mittel), 6);
     });
 
-    test('realer Beleg-QR auf 58 mm: 5 statt 6 — und damit ueberhaupt ein QR', () {
+    test('realer Beleg-QR auf 58 mm: ohne Wahl 4; mit medium 5 statt 6 — und damit ueberhaupt ein QR', () {
       final PrintPaper p = papier();
       p.addQrCode(echterQr);
-      expect(modulgroesseByte(p), 5);
+      expect(modulgroesseByte(p), 4);
       expect(p.qrError, isNull);
       expect(p.qrFallback, isNull);
+
+      final PrintPaper mittel = papier();
+      mittel.addQrCode(echterQr, moduleSize: QrModuleSize.medium);
+      expect(modulgroesseByte(mittel), 5);
+      expect(mittel.qrError, isNull);
+      expect(mittel.qrFallback, isNull);
     });
 
-    test('derselbe QR auf 80 mm bleibt bei 6', () {
+    test('derselbe QR auf 80 mm: ohne Wahl 4, mit medium 6', () {
       final PrintPaper p = papier(KeckPaperSize.mm80);
       p.addQrCode(echterQr);
-      expect(modulgroesseByte(p), 6);
+      expect(modulgroesseByte(p), 4);
+
+      final PrintPaper mittel = papier(KeckPaperSize.mm80);
+      mittel.addQrCode(echterQr, moduleSize: QrModuleSize.medium);
+      expect(modulgroesseByte(mittel), 6);
     });
 
     test('ausdruecklich gewaehlte Groesse deckelt, hebt aber nicht an', () {
@@ -162,8 +180,64 @@ void main() {
     test('Modell 1 nimmt dieselbe gerechnete Modulgroesse', () {
       final PrintPaper p = papier();
       p.addQrCode(echterQr, model1: true);
-      expect(modulgroesseByte(p), 5);
+      expect(modulgroesseByte(p), 4);
+
+      final PrintPaper mittel = papier();
+      mittel.addQrCode(echterQr, model1: true, moduleSize: QrModuleSize.medium);
+      expect(modulgroesseByte(mittel), 5);
     });
+  });
+
+  group('Vorgabe = klein (Dezember 2026)', () {
+    // Die Kassen bieten `klein` als Probedruck an; die Vorgabe muss genau
+    // dieselben Bytes ergeben, nativ wie als Bild, auf beiden Papieren.
+    ReceiptLayout layoutMit(String nutzlast, KeckPaperSize size) {
+      final Map<String, dynamic> roh = jsonDecode(
+          File('test/fixtures/vertrag/expected/sale-cash.lines.json').readAsStringSync()) as Map<String, dynamic>;
+      for (final dynamic z in roh['lines'] as List<dynamic>) {
+        if ((z as Map<String, dynamic>)['kind'] == 'qr') z['data'] = nutzlast;
+      }
+      roh['paperSize'] = size.name;
+      return ReceiptLayout.fromJson(roh)!;
+    }
+
+    Future<List<int>> blattBytes(ReceiptLayout layout, KeckPaperSize size, QrPrintMode modus,
+        {QrModuleSize? groesse}) async {
+      final PrintPaper p = papier(size);
+      if (groesse == null) {
+        await p.setReceiptSheet(layout, qrMode: modus);
+      } else {
+        await p.setReceiptSheet(layout, qrMode: modus, qrModuleSize: groesse);
+      }
+      return flach(p);
+    }
+
+    for (final KeckPaperSize size in [KeckPaperSize.mm58, KeckPaperSize.mm80]) {
+      test('${size.name}: auto druckt Byte fuer Byte wie small, nativ und als Bild', () async {
+        final String rksv = 'X' * 193;
+        final ReceiptLayout layout = layoutMit(rksv, size);
+        for (final QrPrintMode modus in [QrPrintMode.native, QrPrintMode.imageRaster]) {
+          expect(await blattBytes(layout, size, modus),
+              await blattBytes(layout, size, modus, groesse: QrModuleSize.small),
+              reason: '${size.name} ${modus.name}');
+        }
+        final PrintPaper nativ = papier(size);
+        await nativ.setReceiptSheet(layout, qrMode: QrPrintMode.native);
+        expect(modulgroesseByte(nativ), 4);
+        // Als Bild ganze 4 Punkte je Modul: (57 + 8) * 4 = 260, kein krummer Massstab.
+        final List<int> bild = await blattBytes(layout, size, QrPrintMode.imageRaster);
+        int i = -1;
+        for (int k = 0; k + 3 < bild.length; k++) {
+          if (bild[k] == 0x1D && bild[k + 1] == 0x76 && bild[k + 2] == 0x30 && bild[k + 3] == 0x00) {
+            i = k;
+            break;
+          }
+        }
+        expect(i, greaterThanOrEqualTo(0), reason: 'GS v 0 fehlt');
+        expect(bild[i + 6] + (bild[i + 7] << 8), 260);
+        expect(bild[i + 4] + (bild[i + 5] << 8), (260 / 8).ceil());
+      });
+    }
   });
 
   group('Durchreichen bis zum Aufrufer', () {

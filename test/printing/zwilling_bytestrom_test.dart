@@ -31,6 +31,11 @@ import 'package:kasseneck_api/src/printing/escpos/escpos.dart';
 /// `ATU12345678` die pruefziffernrichtige `ATU12345675`; die vier Digests sind
 /// darum mit dem npm-Paket neu gezogen (nur die UID-Zeile aendert sich).
 ///
+/// Kleiner Beleg-QR (Dezember 2026): `auto` deckelt bei 4 statt 6; die vier
+/// Digests sind mit dem npm-Paket neu gezogen. Gegenprobe dort: jeder Strom
+/// unterscheidet sich vom vorherigen in genau einem Byte, der Modulgroesse
+/// (`GS ( k 03 00 31 43 n`, 6 -> 4); mit `medium` kommen die alten heraus.
+///
 /// Grundlage ist die gezogene Vertragsdatei `sale-cash.lines.json`, also
 /// buchstaeblich dasselbe Layout auf beiden Seiten. Der QR laeuft im nativen
 /// Modus, weil nur der ohne gerastertes Bild auskommt und damit in beiden
@@ -61,24 +66,24 @@ void main() {
 
   test('58 mm ohne Marke: Byte fuer Byte wie das npm-Paket', () async {
     expect(await digest(KeckPaperSize.mm58, marke: false),
-        'a805e7a09063c9b8cf781d3dc03d5028a23b785c15a8101f0d589328ac6424fd');
+        '9f0d9a570d0b6ac0235c5171555e5632e07f70cccae93891372710e7a1e08fa7');
   });
 
   test('80 mm ohne Marke: Byte fuer Byte wie das npm-Paket', () async {
     expect(await digest(KeckPaperSize.mm80, marke: false),
-        'b62ab3a13df22fd6e507c4f685cb634c58933abf912d37188fa345001bacb287');
+        'e8c56b3c95c2148d534bd117576f9696dee717f0e5b90668813539d1aca6734f');
   });
 
   test('58 mm mit Marke: Byte fuer Byte wie das npm-Paket', () async {
     expect(await digest(KeckPaperSize.mm58, marke: true),
-        'c70419bd79bed9a860f9f506bf72b4954b57050346ab344467f20c27d1edc9c3');
+        '04cc0d3a12b5490a8c889ffb62f9c1a5b8bfd1d378f1593a3423147eac17c9a1');
   });
 
   // Marke auf 80 mm (11.47.0): dasselbe Mass wie auf 58 mm, 234 x 34 statt 352 x 51; nur dieser
   // Digest ist neu gezogen. Derselbe Wert steht in `test/zwilling-bytestrom.test.ts` (npm 1.56.0).
   test('80 mm mit Marke: Byte fuer Byte wie das npm-Paket', () async {
     expect(await digest(KeckPaperSize.mm80, marke: true),
-        '22f6b74deae08f23010302c9ef65d900870b3e57118a00407fab443e3af7cd14');
+        '710c9dc18958cad4566bfde148c6eeec32213dc751c23e5fb96038b2cb8511ad');
   });
 
   // Bon der Schicht mit fetter Spaltenzeile („Bleibt in der Kassenlade“, Wechselgeld 11.2.0):
