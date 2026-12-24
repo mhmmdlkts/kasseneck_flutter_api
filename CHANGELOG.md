@@ -1,4 +1,4 @@
-## 12.5.0 (unreleased)
+## 12.5.0 (2026-12-24)
 
 Park a cart: put a sale aside, serve the next customer and continue later, on any device of the same cash register (backend spec 2026-12-24-warenkorb-parken, twin of npm 1.60.0). Additive: every existing call, result and text behaves as before.
 
