@@ -904,7 +904,7 @@ class StockLossPreviewLine {
   final bool exceedsStock;
 
   /// Umsatzsteuerpflichtig; `null` = nicht gerechnet (ueberzogen im Zustand
-  /// `defective`).
+  /// `defective`) oder ohne das Recht `costs`.
   final bool? taxable;
 
   /// Warum keine Steuer (`stockLossReasonsWithoutTax`), wenn eine Entnahme
@@ -943,8 +943,9 @@ class StockLossPreviewLine {
         'quantity': quantity,
         'availableQuantity': availableQuantity,
         'exceedsStock': exceedsStock,
-        // Eine nicht gerechnete Position sendet der Server ohne Steuerfelder.
-        if (taxable != null) ...{'taxable': taxable, 'vatRateBp': vatRateBp},
+        // Eine nicht gerechnete Position sendet der Server ohne Steuerfelder, ohne das Recht `costs` nur den Satz.
+        'taxable': ?taxable,
+        if (taxable != null || vatRateBp != null) 'vatRateBp': vatRateBp,
         'reasonWithoutTax': ?reasonWithoutTax,
         if (hasValues) ...{'valueCents': valueCents, 'taxBaseCents': taxBaseCents, 'taxCents': taxCents},
         if (hasWithdrawalValue) ...{

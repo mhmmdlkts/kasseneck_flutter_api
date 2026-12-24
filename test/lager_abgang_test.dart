@@ -278,14 +278,16 @@ void main() {
       expect(anfragen[0].url.toString(), 'https://api.kasseneck.at/v3/recordStockLoss');
       expect(_gesendet(anfragen[0]), _params(ohneFall));
       expect(_gesendet(anfragen[0])['dryRun'], isTrue);
-      expect(v1.toJson(), _daten(ohneFall), reason: 'verlustfrei');
+      expect(v1.toJson(), {..._daten(ohneFall), 'giftLimit': null}, reason: 'verlustfrei');
       final z1 = v1.preview.single;
-      expect([z1.taxable, z1.reasonWithoutTax, z1.vatRateBp], [false, 'below_gift_limit', 1000]);
+      // Ohne das Recht costs sagt der Server auch nicht, ob Steuer anfaellt: daraus liesse sich auf den
+      // Einkaufswert schliessen.
+      expect([z1.taxable, z1.reasonWithoutTax, z1.vatRateBp], [null, null, 1000]);
       expect([z1.hasValues, z1.hasWithdrawalValue], [false, false]);
       for (final k in ['valueCents', 'withdrawalValueCents', 'withdrawalValueSource', 'taxBaseCents', 'taxCents']) {
         expect(z1.toJson().containsKey(k), isFalse, reason: 'ohne Recht costs fehlt $k ganz');
       }
-      expect(v1.giftLimit!.toJson(), {'exceeded': false, 'retroMonths': []});
+      expect(v1.giftLimit, isNull);
       final v2 = await lager.previewStockLoss(abgangVorschau(_params(mitFall)));
       expect(v2.toJson(), _daten(mitFall), reason: 'verlustfrei');
       expect(v2.preview.single.withdrawalValueCents, 83);

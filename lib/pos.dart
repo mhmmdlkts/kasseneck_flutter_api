@@ -103,6 +103,10 @@ export 'src/kasse/kasseninfo.dart';
 // Lesen bleiben paketintern.
 export 'src/kasse/kunden.dart'
     hide kundeAmVerkaufFehler, kundeLesen, kundenNotizLesen, kundenNotizPruefen, kundenSchluesselPruefen, uidFundLesen;
+// Warenkorb parken (12.5.0, npm 1.60.0): Modelle, Summe und Halter; die fuenf
+// Aufrufe stehen an RegisterReceiptClient, Pruefen und Lesen bleiben paketintern.
+export 'src/kasse/parken.dart'
+    hide geholtLesen, geparkteLesen, parkEingabePruefen, parkErgebnisLesen, parkFassungLesen, parkHalterPruefen;
 export 'src/kasse/connect_bestand.dart' show ConnectStateReport;
 // Kartenleser SumUp Solo ueber die Cloud (11.34.0, npm 1.43.0): Kataloge,
 // Modelle und Helfer; die dreizehn Aufrufe stehen an RegisterReceiptClient,

@@ -65,6 +65,10 @@ const _gekuerztNach10 = {
 
 const _nach10 = (
   messages: {
+    // Warenkorb parken und Belegmail aus der Test-Umgebung (npm 1.60.0)
+    'receipt.mail_own_address_only', 'receipt.mail_confirm_address', 'receipt.mail_trial_quota',
+    'parking.in_use', 'parking.in_use_unnamed', 'parking.discard_question', 'parking.gone', 'parking.limit',
+    'parking.offline_fetch', 'parking.taken_over', 'parking.maybe_sold', 'parking.locked', 'parking.shift_close',
     // Kunden an der Kasse (npm 1.53.0)
     'customer.hint_ask', 'customer.hint_address_missing', 'customer.hint_vat_id_missing', 'customer.none_found',
     'customer.no_notes', 'customer.vat_found', 'customer.vat_address_hint', 'customer.vat_invalid',
@@ -195,6 +199,9 @@ const _nach10 = (
     'print.printer_new_address',
   },
   labels: {
+    // Warenkorb parken (npm 1.60.0)
+    'parking.park', 'parking.title', 'parking.more', 'parking.less', 'parking.continue', 'parking.discard',
+    'parking.held_by', 'parking.held', 'parking.not_sent', 'settings.park_carts', 'settings.park_carts_hint',
     // Kunden an der Kasse (npm 1.53.0)
     'customer.title', 'customer.company', 'customer.search', 'customer.recent', 'customer.new',
     'customer.create_named', 'customer.choose', 'customer.change', 'customer.remove', 'customer.complete',
@@ -531,7 +538,13 @@ void main() {
       final neu = _abschnitt(_neuKasse, 'receiptEmailErrors');
       final codes = (_strukturKasse['receiptEmailErrors'] as Map).cast<String, String>();
       final texte = (_texteKasse['messages'] as Map).cast<String, String>();
-      expect({for (final e in alt.entries) codes[e.key]: texte[e.value]}, neu);
+      // Nach 1.0 dazu: das noch nicht freigeschaltete Konto (npm 1.60.0).
+      const nach10 = {
+        'own_address_only': 'receipt.mail_own_address_only',
+        'email_confirmation_required': 'receipt.mail_confirm_address',
+        'trial_quota_reached': 'receipt.mail_trial_quota',
+      };
+      expect({for (final e in alt.entries) codes[e.key]: texte[e.value], ...nach10}, neu);
       // Genau die Versandcodes, die dieses Paket kennt.
       expect(neu.keys.toSet(), receiptEmailSendErrorCodes.toSet());
     });
