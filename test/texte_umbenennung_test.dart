@@ -68,7 +68,7 @@ const _nach10 = (
     // Warenkorb parken und Belegmail aus der Test-Umgebung (npm 1.60.0)
     'receipt.mail_own_address_only', 'receipt.mail_confirm_address', 'receipt.mail_trial_quota',
     'parking.in_use', 'parking.in_use_unnamed', 'parking.discard_question', 'parking.gone', 'parking.limit',
-    'parking.offline_fetch', 'parking.taken_over', 'parking.maybe_sold', 'parking.locked', 'parking.shift_close',
+    'parking.offline_fetch', 'parking.taken_over', 'parking.maybe_sold', 'parking.locked', 'parking.external_voucher', 'parking.shift_close',
     // Kunden an der Kasse (npm 1.53.0)
     'customer.hint_ask', 'customer.hint_address_missing', 'customer.hint_vat_id_missing', 'customer.none_found',
     'customer.no_notes', 'customer.vat_found', 'customer.vat_address_hint', 'customer.vat_invalid',

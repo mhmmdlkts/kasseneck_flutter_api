@@ -140,6 +140,15 @@ class ParkedCartContent {
   /// Pfand, das die Kasse aus den Artikeln ableitet; nur fuer die angezeigte Summe.
   final int? depositCents;
 
+  /// Ein selbst abgelegter Korb ([toJson]); `null`, wenn er nicht lesbar ist.
+  static ParkedCartContent? fromStored(Object? json) {
+    try {
+      return _inhalt('parkCart', json);
+    } on Object {
+      return null;
+    }
+  }
+
   Map<String, dynamic> toJson() => {
         'items': [for (final p in items) p.toJson()],
         'customer': ?customer?.toJson(),

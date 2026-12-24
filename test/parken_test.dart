@@ -211,6 +211,10 @@ void main() {
       expect(parkedCartTotalCents(korb), f['totalCents'], reason: '${f['name']}');
       expect(parkedCartItemCount(korb), f['itemCount'], reason: '${f['name']}');
       expect(korb.toJson(), f['cart'], reason: '${f['name']}');
+      expect(ParkedCartContent.fromStored(jsonDecode(jsonEncode(korb.toJson())))!.toJson(), f['cart'], reason: '${f['name']}');
+    }
+    for (final kaputt in <Object?>[null, 'x', <String, dynamic>{}, {'items': <Object>[]}, {'items': [{'name': 'Rose'}]}]) {
+      expect(ParkedCartContent.fromStored(kaputt), isNull, reason: '$kaputt');
     }
   });
 

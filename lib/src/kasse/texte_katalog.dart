@@ -427,6 +427,7 @@ const Map<String, PosText> posMessages = {
   'parking.taken_over': PosText('Dieser Verkauf wird an einem anderen Gerät weitergeführt.'),
   'parking.maybe_sold': PosText('Zu diesem Verkauf gibt es vielleicht schon einen Beleg. Bitte zuerst unter „Belege“ nachsehen.'),
   'parking.locked': PosText('Zuerst den offenen Beleg klären, dann parken.'),
+  'parking.external_voucher': PosText('Mit einem fremden Gutschein geht Parken nicht. Bitte diesen Verkauf gleich kassieren.'),
   'parking.shift_close': PosText('Es sind noch Verkäufe geparkt: {count}. Trotzdem schließen?', placeholders: ['count']),
   'delivery.none_open': PosText('Gerade ist keine Lieferung offen. Lieferungen aus Rechnungen legt der Inhaber im Panel an.'),
   'delivery.scan_or_search': PosText('Ware scannen oder Artikel suchen.'),

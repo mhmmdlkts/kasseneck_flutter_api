@@ -6,6 +6,7 @@ Park a cart: put a sale aside, serve the next customer and continue later, on an
 - **Unknown outcome:** `server_error` counts as unknown for the four calls that change something, because it can come after saving. Sending the same request again is safe.
 - **Setting `parkCarts`** (`posParkCartsEnabled`): off by default. Only parking a new cart needs it, so nothing gets stuck after switching it off.
 - **`parkedCartTotalCents`, `parkedCartItemCount`**: the figures the server shows, checked against the shared cases.
+- **`ParkedCartContent.fromStored`**: reads a cart the app stored itself (`toJson`), `null` if it cannot be read.
 - **Receipt mail from the test environment:** `own_address_only`, `email_confirmation_required` and `trial_quota_reached` in `receiptEmailSendErrorCodes`, each with its sentence. Before, the register only said that sending failed.
 - **`StockLossPreviewLine.taxable` without the `costs` permission is `null`:** the server no longer says whether tax applies, because that would hint at the purchase price. `toJson()` keeps `vatRateBp` in that case.
 
