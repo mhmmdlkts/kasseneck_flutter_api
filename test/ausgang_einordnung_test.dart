@@ -111,6 +111,7 @@ const Set<String> _lesen = {
   'listMyStocktakeItems',
   'listMyStocktakes',
   'listMyTipRecipients',
+  'listParkedCarts',
   // Taxi-App: Stand der Anmeldung, liest nur.
   'getTaxiContext',
   'listReceipts',

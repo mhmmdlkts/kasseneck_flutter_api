@@ -128,11 +128,18 @@ const Set<String> paymentCallRejectedCodes = {
 /// falsch ein. Zwilling von `KARTENLESER_UNKLAR_BEI_SERVERFEHLER` (npm 1.43.0).
 const Set<String> _kartenleserUnklarBeiServerfehler = {'startCardReaderPayment', 'refundCardReaderPayment'};
 
+/// Warenkorb parken: `server_error` kann nach dem Speichern kommen. Hielte die
+/// Kasse das fuer abgelehnt, laege derselbe Verkauf im Korb und geparkt. Noch
+/// einmal senden ist sicher (gleicher `idempotencyKey` bzw. gleiche `cartId`).
+/// Zwilling von `PARKEN_UNKLAR_BEI_SERVERFEHLER` (npm 1.60.0).
+const Set<String> _parkenUnklarBeiServerfehler = {'parkCart', 'fetchParkedCart', 'completeParkedCart', 'discardParkedCart'};
+
 ErrorOutcome _ausgangAusCode(String functionName, String? code, Map<String, dynamic> details) {
   if (_geldwege.contains(functionName.split('/').first)) {
     return code != null && paymentCallRejectedCodes.contains(code) ? ErrorOutcome.rejected : ErrorOutcome.unknown;
   }
-  if (_kartenleserUnklarBeiServerfehler.contains(functionName) && (code == null || code == 'server_error')) {
+  if ((_kartenleserUnklarBeiServerfehler.contains(functionName) || _parkenUnklarBeiServerfehler.contains(functionName)) &&
+      (code == null || code == 'server_error')) {
     return ErrorOutcome.unknown;
   }
   if (code == null) return ErrorOutcome.rejected;

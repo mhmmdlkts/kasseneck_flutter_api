@@ -25,6 +25,9 @@ import '../receipt/codes.dart' show receiptEmailErrorCodes, receiptEmailVias;
 ///     (24 h) und 30 je Kasse und Stunde. Spaeter noch einmal, nicht sofort.
 ///   * `send_failed` – hinaus ging nichts; ein zweiter Versuch ist hier
 ///     erlaubt und sinnvoll.
+///   * `own_address_only`, `email_confirmation_required`, `trial_quota_reached`
+///     – noch nicht freigeschaltetes Konto (Test-Umgebung): nur an die eigene,
+///     bestaetigte Adresse und nur im Tageskontingent.
 ///
 /// Dahinter die Codes von Anmeldung und Rand und `route_missing`.
 

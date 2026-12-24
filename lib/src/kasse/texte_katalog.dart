@@ -1,12 +1,12 @@
 // ERZEUGT aus test/fixtures/vertrag/pos-texts.json
-// (@kreiseck/kasseneck-api 1.59.0). Nicht von Hand aendern;
+// (@kreiseck/kasseneck-api 1.60.0). Nicht von Hand aendern;
 // neu erzeugen: dart run tool/texte_erzeugen.dart
 // dart format off
 
 part of 'texte.dart';
 
 /// Version des Vertrags, aus dem dieser Katalog erzeugt ist.
-const String posTextsVersion = '1.59.0';
+const String posTextsVersion = '1.60.0';
 
 /// Was die Kasse selbst sagt: ein Satz je Schluessel (`bereich.name`), gleich wie im Web.
 const Map<String, PosText> posMessages = {
@@ -309,6 +309,9 @@ const Map<String, PosText> posMessages = {
   'receipt.mail_address_invalid': PosText('Diese E-Mail-Adresse ist nicht gültig.'),
   'receipt.mail_too_often': PosText('Dieser Beleg wurde schon oft gesendet – bitte später noch einmal.'),
   'receipt.mail_failed': PosText('Der Beleg konnte nicht gesendet werden. Bitte noch einmal versuchen.'),
+  'receipt.mail_own_address_only': PosText('Vor der Freischaltung gehen Mails nur an Ihre eigene Adresse.'),
+  'receipt.mail_confirm_address': PosText('Bitte bestätigen Sie zuerst Ihre E-Mail-Adresse.'),
+  'receipt.mail_trial_quota': PosText('Für heute ist das Kontingent der Test-Umgebung aufgebraucht. Morgen geht es weiter.'),
   'receipt.mail_not_found': PosText('Dieser Beleg wurde nicht gefunden – er konnte nicht gesendet werden.'),
   'print.failed': PosText('Der Ausdruck ist fehlgeschlagen.'),
   'print.not_possible': PosText('Druck nicht möglich: {reason}', placeholders: ['reason']),
@@ -415,6 +418,17 @@ const Map<String, PosText> posMessages = {
   'customer.save_unknown': PosText('Unklar, ob der Kunde gespeichert ist. Bitte noch einmal speichern – angelegt wird er nur einmal.'),
   'customer.exists': PosText('{name} ist schon angelegt.', placeholders: ['name']),
   'customer.locked': PosText('Zuerst den offenen Beleg klären, dann den Kunden ändern.'),
+  'parking.in_use': PosText('{name} hat diesen Verkauf seit {time} offen. Trotzdem hier weitermachen?', placeholders: ['name', 'time']),
+  'parking.in_use_unnamed': PosText('Dieser Verkauf ist seit {time} an einem anderen Gerät offen. Trotzdem hier weitermachen?', placeholders: ['time']),
+  'parking.discard_question': PosText('Diesen geparkten Verkauf verwerfen?'),
+  'parking.gone': PosText('Diesen geparkten Verkauf gibt es nicht mehr.'),
+  'parking.limit': PosText('Es sind schon zu viele Verkäufe geparkt. Bitte zuerst einen abschließen.'),
+  'parking.offline_fetch': PosText('Ohne Internet geht das gerade nicht. Bitte gleich noch einmal versuchen.'),
+  'parking.taken_over': PosText('Dieser Verkauf wird an einem anderen Gerät weitergeführt.'),
+  'parking.maybe_sold': PosText('Zu diesem Verkauf gibt es vielleicht schon einen Beleg. Bitte zuerst unter „Belege“ nachsehen.'),
+  'parking.locked': PosText('Zuerst den offenen Beleg klären, dann parken.'),
+  'parking.external_voucher': PosText('Mit einem fremden Gutschein geht Parken nicht. Bitte diesen Verkauf gleich kassieren.'),
+  'parking.shift_close': PosText('Es sind noch Verkäufe geparkt: {count}. Trotzdem schließen?', placeholders: ['count']),
   'delivery.none_open': PosText('Gerade ist keine Lieferung offen. Lieferungen aus Rechnungen legt der Inhaber im Panel an.'),
   'delivery.scan_or_search': PosText('Ware scannen oder Artikel suchen.'),
   'delivery.counted': PosText('{name}: {quantity} erfasst.', placeholders: ['name', 'quantity']),
@@ -698,6 +712,17 @@ const Map<String, PosText> posLabels = {
   'customer.use_existing': PosText('Diesen nehmen'),
   'customer.delete_note': PosText('Notiz löschen'),
   'settings.customers': PosText('Kunden an der Kasse'),
+  'parking.park': PosText('Parken'),
+  'parking.title': PosText('Geparkt'),
+  'parking.more': PosText('+{count} weitere', placeholders: ['count']),
+  'parking.less': PosText('Weniger'),
+  'parking.continue': PosText('Weitermachen'),
+  'parking.discard': PosText('Verwerfen'),
+  'parking.held_by': PosText('in Arbeit bei {name}', placeholders: ['name']),
+  'parking.held': PosText('in Arbeit'),
+  'parking.not_sent': PosText('Noch nicht übertragen'),
+  'settings.park_carts': PosText('Warenkorb parken'),
+  'settings.park_carts_hint': PosText('Verkauf weglegen, den Nächsten kassieren, später weitermachen'),
   'delivery.title': PosText('Wareneingang'),
   'delivery.list_title': PosText('Lieferungen'),
   'delivery.start_without_invoice': PosText('Ohne Rechnung starten'),
@@ -1359,6 +1384,9 @@ const Map<String, String> receiptEmailErrorMessages = {
   'too_many_requests': 'receipt.mail_too_often',
   'send_failed': 'receipt.mail_failed',
   'receipt_not_found': 'receipt.mail_not_found',
+  'own_address_only': 'receipt.mail_own_address_only',
+  'email_confirmation_required': 'receipt.mail_confirm_address',
+  'trial_quota_reached': 'receipt.mail_trial_quota',
 };
 
 /// Storno mit mehreren Zahlungen: Code des Backends -> Schluessel des Satzes.

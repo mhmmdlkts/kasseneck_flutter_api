@@ -578,6 +578,7 @@ class PosBusinessSettings {
     this.tipSelfPayout,
     this.printerSuggestionOff,
     this.customers,
+    this.parkCarts,
     this.sumupMerchantCode,
     this.unknownValues = const {},
   });
@@ -739,6 +740,10 @@ class PosBusinessSettings {
   /// wie [tipKeptByDefault]; `null` heisst aus. Lesen ueber `posCustomersEnabled`.
   final bool? customers;
 
+  /// Warenkorb parken: Verkaeufe weglegen und spaeter weiterfuehren. Optional
+  /// wie [tipKeptByDefault]; `null` heisst aus. Lesen ueber `posParkCartsEnabled`.
+  final bool? parkCarts;
+
   /// SumUp-Händlernummer, an die der Betrieb gebunden ist (Spec
   /// 2026-11-14-sumup-kasse); `null`, solange keine gebunden ist. Der Server
   /// nimmt eine andere Nummer erst nach dem Lösen (`null`) an
@@ -884,6 +889,7 @@ class PosBusinessSettings {
       tipSelfPayout: raw['tipSelfPayout'] is bool ? raw['tipSelfPayout'] as bool : null,
       printerSuggestionOff: raw['printerSuggestionOff'] is bool ? raw['printerSuggestionOff'] as bool : null,
       customers: raw['customers'] is bool ? raw['customers'] as bool : null,
+      parkCarts: raw['parkCarts'] is bool ? raw['parkCarts'] as bool : null,
       sumupMerchantCode: isPosSumupMerchantCode(raw['sumupMerchantCode']) ? raw['sumupMerchantCode'] as String : null,
       unknownValues: Map.unmodifiable(fremd),
     );
@@ -950,6 +956,7 @@ class PosBusinessSettings {
         'tipSelfPayout': ?tipSelfPayout,
         'printerSuggestionOff': ?printerSuggestionOff,
         'customers': ?customers,
+        'parkCarts': ?parkCarts,
         'sumupMerchantCode': ?sumupMerchantCode,
         ...unknownValues,
       };
@@ -1622,10 +1629,11 @@ bool isPosPrinterIdentityText(Object? value) => value is String && _druckerKennu
 /// Gelesen nur als Wahrheitswert; fehlt einer, gilt sein wirksamer Standard
 /// ([posTipKeptByDefault]: aus, [posCustomDiscountAllowed]: an,
 /// [posTipCardKeptByDefault]: aus, [posTipSelfPayout]: an,
-/// [posPrinterSuggestionOff]: aus, `posCustomersEnabled`: aus).
+/// [posPrinterSuggestionOff]: aus, `posCustomersEnabled`: aus,
+/// `posParkCartsEnabled`: aus).
 const List<String> posBusinessOptionalFields = [
   'tipKeptByDefault', 'customDiscountAllowed', 'tipCardKeptByDefault', 'tipSelfPayout', 'printerSuggestionOff',
-  'customers',
+  'customers', 'parkCarts',
 ];
 
 /// Optionale Betriebs-Kennungen (Zwilling von `POS_BUSINESS_OPTIONAL_IDS`):

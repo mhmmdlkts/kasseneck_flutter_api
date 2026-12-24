@@ -34,9 +34,9 @@ void main() {
 
   test('Einstellung tipKeptByDefault: optional, Standard aus, nur ein Wahrheitswert', () {
     // Seit 1.37.0 dazu die Karten-Vorbelegung und der Not-Aus Selbst-Auszahlen, seit 1.52.0 printerSuggestionOff,
-    // seit 1.53.0 customers.
+    // seit 1.53.0 customers, seit 1.60.0 parkCarts.
     expect(posBusinessOptionalFields,
-        ['tipKeptByDefault', 'customDiscountAllowed', 'tipCardKeptByDefault', 'tipSelfPayout', 'printerSuggestionOff', 'customers']);
+        ['tipKeptByDefault', 'customDiscountAllowed', 'tipCardKeptByDefault', 'tipSelfPayout', 'printerSuggestionOff', 'customers', 'parkCarts']);
     const standard = PosBusinessSettings();
     expect(standard.toJson().containsKey('tipKeptByDefault'), isFalse);
     expect(posTipKeptByDefault(standard), isFalse);

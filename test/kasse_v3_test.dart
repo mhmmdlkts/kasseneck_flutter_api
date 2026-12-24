@@ -101,6 +101,9 @@ const _kunden = [
   'lookupMyCustomerVatId',
 ];
 
+/// Warenkorb parken (12.5.0, npm 1.60.0). Felder, Fehler und Summen prueft `parken_test.dart`.
+const _parken = ['listParkedCarts', 'parkCart', 'fetchParkedCart', 'completeParkedCart', 'discardParkedCart'];
+
 /// Leergut-Codes lernen und lesen (Pfand & Leergut, npm 1.32.0): Recht `depositReturn`.
 const _leergut = ['learnMyLeergutCode', 'listMyLeergutCodes'];
 
@@ -885,17 +888,18 @@ void main() {
       }
     });
 
-    test('alle 85 Endpunkte des Vertrags sind abgedeckt (Belegwelt in receipt_v3_test)', () {
+    test('alle 90 Endpunkte des Vertrags sind abgedeckt (Belegwelt in receipt_v3_test)', () {
       final hier = {
         ..._anmeldung, ..._kassenAufrufe, ..._weitere, ..._inventur, ..._lieferung, ..._schicht, ..._gutschein,
         ..._ausgaben, ..._dep, ..._kasseninfo, ..._connect, ..._leergut, ..._kartenleser, ..._verbindung,
-        ..._kunden,
+        ..._kunden, ..._parken,
       };
       // 55 seit reportMyTerminalAddress und reportMyRegisterClient (npm 1.39.0), 68 seit den dreizehn
       // Kartenleser-Aufrufen (SumUp Solo, npm 1.43.0), 69 seit getCardSdkToken (Tap to Pay, npm 1.45.0),
       // 77 seit den acht Aufrufen der Lieferungen (npm 1.47.0), 78 seit dem Verbindungsprotokoll (npm 1.48.0),
-      // 79 seit reportMyPrinterAddress (npm 1.52.0), 85 seit den sechs Aufrufen der Kunden (npm 1.53.0).
-      expect((_vertrag['calls']['pos'] as List), hasLength(85));
+      // 79 seit reportMyPrinterAddress (npm 1.52.0), 85 seit den sechs Aufrufen der Kunden (npm 1.53.0),
+      // 90 seit den fuenf Aufrufen zum Parken (npm 1.60.0).
+      expect((_vertrag['calls']['pos'] as List), hasLength(90));
       final belegwelt = {'listMyReceipts', 'getReceipt', 'sendReceiptEmail'};
       expect({...hier, ...belegwelt}, (_vertrag['calls']['pos'] as List).toSet());
     });

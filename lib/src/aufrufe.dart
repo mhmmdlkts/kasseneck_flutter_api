@@ -188,6 +188,12 @@ abstract final class Aufrufe {
   static const addMyCustomerNote = 'addMyCustomerNote';
   static const deleteMyCustomerNote = 'deleteMyCustomerNote';
   static const lookupMyCustomerVatId = 'lookupMyCustomerVatId';
+  // Warenkorb parken (npm 1.60.0): nur ueber den Kassenweg.
+  static const listParkedCarts = 'listParkedCarts';
+  static const parkCart = 'parkCart';
+  static const fetchParkedCart = 'fetchParkedCart';
+  static const completeParkedCart = 'completeParkedCart';
+  static const discardParkedCart = 'discardParkedCart';
   // Anmeldung der Taxi-App (taxi.dart): nur ueber den Kassenweg; das npm-Paket kennt sie nicht.
   static const checkTaxiPin = 'checkTaxiPin';
   static const openTaxiSession = 'openTaxiSession';
@@ -380,6 +386,11 @@ abstract final class Aufrufe {
     addMyCustomerNote,
     deleteMyCustomerNote,
     lookupMyCustomerVatId,
+    listParkedCarts,
+    parkCart,
+    fetchParkedCart,
+    completeParkedCart,
+    discardParkedCart,
     checkTaxiPin,
     openTaxiSession,
     activateTaxiSession,

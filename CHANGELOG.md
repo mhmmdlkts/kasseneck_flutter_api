@@ -1,3 +1,15 @@
+## 12.5.0 (2026-12-24)
+
+Park a cart: put a sale aside, serve the next customer and continue later, on any device of the same cash register (backend spec 2026-12-24-warenkorb-parken, twin of npm 1.60.0). Additive: every existing call, result and text behaves as before.
+
+- **`RegisterReceiptClient.listParkedCarts`, `parkCart`, `fetchParkedCart`, `completeParkedCart`, `discardParkedCart`**: only on the register path `/api/v3`. A parked cart is not a receipt: it has no number and no signature. `fetchParkedCart(park:)` swaps the current cart in one step; `takeOver: true` takes a cart that is open on another device, only after asking (`parkedCartHolder(error)` says who has it).
+- **Unknown outcome:** `server_error` counts as unknown for the four calls that change something, because it can come after saving. Sending the same request again is safe.
+- **Setting `parkCarts`** (`posParkCartsEnabled`): off by default. Only parking a new cart needs it, so nothing gets stuck after switching it off.
+- **`parkedCartTotalCents`, `parkedCartItemCount`**: the figures the server shows, checked against the shared cases.
+- **`ParkedCartContent.fromStored`**: reads a cart the app stored itself (`toJson`), `null` if it cannot be read.
+- **Receipt mail from the test environment:** `own_address_only`, `email_confirmation_required` and `trial_quota_reached` in `receiptEmailSendErrorCodes`, each with its sentence. Before, the register only said that sending failed.
+- **`StockLossPreviewLine.taxable` without the `costs` permission is `null`:** the server no longer says whether tax applies, because that would hint at the purchase price. `toJson()` keeps `vatRateBp` in that case.
+
 ## 12.4.0 (2026-12-22)
 
 Two parts: the taxi app sign-in (additive) and a smaller receipt QR (changes printed output).

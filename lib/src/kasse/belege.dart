@@ -100,6 +100,7 @@ import 'belegmail.dart';
 import '../receipt/codes.dart' show receiptOutputEntryErrorCodes, receiptOutputErrorCodes;
 import '../receipt/idempotenz.dart';
 import 'kunden.dart';
+import 'parken.dart';
 import 'lager.dart';
 import 'pfand.dart' show ReturnCode, returnCodeNutzlast;
 import 'schicht.dart';
@@ -1367,6 +1368,67 @@ class RegisterReceiptClient {
     const name = Aufrufe.lookupMyCustomerVatId;
     kennung(name, 'vatId', vatId);
     return uidFundLesen(name, vatId, await transport.call(name, params: {'vatId': vatId}));
+  }
+
+  // ---- Warenkorb parken (seit 12.5) ------------------------------------------
+  //
+  // Zwilling von `pos/parken.ts` im JS-Paket (1.60.0), gleiche Namen; Modelle
+  // und Helfer stehen in `parken.dart`. Nach einem unklaren Ausgang
+  // (`isOutcomeUnknown`) dieselbe Anfrage noch einmal senden.
+
+  /// Die offenen Koerbe der Kasse, in fester Reihenfolge. Mit [since] (letzte
+  /// `version`) antwortet der Server kurz, wenn sich nichts geaendert hat.
+  Future<ParkedCartList> listParkedCarts({required String holdKey, int? since}) async {
+    const name = Aufrufe.listParkedCarts;
+    parkHalterPruefen(name, holdKey);
+    return geparkteLesen(name, await transport.call(name, params: {'holdKey': holdKey, 'since': ?since}));
+  }
+
+  /// Parkt den Korb. Nach einem unklaren Ausgang mit demselben
+  /// `idempotencyKey` noch einmal senden, dann entsteht er nur einmal.
+  Future<ParkCartResult> parkCart({required String holdKey, required ParkCartInput park}) async {
+    const name = Aufrufe.parkCart;
+    parkHalterPruefen(name, holdKey);
+    parkEingabePruefen(name, park);
+    return parkErgebnisLesen(name, await transport.call(name, params: {'holdKey': holdKey, ...park.toJson()}));
+  }
+
+  /// Holt einen Korb an dieses Geraet, mit [park] im Tausch gegen den jetzigen.
+  /// Ist er an einem anderen Geraet offen, kommt `parked_cart_in_use` (mit
+  /// `parkedCartHolder` sagt die Kasse, bei wem); [takeOver] uebernimmt ihn, nur
+  /// nach Rueckfrage. Noch einmal senden ist sicher.
+  Future<FetchParkedCartResult> fetchParkedCart({
+    required String holdKey,
+    required String cartId,
+    ParkCartInput? park,
+    bool? takeOver,
+  }) async {
+    const name = Aufrufe.fetchParkedCart;
+    parkHalterPruefen(name, holdKey);
+    kennung(name, 'cartId', cartId);
+    if (park != null) parkEingabePruefen(name, park);
+    return geholtLesen(name, await transport.call(name, params: {
+      'holdKey': holdKey,
+      'cartId': cartId,
+      'park': ?park?.toJson(),
+      'takeOver': ?takeOver,
+    }));
+  }
+
+  /// Der Beleg zu diesem Korb steht: er verschwindet aus der Liste. Mehrmals
+  /// senden ist sicher. Liefert die neue `version` der Liste.
+  Future<int> completeParkedCart({required String holdKey, required String cartId}) =>
+      _korbErledigt(Aufrufe.completeParkedCart, holdKey, cartId);
+
+  /// Verwirft den Korb, der an diesem Geraet offen ist; es steht danach im
+  /// Kassen-Protokoll. Liefert die neue `version` der Liste.
+  Future<int> discardParkedCart({required String holdKey, required String cartId}) =>
+      _korbErledigt(Aufrufe.discardParkedCart, holdKey, cartId);
+
+  Future<int> _korbErledigt(String name, String holdKey, String cartId) async {
+    parkHalterPruefen(name, holdKey);
+    kennung(name, 'cartId', cartId);
+    return parkFassungLesen(name, await transport.call(name, params: {'holdKey': holdKey, 'cartId': cartId}));
   }
 
   // ---- Wareneingang (Lieferungen, seit 11.38) --------------------------------
