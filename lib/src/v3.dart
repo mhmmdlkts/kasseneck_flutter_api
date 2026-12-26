@@ -36,7 +36,7 @@ const String kPublicBaseUrl = 'https://api.kasseneck.at/v3';
 const String kPosBaseUrl = 'https://kasse.kasseneck.at/api/v3';
 
 /// Version dieses Pakets, wie in `pubspec.yaml` (ein Test haelt beide gleich).
-const String kPackageVersion = '12.5.0';
+const String kPackageVersion = '12.6.0';
 
 const String _versionKopf = 'Kasseneck-Api-Version';
 const String _clientKopf = 'Kasseneck-Client';
@@ -83,11 +83,13 @@ const Set<String> unknownOutcomeCalls = {
   'activateCashregister',
   'addMyCustomerNote',
   'addVariant',
+  'advancePlatformOrder',
   'cancelCardReaderPayment',
   'cancelInvoice',
   'cancelReceipt',
   'cancelStocktake',
   'changeStockCondition',
+  'claimPlatformOrderSlip',
   'closeInboundDelivery',
   'closeMyInboundDelivery',
   'closeMyShift',
@@ -107,6 +109,7 @@ const Set<String> unknownOutcomeCalls = {
   'createVariantGroup',
   'createWebhook',
   'deactivateArticle',
+  'decidePlatformOrder',
   'deleteMyCustomerNote',
   'deletePartnerWebhook',
   'deleteWebhook',

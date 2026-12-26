@@ -112,6 +112,9 @@ const Set<String> _lesen = {
   'listMyStocktakes',
   'listMyTipRecipients',
   'listParkedCarts',
+  'listPlatformOrders',
+  'getPlatformOrder',
+  'countPlatformOrdersForDevice',
   // Taxi-App: Stand der Anmeldung, liest nur.
   'getTaxiContext',
   'listReceipts',

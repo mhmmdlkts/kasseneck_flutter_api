@@ -134,12 +134,23 @@ const Set<String> _kartenleserUnklarBeiServerfehler = {'startCardReaderPayment',
 /// Zwilling von `PARKEN_UNKLAR_BEI_SERVERFEHLER` (npm 1.60.0).
 const Set<String> _parkenUnklarBeiServerfehler = {'parkCart', 'fetchParkedCart', 'completeParkedCart', 'discardParkedCart'};
 
+/// Bestellungen der Lieferplattformen: `server_error` kann nach dem Speichern
+/// der Entscheidung kommen. Noch einmal senden ist sicher (gleicher
+/// `idempotencyKey`), es zaehlt nur einmal. Zwilling von
+/// `BESTELLUNG_UNKLAR_BEI_SERVERFEHLER` (npm 1.61.0).
+const Set<String> _bestellungUnklarBeiServerfehler = {'decidePlatformOrder', 'advancePlatformOrder', 'claimPlatformOrderSlip'};
+
+const Set<String> _unklarBeiServerfehler = {
+  ..._kartenleserUnklarBeiServerfehler,
+  ..._parkenUnklarBeiServerfehler,
+  ..._bestellungUnklarBeiServerfehler,
+};
+
 ErrorOutcome _ausgangAusCode(String functionName, String? code, Map<String, dynamic> details) {
   if (_geldwege.contains(functionName.split('/').first)) {
     return code != null && paymentCallRejectedCodes.contains(code) ? ErrorOutcome.rejected : ErrorOutcome.unknown;
   }
-  if ((_kartenleserUnklarBeiServerfehler.contains(functionName) || _parkenUnklarBeiServerfehler.contains(functionName)) &&
-      (code == null || code == 'server_error')) {
+  if (_unklarBeiServerfehler.contains(functionName) && (code == null || code == 'server_error')) {
     return ErrorOutcome.unknown;
   }
   if (code == null) return ErrorOutcome.rejected;

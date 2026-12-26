@@ -194,6 +194,14 @@ abstract final class Aufrufe {
   static const fetchParkedCart = 'fetchParkedCart';
   static const completeParkedCart = 'completeParkedCart';
   static const discardParkedCart = 'discardParkedCart';
+  // Bestellungen der Lieferplattformen (npm 1.61.0): nur ueber den Kassenweg;
+  // die Zahl mit dem Ausweis des Geraets, ohne Sitzung.
+  static const listPlatformOrders = 'listPlatformOrders';
+  static const getPlatformOrder = 'getPlatformOrder';
+  static const decidePlatformOrder = 'decidePlatformOrder';
+  static const advancePlatformOrder = 'advancePlatformOrder';
+  static const claimPlatformOrderSlip = 'claimPlatformOrderSlip';
+  static const countPlatformOrdersForDevice = 'countPlatformOrdersForDevice';
   // Anmeldung der Taxi-App (taxi.dart): nur ueber den Kassenweg; das npm-Paket kennt sie nicht.
   static const checkTaxiPin = 'checkTaxiPin';
   static const openTaxiSession = 'openTaxiSession';
@@ -391,6 +399,12 @@ abstract final class Aufrufe {
     fetchParkedCart,
     completeParkedCart,
     discardParkedCart,
+    listPlatformOrders,
+    getPlatformOrder,
+    decidePlatformOrder,
+    advancePlatformOrder,
+    claimPlatformOrderSlip,
+    countPlatformOrdersForDevice,
     checkTaxiPin,
     openTaxiSession,
     activateTaxiSession,

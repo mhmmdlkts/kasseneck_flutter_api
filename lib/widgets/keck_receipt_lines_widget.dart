@@ -78,7 +78,8 @@ class _KeckReceiptLinesWidgetState extends State<KeckReceiptLinesWidget> {
   Widget _zeile(LayoutLine z, int nummer) {
     switch (z) {
       case LayoutTextLine():
-        final stil = _mono.copyWith(fontWeight: z.bold ? FontWeight.bold : FontWeight.normal);
+        final stil = _mono.copyWith(
+            fontWeight: z.bold ? FontWeight.bold : FontWeight.normal, fontSize: z.large ? 2 * widget.fontSize : null);
         // Haengender Einzug wie im Zeichenraster (npm 1.12.0, React-Zeile):
         // fuehrende Leerzeichen eines linksbuendigen Textes werden zum Abstand
         // links, damit auch die Folgezeilen eingerueckt stehen.
