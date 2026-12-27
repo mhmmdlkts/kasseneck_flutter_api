@@ -3195,6 +3195,9 @@
     "orders.tab_finished": {
       "text": "Erledigt"
     },
+    "orders.stage_ordered": {
+      "text": "Bestellt"
+    },
     "orders.group_new": {
       "text": "Neu"
     },

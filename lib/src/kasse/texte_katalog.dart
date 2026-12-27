@@ -739,6 +739,7 @@ const Map<String, PosText> posLabels = {
   'orders.title': PosText('Bestellungen'),
   'orders.tab_open': PosText('Offen'),
   'orders.tab_finished': PosText('Erledigt'),
+  'orders.stage_ordered': PosText('Bestellt'),
   'orders.group_new': PosText('Neu'),
   'orders.group_in_progress': PosText('In der Küche'),
   'orders.group_later': PosText('Später'),

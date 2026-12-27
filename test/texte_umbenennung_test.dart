@@ -204,7 +204,7 @@ const _nach10 = (
   },
   labels: {
     // Bestellungen der Lieferplattformen (npm 1.61.0)
-    'orders.title', 'orders.tab_open', 'orders.tab_finished', 'orders.group_new', 'orders.group_in_progress',
+    'orders.title', 'orders.tab_open', 'orders.tab_finished', 'orders.stage_ordered', 'orders.group_new', 'orders.group_in_progress',
     'orders.group_later', 'orders.group_waiting', 'orders.group_on_the_way', 'orders.group_done', 'orders.show_column', 'orders.hide_column',
     'orders.platform_other', 'orders.new', 'orders.time_left', 'orders.waiting_since', 'orders.late', 'orders.minutes',
     'orders.more_items', 'orders.delivery_minutes', 'orders.we_deliver', 'orders.courier', 'orders.pickup',
