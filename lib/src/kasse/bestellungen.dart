@@ -648,6 +648,7 @@ class PlatformOrderGroups {
     required this.inProgress,
     required this.later,
     required this.waiting,
+    required this.inDelivery,
     required this.done,
   });
 
@@ -658,8 +659,13 @@ class PlatformOrderGroups {
   /// Angenommene Vorbestellungen, deren Kueche noch nicht beginnen muss.
   final List<PlatformOrder> later;
 
-  /// Reiter „Fertig“: wartet auf Kurier, Gast oder Fahrer bzw. ist unterwegs.
+  /// Fertig gekocht, wartet auf Kurier, Gast oder Fahrer.
   final List<PlatformOrder> waiting;
+
+  /// Unterwegs zum Gast: noch offen, bis „Zugestellt“ gemeldet ist.
+  final List<PlatformOrder> inDelivery;
+
+  /// Reiter „Erledigt“.
   final List<PlatformOrder> done;
 }
 
@@ -688,7 +694,7 @@ PlatformOrderGroups platformOrderGroups(
   Set<String> keepCancelled = const {},
 }) {
   final neu = <PlatformOrder>[], arbeit = <PlatformOrder>[], spaeter = <PlatformOrder>[];
-  final wartet = <PlatformOrder>[], erledigt = <PlatformOrder>[];
+  final wartet = <PlatformOrder>[], unterwegs = <PlatformOrder>[], erledigt = <PlatformOrder>[];
   final jetzt = now.millisecondsSinceEpoch;
   for (final o in orders) {
     switch (o.status) {
@@ -699,8 +705,10 @@ PlatformOrderGroups platformOrderGroups(
         final kueche = locations.where((l) => l.locationId == o.locationId).firstOrNull?.kitchenMinutes ??
             platformOrderKitchenChoices.first;
         (o.scheduledFor != null && bis != null && jetzt < bis - kueche * _minute ? spaeter : arbeit).add(o);
-      case 'ready' || 'in_delivery':
+      case 'ready':
         wartet.add(o);
+      case 'in_delivery':
+        unterwegs.add(o);
       case 'cancelled' when keepCancelled.contains(o.id):
         arbeit.add(o);
       default:
@@ -715,8 +723,24 @@ PlatformOrderGroups platformOrderGroups(
     inProgress: _sortiert(arbeit, nachZeit),
     later: _sortiert(spaeter, nachZeit),
     waiting: _sortiert(wartet, nachZeit),
+    inDelivery: _sortiert(unterwegs, nachZeit),
     done: _sortiert(erledigt, (o) => [-erstellt(o)]),
   );
+}
+
+const Map<String, int> _stufeStand = {'accepted': 0, 'ready': 1, 'in_delivery': 2};
+const Map<String, int> _stufeSchritt = {'ready': 1, 'picked_up': 2, 'in_delivery': 2, 'delivered': 3};
+
+/// Was als Naechstes dran ist: von den Schritten, die der Server anbietet, nur
+/// der erste nach dem jetzigen Stand. Zwei nur, wenn niemand weiss, wer liefert
+/// („Abgeholt“ oder „Losgefahren“).
+List<PlatformOrderNextStep> platformOrderNextSteps(PlatformOrder order) {
+  final stand = _stufeStand[order.status];
+  if (stand == null) return const [];
+  final weiter = [for (final s in order.nextSteps) if ((_stufeSchritt[s.step] ?? 0) > stand) s];
+  if (weiter.isEmpty) return const [];
+  final naechste = weiter.map((s) => _stufeSchritt[s.step]!).reduce((a, b) => a < b ? a : b);
+  return [for (final s in weiter) if (_stufeSchritt[s.step] == naechste) s];
 }
 
 class PlatformOrderTimeProposal {

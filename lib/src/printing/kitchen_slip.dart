@@ -87,5 +87,7 @@ ReceiptLayout kitchenSlipLayout(KitchenSlip slip, {PosPaperSize paperSize = PosP
   final notizen = [?slip.kitchenNote, ...?slip.otherNotes];
   if (notizen.isNotEmpty) zeilen.addAll([const LayoutRuleLine(), for (final n in notizen) _text(n, bold: true)]);
   if (slip.otherNotes == null) zeilen.addAll([const LayoutRuleLine(), _text(messageText('orders.notes_deleted'), bold: true)]);
+  // Rand unten: der Zettel haengt an der Leiste, ohne dass etwas verdeckt ist.
+  zeilen.add(const LayoutSpaceLine(lines: 4));
   return ReceiptLayout(lines: zeilen, paperSize: paperSize.value, ruleset: _regelwerk);
 }

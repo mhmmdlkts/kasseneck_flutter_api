@@ -276,9 +276,14 @@ void main() {
             keepCancelled: (f['keepCancelled'] as List).cast<String>().toSet());
         List<String> ids(List<PlatformOrder> l) => [for (final o in l) o.id];
         expect({
-          'fresh': ids(g.fresh), 'inProgress': ids(g.inProgress), 'later': ids(g.later), 'waiting': ids(g.waiting), 'done': ids(g.done),
+          'fresh': ids(g.fresh), 'inProgress': ids(g.inProgress), 'later': ids(g.later), 'waiting': ids(g.waiting),
+          'inDelivery': ids(g.inDelivery), 'done': ids(g.done),
         }, f['expected']);
       });
+    }
+
+    for (final f in faelle('nextSteps')) {
+      test('Knopf: ${f['name']}', () => expect([for (final s in platformOrderNextSteps(bestellung(f['order']))) s.step], f['expected']));
     }
 
     test('gleich gereihte Bestellungen behalten ihre Reihenfolge', () {
