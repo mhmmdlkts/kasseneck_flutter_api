@@ -1,6 +1,6 @@
 ## 12.6.0 (unreleased)
 
-Orders from delivery platforms (backend spec 2026-12-15-lieferplattformen, twin of npm 1.61.0). Reason: a kitchen that sells on Lieferando, Wolt, Uber Eats or foodora works through one tablet per platform; the register app now takes these orders in one list. Additive: every existing call, result and text behaves as before.
+Orders from delivery platforms (backend spec 2026-12-15-lieferplattformen, twin of npm 1.62.0). Reason: a kitchen that sells on Lieferando, Wolt, Uber Eats or foodora works through one tablet per platform; the register app now takes these orders in one list. Additive: every existing call, result and text behaves as before.
 
 - **`RegisterReceiptClient.listPlatformOrders`, `getPlatformOrder`, `decidePlatformOrder`, `advancePlatformOrder`, `claimPlatformOrderSlip`**: only on the register path `/api/v3`, only with the module (otherwise `module_inactive`). Read, accept or reject, report the next step, fetch the kitchen slip exactly once. An amount the platform does not state is `null`, never 0.
 - **`platformOrderNextSteps`**: only the step that comes next, so a register shows one button instead of three.

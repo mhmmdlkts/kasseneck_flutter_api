@@ -11,7 +11,7 @@
 # Nachziehen: npm_version hochsetzen, `tool/zwillinge.sh ziehen`, `flutter test`.
 # Der Testlauf sagt dann genau, was fehlt.
 #
-npm_version: 1.61.0
+npm_version: 1.62.0
 
 # Alle benannten Abweichungen stehen in dieser Datei, in zwei Abschnitten und
 # unter derselben Strenge (test/zwillinge_liste.dart liest beide gleich):
@@ -29,6 +29,7 @@ npm_version: 1.61.0
 # `registerPerms.<recht>`, `device.<feld>`. Die alten Namen (aufrufe.*,
 # enums.druckerArt.*, tastenAktionen.*, geraet.*) übersetzt renames-1.0.json.
 #
+# Stand 1.62.0: Bestellungen mit klarem Stand (Gruppe „Unterwegs“, naechster Schritt, Kuechenbon mit mehr Rand).
 # Stand 1.61.0: Bestellungen der Lieferplattformen (Backend-Spec 2026-12-15-lieferplattformen). Fuenf Aufrufe stehen in
 # calls.pos, gedeckt durch RegisterReceiptClient, dazu countPlatformOrdersForDevice (RegisterClient), ohne Eintrag hier.
 # Sechs Codes in posErrorCodes, module_inactive in registerErrorCodes; neue Dateien platform-order-cases.json (geprueft in
