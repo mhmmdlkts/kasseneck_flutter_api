@@ -118,7 +118,8 @@ final Set<String> woerter = _liste('''
   reconciliation retained rights role running sales shift suggested take target tips float over without taken
   balance bucket exempt face manage manager multi pattern positions promotion purpose redeemable refundable reprint
   suffix taxed up used validity patterns
-  carts discard fetch hold mine park parked unchanged
+  acceptance advance automatic collect connected decide deliver door entrance extras fees floor fresh fulfillment guest kitchen late pending portions proposal scheduled slip times waiting
+  carts countdown discard fetch hold mine park parked unchanged
   fixed rotation template unlimited years
   access breaks chain clean export findings links revocation revoke revoked wait
   folder

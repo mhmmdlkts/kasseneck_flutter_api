@@ -31,7 +31,11 @@ class GridLine {
   final bool warning;
   /// Bei `qr`: die Nutzlast.
   final String? qr;
-  const GridLine({required this.text, required this.kind, this.bold = false, this.warning = false, this.qr});
+
+  /// Der Text der Zeile steht doppelt gross und mittig; er hat dann hoechstens
+  /// die halbe Zeilenlaenge.
+  final bool large;
+  const GridLine({required this.text, required this.kind, this.bold = false, this.warning = false, this.qr, this.large = false});
 }
 
 const String _nbsp = '\u00a0';
@@ -134,6 +138,10 @@ class ReceiptGrid {
     final out = <GridLine>[];
     for (final z in layout.lines) {
       switch (z) {
+        case LayoutTextLine(large: true):
+          for (final t in wrapWords(z.text, n ~/ 2)) {
+            out.add(GridLine(text: _ausrichten(t, n, LayoutAlign.center), kind: GridLineKind.text, bold: z.bold, large: true));
+          }
         case LayoutTextLine():
           // Haengender Einzug (wie renderReceiptGrid ab npm 1.12.0): ein
           // linksbuendiger Text mit fuehrenden Leerzeichen (Vermerke unter

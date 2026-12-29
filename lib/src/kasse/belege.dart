@@ -101,6 +101,7 @@ import '../receipt/codes.dart' show receiptOutputEntryErrorCodes, receiptOutputE
 import '../receipt/idempotenz.dart';
 import 'kunden.dart';
 import 'parken.dart';
+import 'bestellungen.dart';
 import 'lager.dart';
 import 'pfand.dart' show ReturnCode, returnCodeNutzlast;
 import 'schicht.dart';
@@ -1429,6 +1430,100 @@ class RegisterReceiptClient {
     parkHalterPruefen(name, holdKey);
     kennung(name, 'cartId', cartId);
     return parkFassungLesen(name, await transport.call(name, params: {'holdKey': holdKey, 'cartId': cartId}));
+  }
+
+  // ---- Bestellungen der Lieferplattformen (seit 12.6) -------------------------
+  //
+  // Zwilling von `pos/bestellungen.ts` im JS-Paket (1.61.0), gleiche Namen;
+  // Modelle und Rechnung stehen in `bestellungen.dart`. Nach einem unklaren
+  // Ausgang (`isOutcomeUnknown`) mit demselben `idempotencyKey` noch einmal.
+
+  /// Offene Bestellungen und die von heute, juengste zuerst. Mit [since] (letzte
+  /// `version`) kommt nur, was sich geaendert hat.
+  Future<PlatformOrderList> listPlatformOrders({int? since, String? locationId}) async {
+    const name = Aufrufe.listPlatformOrders;
+    final daten = await transport.call(name, params: {'since': ?since, 'locationId': ?locationId});
+    return bestellungenLesen(name, daten, since: since);
+  }
+
+  /// Eine Bestellung mit dem ganzen Gast: Anschrift, Telefon, Notizen.
+  Future<PlatformOrder> getPlatformOrder({required String id, String? locationId}) async {
+    const name = Aufrufe.getPlatformOrder;
+    bestellungPruefen(name, id);
+    return bestellungLesen(name, (await transport.call(name, params: {'id': id, 'locationId': ?locationId}))['order']);
+  }
+
+  /// Annehmen ([accept] `true`) oder ablehnen. `report` der Antwort sagt, ob die
+  /// Plattform es uebernommen hat (`pending`: noch unterwegs). Hat schon jemand
+  /// entschieden, kommt `platform_order_already_decided`: dann
+  /// [getPlatformOrder] lesen, die Bestellung am Fehler ist gesiebt.
+  ///
+  /// [idempotencyKey]: eine Kennung je Tippen (1 bis 100 Zeichen), gleich bei
+  /// jedem neuen Versuch, dann zaehlt es nur einmal.
+  Future<PlatformOrder> decidePlatformOrder({
+    required String id,
+    required bool accept,
+    required String idempotencyKey,
+    String? reason,
+    PlatformOrderTimes times = const PlatformOrderTimes(),
+    String? locationId,
+  }) async {
+    const name = Aufrufe.decidePlatformOrder;
+    bestellungPruefen(name, id, vorgang: idempotencyKey, mitVorgang: true);
+    final daten = await transport.call(name, params: {
+      'id': id,
+      'decision': accept ? 'accept' : 'reject',
+      'idempotencyKey': idempotencyKey,
+      'reason': ?reason,
+      ...times.toJson(),
+      'locationId': ?locationId,
+    });
+    return bestellungLesen(name, daten['order']);
+  }
+
+  /// Der naechste [step]: `ready`, `picked_up`, `in_delivery` oder `delivered`.
+  /// Nur, was in `nextSteps` steht.
+  Future<PlatformOrder> advancePlatformOrder({
+    required String id,
+    required String step,
+    required String idempotencyKey,
+    PlatformOrderTimes times = const PlatformOrderTimes(),
+    String? locationId,
+  }) async {
+    const name = Aufrufe.advancePlatformOrder;
+    bestellungPruefen(name, id, vorgang: idempotencyKey, mitVorgang: true);
+    final daten = await transport.call(name, params: {
+      'id': id,
+      'step': step,
+      'idempotencyKey': idempotencyKey,
+      ...times.toJson(),
+      'locationId': ?locationId,
+    });
+    return bestellungLesen(name, daten['order']);
+  }
+
+  /// Der Kuechenbon, genau einmal je Bestellung: `null`, wenn ihn ein anderes
+  /// Geraet bekommen hat oder keiner faellig ist.
+  ///
+  /// [idempotencyKey] zufaellig je Geraet und Bon, vor dem Aufruf merken: mit
+  /// demselben Schluessel kommt der Bon nach einer verlorenen Antwort noch
+  /// einmal. Nie aus der Bestellung ableiten, sonst bekaemen ihn zwei Geraete.
+  Future<KitchenSlip?> claimPlatformOrderSlip({
+    required String id,
+    required String idempotencyKey,
+    bool? reprint,
+    String? locationId,
+  }) async {
+    const name = Aufrufe.claimPlatformOrderSlip;
+    bestellungPruefen(name, id, vorgang: idempotencyKey, mitVorgang: true);
+    return kuechenbonLesen(
+        name,
+        await transport.call(name, params: {
+          'id': id,
+          'idempotencyKey': idempotencyKey,
+          'reprint': ?reprint,
+          'locationId': ?locationId,
+        }));
   }
 
   // ---- Wareneingang (Lieferungen, seit 11.38) --------------------------------

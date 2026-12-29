@@ -29,7 +29,13 @@ sealed class LayoutLine {
 
   /// Die Zeile in der Form des Vertrags (`expected/*.lines.json`).
   Map<String, Object> toJson() => switch (this) {
-        LayoutTextLine(:final text, :final align, :final bold) => {'kind': 'text', 'text': text, 'align': align.name, 'bold': bold},
+        LayoutTextLine(:final text, :final align, :final bold, :final large) => {
+            'kind': 'text',
+            'text': text,
+            'align': align.name,
+            'bold': bold,
+            if (large) 'large': true,
+          },
         LayoutColumnsLine(:final columns, :final bold) => {
             'kind': 'columns',
             'columns': [for (final c in columns) {'text': c.text, 'width': c.width, 'align': c.align.name}],
@@ -45,7 +51,7 @@ sealed class LayoutLine {
   static LayoutLine? fromJson(Map<String, dynamic> j) {
     switch (j['kind']) {
       case 'text':
-        return LayoutTextLine(text: (j['text'] ?? '').toString(), align: _align(j['align']), bold: j['bold'] == true);
+        return LayoutTextLine(text: (j['text'] ?? '').toString(), align: _align(j['align']), bold: j['bold'] == true, large: j['large'] == true);
       case 'columns':
         final spalten = ((j['columns'] as List?) ?? const [])
             .map((c) => LayoutColumn(
@@ -73,7 +79,11 @@ class LayoutTextLine extends LayoutLine {
   final String text;
   final LayoutAlign align;
   final bool bold;
-  const LayoutTextLine({required this.text, this.align = LayoutAlign.left, this.bold = false});
+
+  /// Doppelt breit und doppelt hoch, mittig (Nummer am Kuechenbon); nie auf
+  /// einem Beleg. Steht nur im Bauplan (`toJson`), wenn `true`.
+  final bool large;
+  const LayoutTextLine({required this.text, this.align = LayoutAlign.left, this.bold = false, this.large = false});
 }
 
 class LayoutColumn {

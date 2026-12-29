@@ -1,3 +1,15 @@
+## 12.6.0 (2026-12-29)
+
+Orders from delivery platforms (backend spec 2026-12-15-lieferplattformen, twin of npm 1.62.0). Reason: a kitchen that sells on Lieferando, Wolt, Uber Eats or foodora works through one tablet per platform; the register app now takes these orders in one list. Additive: every existing call, result and text behaves as before.
+
+- **`RegisterReceiptClient.listPlatformOrders`, `getPlatformOrder`, `decidePlatformOrder`, `advancePlatformOrder`, `claimPlatformOrderSlip`**: only on the register path `/api/v3`, only with the module (otherwise `module_inactive`). Read, accept or reject, report the next step, fetch the kitchen slip exactly once. An amount the platform does not state is `null`, never 0.
+- **`platformOrderNextSteps`**: only the step that comes next, so a register shows one button instead of three.
+- **`platformOrderGroups`, `platformOrderClock`, `platformOrderTimeProposal`, `platformOrderTimes`**: order, clock and times of the list, the same as in the browser register, checked against the shared cases.
+- **`RegisterClient.countPlatformOrdersForDevice`**: how many orders wait, for a register nobody is signed in to. Number and time only.
+- **Unknown outcome:** `server_error` counts as unknown for the three calls that change something, because it can come after saving. Send again with the same `idempotencyKey`.
+- **`kitchenSlipLayout(slip)`**: the kitchen slip as line model, notes bold and never shortened, no price, no address. New optional `LayoutTextLine.large` (double size); no receipt uses it, printed receipts are unchanged.
+- **Labels and sentences** `orders.*`, `settings.order_sound`.
+
 ## 12.5.0 (2026-12-24)
 
 Park a cart: put a sale aside, serve the next customer and continue later, on any device of the same cash register (backend spec 2026-12-24-warenkorb-parken, twin of npm 1.60.0). Additive: every existing call, result and text behaves as before.

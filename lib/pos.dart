@@ -107,6 +107,11 @@ export 'src/kasse/kunden.dart'
 // Aufrufe stehen an RegisterReceiptClient, Pruefen und Lesen bleiben paketintern.
 export 'src/kasse/parken.dart'
     hide geholtLesen, geparkteLesen, parkEingabePruefen, parkErgebnisLesen, parkFassungLesen, parkHalterPruefen;
+// Bestellungen der Lieferplattformen (12.6.0, npm 1.61.0): Modelle und die
+// Rechnung fuers Kaestchen; die fuenf Aufrufe stehen an RegisterReceiptClient,
+// Pruefen und Lesen bleiben paketintern.
+export 'src/kasse/bestellungen.dart'
+    hide bestellungLesen, bestellungPruefen, bestellungenLesen, bestellzahlLesen, kuechenbonLesen, PlatformOrderCount;
 export 'src/kasse/connect_bestand.dart' show ConnectStateReport;
 // Kartenleser SumUp Solo ueber die Cloud (11.34.0, npm 1.43.0): Kataloge,
 // Modelle und Helfer; die dreizehn Aufrufe stehen an RegisterReceiptClient,
@@ -236,6 +241,7 @@ export 'src/kasse/schicht.dart'
         tipStand,
         zBonPruefen;
 // Die Bons der Schicht als Zeilenmodell (Z-Bon, X-Bon, Kassenbewegung).
+export 'src/printing/kitchen_slip.dart';
 export 'src/printing/shift_sheet.dart';
 // Rueckgabe-Wahl beim Storno (Lager).
 export 'src/kasse/rueckgabe.dart';

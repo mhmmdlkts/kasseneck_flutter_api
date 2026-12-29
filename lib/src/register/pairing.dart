@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:http/http.dart' as http;
 
 import '../aufrufe.dart';
+import '../kasse/bestellungen.dart' show PlatformOrderCount, bestellzahlLesen;
 import '../kasse/einstellungen.dart';
 import '../kasse/pfand.dart' show CashRegisterDeposit;
 import '../v3.dart';
@@ -10,6 +11,7 @@ import 'fehler.dart';
 import 'transport.dart';
 import 'verbindung.dart';
 
+export '../kasse/bestellungen.dart' show PlatformOrderCount;
 export 'codes.dart';
 export 'fehler.dart';
 export 'transport.dart' show RegisterTransport, kRegisterBaseUrl;
@@ -737,6 +739,24 @@ class RegisterClient {
       deviceKind: art is String && art.isNotEmpty ? art : null,
       driverName: fahrer is String && fahrer.isNotEmpty ? fahrer : null,
     );
+  }
+
+  /// Wie viele Bestellungen der Lieferplattformen warten, fuer eine Kasse, an
+  /// der niemand angemeldet ist (nur Kassenweg `/api/v3`, Ausweis des Geraets).
+  /// Die Kasse ergibt sich aus dem Geraet. Dieser Aufruf zaehlt nicht als
+  /// Anwesenheit: automatisch angenommen wird nur, solange eine angemeldete
+  /// Kasse fragt.
+  ///
+  /// Fehlercodes: `module_inactive` (das Modul ist nicht gebucht),
+  /// `device_not_paired`.
+  Future<PlatformOrderCount> countPlatformOrdersForDevice({
+    required String ownerUid,
+    required String deviceId,
+    required String deviceSecret,
+  }) async {
+    const name = Aufrufe.countPlatformOrdersForDevice;
+    _ausweisPflicht(name, ownerUid, deviceId, deviceSecret);
+    return bestellzahlLesen(name, await _rufen(name, {'ownerUid': ownerUid, 'deviceId': deviceId, 'deviceSecret': deviceSecret}));
   }
 
   /// Kassen-Benutzer dieses Betriebs auflisten — die Auswahl des

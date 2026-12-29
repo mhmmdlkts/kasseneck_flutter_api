@@ -840,6 +840,9 @@ class PrintPaper {
         case SheetLine():
           if (b.blank) {
             addFeed(lines: 1);
+          } else if (b.doubleSizeLead != null) {
+            addText(b.text.trim(),
+                styles: PosStyles(align: PosAlign.center, bold: b.bold, width: PosTextSize.size2, height: PosTextSize.size2));
           } else {
             addText(b.text.trimRight(), styles: PosStyles(align: PosAlign.left, bold: b.bold));
           }
@@ -873,7 +876,7 @@ class PrintPaper {
   ReceiptLayout _druckbaresLayout(ReceiptLayout layout) {
     return ReceiptLayout(
       lines: layout.lines.map((z) => switch (z) {
-        LayoutTextLine() => LayoutTextLine(text: _printable(z.text), align: z.align, bold: z.bold),
+        LayoutTextLine() => LayoutTextLine(text: _printable(z.text), align: z.align, bold: z.bold, large: z.large),
         LayoutBannerLine() => LayoutBannerLine(text: _printable(z.text), tone: z.tone),
         LayoutColumnsLine() =>
           LayoutColumnsLine(z.columns.map((c) => LayoutColumn(text: _printable(c.text), width: c.width, align: c.align)).toList(), bold: z.bold),
