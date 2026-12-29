@@ -1,4 +1,4 @@
-## 12.6.0 (unreleased)
+## 12.6.0 (2026-12-29)
 
 Orders from delivery platforms (backend spec 2026-12-15-lieferplattformen, twin of npm 1.62.0). Reason: a kitchen that sells on Lieferando, Wolt, Uber Eats or foodora works through one tablet per platform; the register app now takes these orders in one list. Additive: every existing call, result and text behaves as before.
 
