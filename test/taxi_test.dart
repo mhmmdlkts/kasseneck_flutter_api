@@ -258,6 +258,26 @@ void main() {
       expect((d.driver, d.severalDrivers, d.bookedCars, d.activeCars, d.pinLength), (ben, true, 2, 1, 4));
     });
 
+    test('getTaxiContext: Chef-Handy verwaltet, Fahrer-Handy nicht, aelterer Server ohne die Felder auch nicht', () async {
+      final chef = await _sitzung(_fall('getTaxiContext', 'success_manager_phone'), []).context();
+      expect((chef.canManage, chef.driverCount, chef.bookedCars, chef.requestedCars), (true, 5, 2, null));
+      final fahrer = await _sitzung(_fall('getTaxiContext', 'success_already'), []).context();
+      expect((fahrer.canManage, fahrer.driverCount, fahrer.bookedCars, fahrer.requestedCars), (false, null, 2, null));
+
+      final voll = _fall('getTaxiContext', 'success');
+      final daten = {...((voll['response'] as Map)['data'] as Map)}
+        ..remove('canManage')
+        ..remove('bookedCars')
+        ..remove('requestedCars');
+      final alt = {...voll, 'response': {...(voll['response'] as Map), 'data': daten}};
+      final k = await _sitzung(alt, []).context();
+      expect((k.canManage, k.driverCount, k.bookedCars, k.requestedCars), (false, null, 0, null));
+
+      final offen = {...daten, 'requestedCars': 3};
+      final mitAnfrage = {...voll, 'response': {...(voll['response'] as Map), 'data': offen}};
+      expect((await _sitzung(mitAnfrage, []).context()).requestedCars, 3);
+    });
+
     test('welches Auto bei gleichem Kennzeichen: Kennung und Name gehen mit, ohne sie ist die Anfrage wie bisher', () async {
       for (final (kennung, name, soll) in [
         ('auto_2', 'Kombi', {'vehicleId': 'auto_2', 'vehicleName': 'Kombi'}),

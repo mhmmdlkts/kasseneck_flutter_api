@@ -114,6 +114,10 @@ class TaxiContext {
     required this.deviceId,
     required this.driver,
     required this.severalDrivers,
+    this.canManage = false,
+    this.driverCount,
+    this.bookedCars = 0,
+    this.requestedCars,
   });
 
   final String ownerUid;
@@ -124,6 +128,19 @@ class TaxiContext {
 
   /// Fahren an dieser Kasse mehrere? Nur dann braucht es „Wechseln“.
   final bool severalDrivers;
+
+  /// Darf dieses Handy die Taxi-Verwaltung zeigen (Chef-Handy)? Fehlt das
+  /// Feld (aelterer Server), gilt `false`.
+  final bool canManage;
+
+  /// Zahl der Fahrer dieser Kasse. Nur am Chef-Handy, sonst `null`.
+  final int? driverCount;
+
+  /// Vereinbarte Autos; fehlt das Feld (aelterer Server), `0`.
+  final int bookedCars;
+
+  /// Beantragte Autos einer offenen Anfrage, `null` ohne offene Anfrage.
+  final int? requestedCars;
 }
 
 /// Antwort von [TaxiSessionClient.reportDuty].
@@ -265,6 +282,10 @@ class TaxiSessionClient {
       deviceId: _pflichtfeld(name, daten, 'deviceId'),
       driver: _fahrer(name, daten['driver']),
       severalDrivers: daten['severalDrivers'] == true,
+      canManage: daten['canManage'] == true,
+      driverCount: daten['driverCount'] is int ? daten['driverCount'] as int : null,
+      bookedCars: daten['bookedCars'] is int ? daten['bookedCars'] as int : 0,
+      requestedCars: daten['requestedCars'] is int ? daten['requestedCars'] as int : null,
     );
   }
 
