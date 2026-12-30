@@ -1,5 +1,5 @@
 {
- "note": "Auszug aus functions/vertrag/v3/antworten/kasse.json (Backend, Stand 76ba41feeb69), nur die Aufrufe der Taxi-App, von pairRegisterDevice nur der Fall taxi_success. Nie von Hand ändern. Gezogen mit: git -C ~/kasseneck show 76ba41feeb69:functions/vertrag/v3/antworten/kasse.json | jq --indent 1 --arg note \"$NOTE\" --argjson namen \"$NAMEN\" '{note:$note,endpoints:(.endpoints as $e|reduce $namen[] as $n ({}; .[$n]=$e[$n]) | .pairRegisterDevice.cases |= map(select(.case==\"taxi_success\")))}' (NAMEN: die Aufrufe der Taxi-App in der Reihenfolge dieser Datei).",
+ "note": "Auszug aus functions/vertrag/v3/antworten/kasse.json (Backend, Stand ac5145367), nur die Aufrufe der Taxi-App, von pairRegisterDevice nur der Fall taxi_success. Nie von Hand ändern. Gezogen mit: git -C ~/kasseneck show ac5145367:functions/vertrag/v3/antworten/kasse.json | jq --indent 1 --arg note \"$NOTE\" --argjson namen \"$NAMEN\" '{note:$note,endpoints:(.endpoints as $e|reduce $namen[] as $n ({}; .[$n]=$e[$n]) | .pairRegisterDevice.cases |= map(select(.case==\"taxi_success\")))}' (NAMEN: die Aufrufe der Taxi-App in der Reihenfolge dieser Datei).",
  "endpoints": {
   "checkTaxiPin": {
    "codebase": "kasse",
