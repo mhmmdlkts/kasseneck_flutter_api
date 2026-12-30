@@ -89,7 +89,8 @@ class TaxiManagedDevice {
   final String id;
   final String name;
 
-  /// Der Fahrer, dem das Handy zugeordnet ist, sonst `null`.
+  /// Der Fahrer, der gerade an diesem Handy angemeldet ist, nur waehrend einer
+  /// Sitzung; sonst `null` (auch nach dem Abmelden).
   final String? driverId;
   final String? plate;
 
@@ -150,6 +151,9 @@ class TaxiCarsRequest {
   final DateTime requestedAt;
 }
 
+/// Verwaltung durch den Inhaber am Chef-Handy: Fahrer, PINs, Handys, Codes, Autos.
+/// Nur dort geht sie auf; an jedem anderen Handy antwortet der Server mit
+/// `manager_only`, das Paket prueft nur die Form der Angaben.
 class TaxiManagerClient {
   const TaxiManagerClient(this.transport);
   final RegisterTransport transport;
@@ -238,11 +242,13 @@ class TaxiManagerClient {
   }
 
   /// Prueft die PIN des Inhabers, wenn das Handy keine Bildschirmsperre hat.
+  /// Wie bei der Anmeldung lehnt das Paket nur eine leere oder nicht aus Ziffern
+  /// bestehende PIN ab; die Laenge prueft der Server (Vergleich mit dem Hash).
   /// Falsch: `login_failed`; zu oft falsch: `too_many_attempts` mit
   /// `details['retryAfterSec']`.
   Future<void> checkOwnerPin(String pin) async {
     const name = Aufrufe.checkTaxiOwnerPin;
-    _vierZiffern(name, 'pin', pin);
+    if (!RegExp(r'^[0-9]+$').hasMatch(pin)) throw const KasseneckValidationError(name, 'pin muss aus Ziffern bestehen', 'request');
     await transport.call(name, params: {'pin': pin});
   }
 }

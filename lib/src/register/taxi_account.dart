@@ -37,9 +37,11 @@ import 'transport.dart' show ohneSchraegstrich;
 /// Basis-Adresse des Kundenbereichs (nicht `/v3`).
 const String kAccountBaseUrl = 'https://mein.kasseneck.at/api';
 
-/// Fehlercodes der Konto-Aufrufe: die inneren, deutschen Codes des Kundenbereichs
-/// (`FEHLER` in `taxi-verwaltung-endpoints.js`) und die der Pruefkette, die die
-/// App eigens behandelt. Ein Konto, das noch nicht freigeschaltet ist, bekommt
+/// Fehlercodes, die die Konto-Aufrufe erreichen koennen: die deutschen Codes aus
+/// `FEHLER` in `taxi-verwaltung-endpoints.js`, soweit `registers`, `status`,
+/// `setOwner` und `createCode` sie liefern, die der Pruefkette (zweiter Faktor,
+/// Passwortwechsel, erster Zugang, abgelaufene Bestaetigung) und die englischen
+/// von `startLoginApproval`. Ein Konto, das noch nicht freigeschaltet ist, bekommt
 /// die Meldung des Live-Gates **ohne** Code; sie beginnt mit `Live-Umgebung noch
 /// nicht freigeschaltet.` und bleibt als Text lesbar. Unbekannte Codes bleiben ueber
 /// `KasseneckApiError.code` lesbar.
@@ -47,6 +49,8 @@ const List<String> taxiAccountErrorCodes = [
   // Kassen-Benutzer-Grenze des Kontos erreicht (setOwner beim Neuanlegen).
   'benutzer_grenze',
   'confirmation_expired',
+  // Erreichbar von startAppFreigabe: kein eingerichtetes Geraet, zu viele Anfragen, ungueltige Angaben.
+  'device_not_found',
   'eingabe',
   'erster_zugang_offen',
   'fahrer_unbekannt',
@@ -58,6 +62,8 @@ const List<String> taxiAccountErrorCodes = [
   'pin_vergeben',
   'second_factor_required',
   'taxi_aus',
+  'too_many_requests',
+  'validation',
   'zu_oft',
 ];
 
@@ -221,7 +227,8 @@ class TaxiAccountClient {
 
   /// Bestimmt den Inhaber-Eintrag der Kasse. Ohne [driverId] nimmt der Server den
   /// vorhandenen Inhaber-Eintrag oder legt ihn neu an (dann kommt eine PIN zurueck);
-  /// mit [driverId] bestaetigt er genau diesen. Ein Netzfehler heisst „Ausgang unklar“:
+  /// mit [driverId] macht er genau diesen Eintrag zum Inhaber und nimmt das Merkmal
+  /// jedem anderen Eintrag des Kontos (es gibt genau einen). Ein Netzfehler heisst „Ausgang unklar“:
   /// erst den Stand lesen, nicht neu senden.
   Future<TaxiAccountOwner> setOwner(String cashregisterId, {String? driverId}) async {
     const name = Aufrufe.setMyTaxiOwner;
@@ -264,7 +271,9 @@ class TaxiAccountClient {
   }
 
   /// Fragt den Stand einer Bestaetigung ab; [secret] ist [TaxiApprovalSecret.value]. Das
-  /// Custom Token kommt genau einmal; der Takt (alle 2 s bis `expiresAt`) ist Sache der App.
+  /// Custom Token kommt genau einmal. Der Takt (etwa alle 2 s) ist Sache der App: nach dem
+  /// Zurueckkehren weiter fragen, bis der Server entscheidet; hoechstens bis `expiresAt` plus
+  /// 2 Minuten, solange gibt er eine bestaetigte Freigabe noch heraus.
   /// `abgelaufen` und der Fehler `confirmation_expired` werden beide [TaxiApprovalStatus.expired].
   Future<TaxiApprovalState> pollLoginApproval(String id, String secret) async {
     const name = Aufrufe.pollAppFreigabe;

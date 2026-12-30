@@ -258,6 +258,16 @@ void main() {
     });
   });
 
+  group('Inhaber-PIN', () {
+    test('eine PIN mit anderer Laenge als 4 geht unveraendert hinaus, wie bei der Anmeldung', () async {
+      for (final pin in ['123456', '12', '0001']) {
+        final log = <http.Request>[];
+        await _chef(_fall('checkTaxiOwnerPin', 'success'), log).checkOwnerPin(pin);
+        expect(_params(log.single)['pin'], pin);
+      }
+    });
+  });
+
   group('Sperre', () {
     test('too_many_attempts nennt die Sekunden', () async {
       Object? fehler;
@@ -306,9 +316,10 @@ void main() {
       await weist((c) => c.requestCars(0), log);
       await weist((c) => c.requestCars(-1), log);
       await weist((c) => c.checkOwnerPin(''), log);
-      await weist((c) => c.checkOwnerPin('12345'), log);
+      await weist((c) => c.checkOwnerPin('12a45'), log);
+      await weist((c) => c.checkOwnerPin(' 123'), log);
       expect(log, isEmpty);
-      expect(meldungen, hasLength(19));
+      expect(meldungen, hasLength(20));
       for (final m in meldungen) {
         expect(m, allOf(isNot(contains(_pin)), isNot(contains(_code)), isNot(contains('48a1'))));
       }

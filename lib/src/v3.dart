@@ -56,7 +56,8 @@ const Set<String> _kasseneckHosts = {'api.kasseneck.at', 'kasse.kasseneck.at'};
 ///
 /// Zwilling von `UNKNOWN_OUTCOME_CALLS` im npm-Paket (seit 1.5.1), dort im Vertrag
 /// als `unknownOutcomeCalls` in `surface.json`; test/ausgang_einordnung_test.dart
-/// haelt beide gleich. Darum stehen hier auch Partner-Aufrufe, die dieses
+/// haelt beide gleich, bis auf die Aufrufe, die es nur in diesem Paket gibt
+/// (Taxi-Verwaltung und Konto-Anmeldung, unten). Darum stehen hier auch Partner-Aufrufe, die dieses
 /// Paket nie absetzt: die Liste ist eine Einordnung, keine Aufrufliste.
 ///
 /// Bewusst nicht darin (Ausgang bleibt `rejected`): Lesen, die Probelaeufe
@@ -67,7 +68,13 @@ const Set<String> _kasseneckHosts = {'api.kasseneck.at', 'kasse.kasseneck.at'};
 /// der verlorenen Antwort bekannt und wird nie bezahlt).
 ///
 /// Taxi-Verwaltung am Chef-Handy: mit Wirkung sind Fahrer speichern, loeschen und neue PIN, Code, Handy entfernen
-/// und Autos anfragen; `saveTaxiDriver` ohne `id` kann trotz Netzfehler angelegt haben (Liste lesen, nie neu senden).
+/// und Autos anfragen; `saveTaxiDriver` ohne `id` kann trotz Netzfehler angelegt haben (Fahrer aus
+/// `TaxiManagerClient.devices` lesen, nie neu senden).
+///
+/// Anmeldung als Inhaber mit dem Kasseneck-Konto (Kundenbereich): mit Wirkung sind `setMyTaxiOwner`
+/// (legt den Inhaber-Eintrag an oder uebertraegt das Amt), `createMyTaxiCode` und `startAppFreigabe`.
+/// Bei den beiden letzten gibt es nichts nachzulesen: nach einem Netzfehler holt die App einen neuen Code
+/// bzw. startet eine neue Freigabe, statt zu wiederholen (der alte Code oder die alte Freigabe verfaellt).
 ///
 /// Kartenleser (SumUp Solo, 11.34.0): mit Wirkung sind Koppeln, Umbenennen,
 /// Entfernen, Trennen, Starten, Abbrechen, Aufloesen und Rueckbuchen. Fuer

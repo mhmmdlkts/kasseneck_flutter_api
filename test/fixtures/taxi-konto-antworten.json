@@ -1,5 +1,5 @@
 {
- "note": "Von Hand abgeleitet aus dem Backend (kasseneck, origin/main 27a53e0d4): functions-kasse/taxi-verwaltung-endpoints.js (listMyTaxiRegisters, getMyTaxiStatus, setMyTaxiOwner, createMyTaxiCode; Fehlercodes = FEHLER dort) und functions/app-freigabe-endpoints.js (startAppFreigabe, pollAppFreigabe; Hülle aus functions/gemeinsam/antwort.js, second_factor_required aus functions/gemeinsam/sicherheit-core.js). Der Vertrags-Export enthält diese Kunden-Endpunkte nicht. Nur erfundene Werte. Läuft das Backend auseinander, merken es nur die Tests am Gerät.",
+ "note": "Von Hand abgeleitet aus dem Backend (kasseneck, origin/main ac5145367; die Quelldateien sind seit 27a53e0d4 unverändert): functions-kasse/taxi-verwaltung-endpoints.js (listMyTaxiRegisters, getMyTaxiStatus, setMyTaxiOwner, createMyTaxiCode; Fehlercodes = FEHLER dort) und functions/app-freigabe-endpoints.js (startAppFreigabe, pollAppFreigabe; Hülle aus functions/gemeinsam/antwort.js, second_factor_required aus functions/gemeinsam/sicherheit-core.js). Der Vertrags-Export enthält diese Kunden-Endpunkte nicht. Nur erfundene Werte. Läuft das Backend auseinander, merken es nur die Tests am Gerät.",
  "cases": [
   {
    "call": "listMyTaxiRegisters",
@@ -127,18 +127,46 @@
   },
   {
    "call": "getMyTaxiStatus",
-   "case": "taxi_aus",
+   "case": "success_taxi_aus",
+   "params": {
+    "cashregisterId": "KECK-2"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "success",
+    "message": "",
+    "data": {
+     "active": false,
+     "bookedCars": 1,
+     "request": null,
+     "drivers": [
+      {
+       "id": "fahrer_2",
+       "name": "Mirela Weinzierl",
+       "manager": false,
+       "owner": false,
+       "locked": false,
+       "pinVisible": false
+      }
+     ],
+     "devices": []
+    }
+   }
+  },
+  {
+   "call": "getMyTaxiStatus",
+   "case": "kasse_unbekannt",
    "params": {
     "cashregisterId": "KECK-1"
    },
    "httpStatus": 200,
    "response": {
     "status": "error",
-    "message": "An dieser Kasse ist die Taxi-App nicht eingeschaltet.",
+    "message": "Registrierkasse nicht gefunden.",
     "data": {
-     "code": "taxi_aus"
+     "code": "kasse_unbekannt"
     },
-    "code": "taxi_aus"
+    "code": "kasse_unbekannt"
    }
   },
   {

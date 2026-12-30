@@ -24,7 +24,8 @@ import '../v3.dart';
 import 'fehler.dart';
 import 'transport.dart';
 
-/// Die Codes, mit denen die Aufrufe dieser Datei antworten. Eigene Liste:
+/// Die Codes, mit denen die Aufrufe dieser Datei und die der Verwaltung am
+/// Chef-Handy (`taxi_manager.dart`) antworten. Eigene Liste:
 /// `registerErrorCodes` ist Vertrag mit dem npm-Paket, das die Taxi-App nicht
 /// kennt. Ein Code, der hier nicht steht, bleibt ueber
 /// [KasseneckApiError.code] lesbar.

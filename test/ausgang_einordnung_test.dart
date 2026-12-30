@@ -33,17 +33,18 @@ Map<String, dynamic> _json(String pfad) => jsonDecode(File(pfad).readAsStringSyn
 final List<String> _vertrag =
     (_json('test/fixtures/vertrag/surface.json')['unknownOutcomeCalls'] as List).cast<String>();
 
-/// Aufrufe mit Wirkung, die es nur in diesem Paket gibt (Taxi-Verwaltung am Chef-Handy); das npm-Paket kennt sie
-/// nicht, darum fehlen sie in `surface.json`.
+/// Aufrufe mit Wirkung, die es nur in diesem Paket gibt; das npm-Paket kennt sie nicht, darum fehlen sie in
+/// `surface.json`.
 const Set<String> _nurDart = {
-  // Anmeldung als Inhaber mit dem Kasseneck-Konto (Kundenbereich, nicht /v3).
-  'createMyTaxiCode',
+  // Verwaltung am Chef-Handy (Taxi-App, `/api/v3` mit der Sitzung des Fahrers).
   'createTaxiDeviceCode',
   'deleteTaxiDriver',
   'removeTaxiDevice',
   'requestTaxiCars',
   'resetTaxiDriverPin',
   'saveTaxiDriver',
+  // Anmeldung als Inhaber mit dem Kasseneck-Konto (Kundenbereich, nicht /v3).
+  'createMyTaxiCode',
   'setMyTaxiOwner',
   'startAppFreigabe',
 };
@@ -401,7 +402,17 @@ Map<String, dynamic> _gesendet(http.Request r) => (jsonDecode(r.body) as Map<Str
 
 void main() {
   group('Einordnung', () {
-    test('unknownOutcomeCalls ist die Liste des Vertrags, gleich und sortiert', () {
+    test('_nurDart: Teilmenge der Aufrufe dieses Pakets, nie im Vertrag des npm-Pakets', () {
+      expect(Aufrufe.alle, containsAll(_nurDart));
+      final surface = _json('test/fixtures/vertrag/surface.json')['calls'] as Map<String, dynamic>;
+      final imVertrag = {
+        ...(surface['public'] as List).cast<String>(),
+        ...(surface['pos'] as List).cast<String>(),
+      };
+      expect(imVertrag.intersection(_nurDart), isEmpty);
+    });
+
+    test('unknownOutcomeCalls ist die Liste des Vertrags bis auf _nurDart, gleich und sortiert', () {
       expect(_vertrag, isNotEmpty);
       expect(_vertrag, [..._vertrag]..sort(), reason: 'surface.json fuehrt die Liste sortiert');
       expect(_vertrag.toSet().length, _vertrag.length, reason: 'ohne Doppel');

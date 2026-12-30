@@ -127,6 +127,31 @@ void main() {
       expect(s.drivers.first, isA<TaxiDriverName>());
     });
 
+    test('status: ausgeschaltetes Taxi ist ein Erfolg mit active false, kein Fehler', () async {
+      final s = await _konto(_fall('getMyTaxiStatus', 'success_taxi_aus'), []).status('KECK-2');
+      expect((s.active, s.bookedCars), (false, 1));
+      expect(s.drivers.map((d) => d.id), ['fahrer_2']);
+    });
+
+    test('status: unbekannte Kasse heisst kasse_unbekannt', () async {
+      await expectLater(
+        _konto(_fall('getMyTaxiStatus', 'kasse_unbekannt'), []).status('KECK-1'),
+        _mitCode('kasse_unbekannt'),
+      );
+    });
+
+    test('jeder Fehlercode der Prueffaelle steht in taxiAccountErrorCodes', () {
+      final codes = {
+        for (final f in _alleFaelle())
+          if ((f['response'] as Map)['code'] is String) (f['response'] as Map)['code'] as String,
+      };
+      expect(codes, isNotEmpty);
+      for (final code in codes) {
+        expect(taxiAccountErrorCodes, contains(code), reason: code);
+      }
+      expect(taxiAccountErrorCodes, containsAll(['device_not_found', 'too_many_requests', 'validation']));
+    });
+
     test('setOwner: neue PIN beim Anlegen, sonst null; ohne driverId wird keins gesendet', () async {
       final log = <http.Request>[];
       final neu = await _konto(_fall('setMyTaxiOwner', 'created'), log).setOwner('KECK-1');
