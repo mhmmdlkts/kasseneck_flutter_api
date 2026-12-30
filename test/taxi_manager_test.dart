@@ -111,7 +111,7 @@ void main() {
       for (final name in aufrufe.keys) {
         for (final fall in ['driver_phone', 'no_manager_phone']) {
           final f = _fall(name, fall);
-          final p = ((f['params'] as Map).cast<String, dynamic>())..remove('cashregisterId');
+          final p = {...(f['params'] as Map).cast<String, dynamic>()}..remove('cashregisterId');
           await expectLater(aufrufe[name]!(_chef(f, [], kasse: 'KASSE1'), p), _mitCode('manager_only'), reason: '$name $fall');
         }
       }
@@ -251,6 +251,8 @@ void main() {
       await kaputt('saveTaxiDriver', {}, (c) => c.saveDriver(name: 'A', manager: false));
       await kaputt('createTaxiDeviceCode', {'code': _code}, (c) => c.createDeviceCode(days: 1));
       await kaputt('createTaxiDeviceCode', {'expiresAt': 1}, (c) => c.createDeviceCode(days: 1));
+      await kaputt('listTaxiDevices', {}, (c) => c.devices());
+      await kaputt('listTaxiDevices', {'drivers': []}, (c) => c.devices());
       await kaputt('listTaxiDevices', {'devices': [{'name': 'ohne id'}]}, (c) => c.devices());
       await kaputt('requestTaxiCars', {'bookedCars': 2}, (c) => c.requestCars(3));
     });

@@ -212,7 +212,7 @@ class TaxiManagerClient {
     const name = Aufrufe.listTaxiDevices;
     final daten = await transport.call(name);
     return TaxiDeviceList(
-      devices: _liste(name, daten, 'devices', pflicht: false).map((d) => _handy(name, d)).toList(),
+      devices: _liste(name, daten, 'devices').map((d) => _handy(name, d)).toList(),
       drivers: _liste(name, daten, 'drivers', pflicht: false).map((d) => _fahrerName(name, d)).toList(),
     );
   }
