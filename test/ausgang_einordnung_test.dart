@@ -36,12 +36,16 @@ final List<String> _vertrag =
 /// Aufrufe mit Wirkung, die es nur in diesem Paket gibt (Taxi-Verwaltung am Chef-Handy); das npm-Paket kennt sie
 /// nicht, darum fehlen sie in `surface.json`.
 const Set<String> _nurDart = {
+  // Anmeldung als Inhaber mit dem Kasseneck-Konto (Kundenbereich, nicht /v3).
+  'createMyTaxiCode',
   'createTaxiDeviceCode',
   'deleteTaxiDriver',
   'removeTaxiDevice',
   'requestTaxiCars',
   'resetTaxiDriverPin',
   'saveTaxiDriver',
+  'setMyTaxiOwner',
+  'startAppFreigabe',
 };
 
 final List<Map<String, dynamic>> _lagerFaelle =
@@ -132,6 +136,11 @@ const Set<String> _lesen = {
   'checkTaxiOwnerPin',
   'listTaxiDevices',
   'listTaxiDrivers',
+  // Anmeldung als Inhaber mit dem Kasseneck-Konto: Kassen und Stand lesen nur; pollAppFreigabe fragt eine Freigabe ab
+  // (holt das Custom Token genau einmal, aendert aber nichts, was eine Wiederholung zerstoert: danach confirmation_expired).
+  'getMyTaxiStatus',
+  'listMyTaxiRegisters',
+  'pollAppFreigabe',
   'listReceipts',
   'listRegisterSessionsForDevice',
   'listRegisterUsersForDevice',

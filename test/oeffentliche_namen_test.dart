@@ -32,6 +32,7 @@ import 'helpers/oeffentliche_api.dart';
 
 /// Englische Woerter, die in oeffentlichen Namen vorkommen.
 final Set<String> woerter = _liste('''
+  confirmed poll registers
   abort abortable aborted above accept accepted account acquirer action actions activate active add
   added address addresses affiliate after agent align all allocation allocations allowed allows always amount
   amounts and anonymous applies approval approved april area article articles as ask asks assert

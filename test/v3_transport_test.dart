@@ -790,6 +790,8 @@ void main() {
         'lib/register.dart',
         'lib/src/register/pairing.dart',
         'lib/src/register/taxi.dart',
+        // Liest nur Huelle und Fehler von v3.dart; der Kundenbereich bekommt keine Kasseneck-Kopfzeile (der Wächter oben).
+        'lib/src/register/taxi_account.dart',
         'lib/src/register/transport.dart',
         'lib/src/rechnung/transport.dart',
         'lib/src/lager/transport.dart',

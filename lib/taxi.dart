@@ -4,5 +4,6 @@
 library;
 
 export 'src/register/taxi.dart';
+export 'src/register/taxi_account.dart';
 export 'src/register/taxi_manager.dart';
 export 'src/register/transport.dart' show RegisterTransport;
