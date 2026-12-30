@@ -40,10 +40,12 @@ const String kAccountBaseUrl = 'https://mein.kasseneck.at/api';
 /// Fehlercodes der Konto-Aufrufe: die inneren, deutschen Codes des Kundenbereichs
 /// (`FEHLER` in `taxi-verwaltung-endpoints.js`) und die der Pruefkette, die die
 /// App eigens behandelt. Ein Konto, das noch nicht freigeschaltet ist, bekommt
-/// die Meldung des Live-Gates **ohne** Code (`Live-Umgebung noch nicht
-/// freigeschaltet.`); sie bleibt als Text lesbar. Unbekannte Codes bleiben ueber
+/// die Meldung des Live-Gates **ohne** Code; sie beginnt mit `Live-Umgebung noch
+/// nicht freigeschaltet.` und bleibt als Text lesbar. Unbekannte Codes bleiben ueber
 /// `KasseneckApiError.code` lesbar.
 const List<String> taxiAccountErrorCodes = [
+  // Kassen-Benutzer-Grenze des Kontos erreicht (setOwner beim Neuanlegen).
+  'benutzer_grenze',
   'confirmation_expired',
   'eingabe',
   'erster_zugang_offen',

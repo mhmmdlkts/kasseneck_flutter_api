@@ -163,7 +163,7 @@ void main() {
         _konto(_fall('getMyTaxiStatus', 'second_factor_required'), []).status('KECK-1'),
         _mitCode('second_factor_required'),
       );
-      expect(taxiAccountErrorCodes, containsAll(['second_factor_required', 'password_change_required', 'erster_zugang_offen', 'confirmation_expired']));
+      expect(taxiAccountErrorCodes, containsAll(['benutzer_grenze', 'second_factor_required', 'password_change_required', 'erster_zugang_offen', 'confirmation_expired']));
     });
 
     test('Live-Gate ohne Code: Text lesbar, code null', () async {
@@ -171,7 +171,7 @@ void main() {
         _konto(_fall('listMyTaxiRegisters', 'live_gate'), []).registers(),
         throwsA(isA<KasseneckApiError>()
             .having((e) => e.code, 'code', isNull)
-            .having((e) => e.message, 'message', 'Live-Umgebung noch nicht freigeschaltet.')),
+            .having((e) => e.message, 'message', startsWith('Live-Umgebung noch nicht freigeschaltet.'))),
       );
     });
   });

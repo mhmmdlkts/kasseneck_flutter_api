@@ -57,8 +57,7 @@
    "httpStatus": 200,
    "response": {
     "status": "error",
-    "message": "Live-Umgebung noch nicht freigeschaltet.",
-    "data": {}
+    "message": "Live-Umgebung noch nicht freigeschaltet. Bitte im Test-Modus arbeiten — die Freischaltung erfolgt durch Kasseneck."
    }
   },
   {
@@ -306,7 +305,7 @@
    "httpStatus": 200,
    "response": {
     "status": "error",
-    "message": "Keine Kasseneck-App gekoppelt.",
+    "message": "Für diesen Login ist keine Kasseneck-App als Bestätigung eingerichtet.",
     "data": {
      "code": "device_not_found"
     },
@@ -401,7 +400,7 @@
    "httpStatus": 200,
    "response": {
     "status": "error",
-    "message": "Die Bestätigung ist abgelaufen.",
+    "message": "Diese Anfrage ist abgelaufen oder wurde schon beantwortet.",
     "data": {
      "code": "confirmation_expired"
     },
