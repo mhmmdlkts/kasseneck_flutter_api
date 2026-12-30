@@ -211,6 +211,24 @@ abstract final class Aufrufe {
   static const reportTaxiDuty = 'reportTaxiDuty';
   static const closeTaxiSession = 'closeTaxiSession';
   static const changeTaxiPin = 'changeTaxiPin';
+  // Verwaltung am Chef-Handy (taxi_manager.dart): ebenfalls nur Kassenweg.
+  static const listTaxiDrivers = 'listTaxiDrivers';
+  static const saveTaxiDriver = 'saveTaxiDriver';
+  static const deleteTaxiDriver = 'deleteTaxiDriver';
+  static const resetTaxiDriverPin = 'resetTaxiDriverPin';
+  static const createTaxiDeviceCode = 'createTaxiDeviceCode';
+  static const listTaxiDevices = 'listTaxiDevices';
+  static const removeTaxiDevice = 'removeTaxiDevice';
+  static const requestTaxiCars = 'requestTaxiCars';
+  static const checkTaxiOwnerPin = 'checkTaxiOwnerPin';
+  // Anmeldung als Inhaber mit dem Kasseneck-Konto (taxi_account.dart): Aufrufe des Kundenbereichs unter
+  // mein.kasseneck.at/api, nicht /v3; nur in diesem Paket.
+  static const listMyTaxiRegisters = 'listMyTaxiRegisters';
+  static const getMyTaxiStatus = 'getMyTaxiStatus';
+  static const setMyTaxiOwner = 'setMyTaxiOwner';
+  static const createMyTaxiCode = 'createMyTaxiCode';
+  static const startAppFreigabe = 'startAppFreigabe';
+  static const pollAppFreigabe = 'pollAppFreigabe';
   // Kartenterminal-Zugang zentral (KasseneckApi, nur /v3 mit api_key).
   static const registerTerminalDevice = 'registerTerminalDevice';
   static const getTerminalAccess = 'getTerminalAccess';
@@ -413,6 +431,21 @@ abstract final class Aufrufe {
     reportTaxiDuty,
     closeTaxiSession,
     changeTaxiPin,
+    listTaxiDrivers,
+    saveTaxiDriver,
+    deleteTaxiDriver,
+    resetTaxiDriverPin,
+    createTaxiDeviceCode,
+    listTaxiDevices,
+    removeTaxiDevice,
+    requestTaxiCars,
+    checkTaxiOwnerPin,
+    listMyTaxiRegisters,
+    getMyTaxiStatus,
+    setMyTaxiOwner,
+    createMyTaxiCode,
+    startAppFreigabe,
+    pollAppFreigabe,
     registerTerminalDevice,
     getTerminalAccess,
     claimTerminal,

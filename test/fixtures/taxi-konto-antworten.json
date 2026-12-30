@@ -1,0 +1,451 @@
+{
+ "note": "Von Hand abgeleitet aus dem Backend (kasseneck, origin/main ac5145367; die Quelldateien sind seit 27a53e0d4 unverändert): functions-kasse/taxi-verwaltung-endpoints.js (listMyTaxiRegisters, getMyTaxiStatus, setMyTaxiOwner, createMyTaxiCode; Fehlercodes = FEHLER dort) und functions/app-freigabe-endpoints.js (startAppFreigabe, pollAppFreigabe; Hülle aus functions/gemeinsam/antwort.js, second_factor_required aus functions/gemeinsam/sicherheit-core.js). Der Vertrags-Export enthält diese Kunden-Endpunkte nicht. Nur erfundene Werte. Läuft das Backend auseinander, merken es nur die Tests am Gerät.",
+ "cases": [
+  {
+   "call": "listMyTaxiRegisters",
+   "case": "success",
+   "params": {},
+   "httpStatus": 200,
+   "response": {
+    "status": "success",
+    "message": "",
+    "data": {
+     "registers": [
+      {
+       "id": "KECK-1",
+       "label": "Taxi Wagen 1"
+      },
+      {
+       "id": "KECK-2",
+       "label": "KECK-2"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "call": "listMyTaxiRegisters",
+   "case": "empty",
+   "params": {},
+   "httpStatus": 200,
+   "response": {
+    "status": "success",
+    "message": "",
+    "data": {
+     "registers": []
+    }
+   }
+  },
+  {
+   "call": "listMyTaxiRegisters",
+   "case": "second_factor_required",
+   "params": {},
+   "httpStatus": 200,
+   "response": {
+    "status": "error",
+    "message": "Bitte bestätigen Sie die Anmeldung in der Kasseneck-App.",
+    "data": {
+     "code": "second_factor_required"
+    },
+    "code": "second_factor_required"
+   }
+  },
+  {
+   "call": "listMyTaxiRegisters",
+   "case": "live_gate",
+   "params": {},
+   "httpStatus": 200,
+   "response": {
+    "status": "error",
+    "message": "Live-Umgebung noch nicht freigeschaltet. Bitte im Test-Modus arbeiten — die Freischaltung erfolgt durch Kasseneck."
+   }
+  },
+  {
+   "call": "listMyTaxiRegisters",
+   "case": "http_error",
+   "params": {},
+   "httpStatus": 503,
+   "response": {
+    "error": "unavailable"
+   }
+  },
+  {
+   "call": "getMyTaxiStatus",
+   "case": "success",
+   "params": {
+    "cashregisterId": "KECK-1"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "success",
+    "message": "",
+    "data": {
+     "active": true,
+     "bookedCars": 2,
+     "request": {
+      "wanted": 4,
+      "at": 1767000000000
+     },
+     "drivers": [
+      {
+       "id": "fahrer_owner",
+       "name": "Livia Lindmayr",
+       "manager": true,
+       "owner": true,
+       "locked": false,
+       "pinVisible": true
+      },
+      {
+       "id": "fahrer_2",
+       "name": "Mirela Weinzierl",
+       "manager": false,
+       "owner": false,
+       "locked": false,
+       "pinVisible": false
+      },
+      {
+       "id": "fahrer_3",
+       "name": "Max Hollerer",
+       "manager": false,
+       "owner": false,
+       "locked": true,
+       "pinVisible": false
+      }
+     ],
+     "devices": [
+      {
+       "id": "dev_1",
+       "name": "Handy Livia",
+       "driverId": "fahrer_owner",
+       "plate": "W-12345X",
+       "lastSeenAt": 1767000000000,
+       "managerDevice": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "call": "getMyTaxiStatus",
+   "case": "success_taxi_aus",
+   "params": {
+    "cashregisterId": "KECK-2"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "success",
+    "message": "",
+    "data": {
+     "active": false,
+     "bookedCars": 1,
+     "request": null,
+     "drivers": [
+      {
+       "id": "fahrer_2",
+       "name": "Mirela Weinzierl",
+       "manager": false,
+       "owner": false,
+       "locked": false,
+       "pinVisible": false
+      }
+     ],
+     "devices": []
+    }
+   }
+  },
+  {
+   "call": "getMyTaxiStatus",
+   "case": "kasse_unbekannt",
+   "params": {
+    "cashregisterId": "KECK-1"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "error",
+    "message": "Registrierkasse nicht gefunden.",
+    "data": {
+     "code": "kasse_unbekannt"
+    },
+    "code": "kasse_unbekannt"
+   }
+  },
+  {
+   "call": "getMyTaxiStatus",
+   "case": "second_factor_required",
+   "params": {
+    "cashregisterId": "KECK-1"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "error",
+    "message": "Bitte bestätigen Sie die Anmeldung in der Kasseneck-App.",
+    "data": {
+     "code": "second_factor_required"
+    },
+    "code": "second_factor_required"
+   }
+  },
+  {
+   "call": "getMyTaxiStatus",
+   "case": "http_error",
+   "params": {
+    "cashregisterId": "KECK-1"
+   },
+   "httpStatus": 500,
+   "response": {
+    "error": "unavailable"
+   }
+  },
+  {
+   "call": "setMyTaxiOwner",
+   "case": "created",
+   "params": {
+    "cashregisterId": "KECK-1"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "success",
+    "message": "",
+    "data": {
+     "id": "fahrer_owner",
+     "pin": "4821"
+    }
+   }
+  },
+  {
+   "call": "setMyTaxiOwner",
+   "case": "exists",
+   "params": {
+    "cashregisterId": "KECK-1",
+    "driverId": "fahrer_owner"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "success",
+    "message": "",
+    "data": {
+     "id": "fahrer_owner",
+     "pin": null
+    }
+   }
+  },
+  {
+   "call": "setMyTaxiOwner",
+   "case": "inhaber_andere_kasse",
+   "params": {
+    "cashregisterId": "KECK-1"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "error",
+    "message": "Der Inhaber-Eintrag gehört zu einer anderen Kasse. Ordnen Sie ihn im Kundenbereich unter Kassen-Benutzer auch dieser Kasse zu.",
+    "data": {
+     "code": "inhaber_andere_kasse"
+    },
+    "code": "inhaber_andere_kasse"
+   }
+  },
+  {
+   "call": "setMyTaxiOwner",
+   "case": "http_error",
+   "params": {
+    "cashregisterId": "KECK-1"
+   },
+   "httpStatus": 502,
+   "response": {
+    "error": "unavailable"
+   }
+  },
+  {
+   "call": "createMyTaxiCode",
+   "case": "success",
+   "params": {
+    "cashregisterId": "KECK-1",
+    "days": 1,
+    "driverId": "fahrer_owner"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "success",
+    "message": "",
+    "data": {
+     "code": "K7QM4XP2",
+     "expiresAt": 1767086400000
+    }
+   }
+  },
+  {
+   "call": "createMyTaxiCode",
+   "case": "fahrer_unbekannt",
+   "params": {
+    "cashregisterId": "KECK-1",
+    "days": 1,
+    "driverId": "fahrer_x"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "error",
+    "message": "Diesen Fahrer gibt es an dieser Kasse nicht.",
+    "data": {
+     "code": "fahrer_unbekannt"
+    },
+    "code": "fahrer_unbekannt"
+   }
+  },
+  {
+   "call": "createMyTaxiCode",
+   "case": "http_error",
+   "params": {
+    "cashregisterId": "KECK-1",
+    "days": 1,
+    "driverId": "fahrer_owner"
+   },
+   "httpStatus": 503,
+   "response": {
+    "error": "unavailable"
+   }
+  },
+  {
+   "call": "startAppFreigabe",
+   "case": "success",
+   "params": {
+    "zweck": "anmeldung",
+    "browserGeheimnisHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "success",
+    "message": "",
+    "data": {
+     "freigabeId": "frg_EXAMPLE1",
+     "zahl": 47,
+     "laeuftAb": 1767000120000
+    }
+   }
+  },
+  {
+   "call": "startAppFreigabe",
+   "case": "device_not_found",
+   "params": {
+    "zweck": "anmeldung",
+    "browserGeheimnisHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "error",
+    "message": "Für diesen Login ist keine Kasseneck-App als Bestätigung eingerichtet.",
+    "data": {
+     "code": "device_not_found"
+    },
+    "code": "device_not_found"
+   }
+  },
+  {
+   "call": "startAppFreigabe",
+   "case": "http_error",
+   "params": {
+    "zweck": "anmeldung",
+    "browserGeheimnisHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "httpStatus": 500,
+   "response": {
+    "error": "unavailable"
+   }
+  },
+  {
+   "call": "pollAppFreigabe",
+   "case": "offen",
+   "params": {
+    "freigabeId": "frg_EXAMPLE1",
+    "browserGeheimnis": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "success",
+    "message": "",
+    "data": {
+     "status": "offen"
+    }
+   }
+  },
+  {
+   "call": "pollAppFreigabe",
+   "case": "abgelaufen",
+   "params": {
+    "freigabeId": "frg_EXAMPLE1",
+    "browserGeheimnis": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "success",
+    "message": "",
+    "data": {
+     "status": "abgelaufen"
+    }
+   }
+  },
+  {
+   "call": "pollAppFreigabe",
+   "case": "abgelehnt",
+   "params": {
+    "freigabeId": "frg_EXAMPLE1",
+    "browserGeheimnis": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "success",
+    "message": "",
+    "data": {
+     "status": "abgelehnt",
+     "grund": null
+    }
+   }
+  },
+  {
+   "call": "pollAppFreigabe",
+   "case": "bestaetigt",
+   "params": {
+    "freigabeId": "frg_EXAMPLE1",
+    "browserGeheimnis": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "success",
+    "message": "",
+    "data": {
+     "status": "bestaetigt",
+     "customToken": "EXAMPLE-CUSTOM-TOKEN"
+    }
+   }
+  },
+  {
+   "call": "pollAppFreigabe",
+   "case": "confirmation_expired",
+   "params": {
+    "freigabeId": "frg_EXAMPLE1",
+    "browserGeheimnis": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "httpStatus": 200,
+   "response": {
+    "status": "error",
+    "message": "Diese Anfrage ist abgelaufen oder wurde schon beantwortet.",
+    "data": {
+     "code": "confirmation_expired"
+    },
+    "code": "confirmation_expired"
+   }
+  },
+  {
+   "call": "pollAppFreigabe",
+   "case": "http_error",
+   "params": {
+    "freigabeId": "frg_EXAMPLE1",
+    "browserGeheimnis": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "httpStatus": 503,
+   "response": {
+    "error": "unavailable"
+   }
+  }
+ ]
+}

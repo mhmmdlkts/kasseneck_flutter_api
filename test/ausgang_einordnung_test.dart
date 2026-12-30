@@ -33,6 +33,22 @@ Map<String, dynamic> _json(String pfad) => jsonDecode(File(pfad).readAsStringSyn
 final List<String> _vertrag =
     (_json('test/fixtures/vertrag/surface.json')['unknownOutcomeCalls'] as List).cast<String>();
 
+/// Aufrufe mit Wirkung, die es nur in diesem Paket gibt; das npm-Paket kennt sie nicht, darum fehlen sie in
+/// `surface.json`.
+const Set<String> _nurDart = {
+  // Verwaltung am Chef-Handy (Taxi-App, `/api/v3` mit der Sitzung des Fahrers).
+  'createTaxiDeviceCode',
+  'deleteTaxiDriver',
+  'removeTaxiDevice',
+  'requestTaxiCars',
+  'resetTaxiDriverPin',
+  'saveTaxiDriver',
+  // Anmeldung als Inhaber mit dem Kasseneck-Konto (Kundenbereich, nicht /v3).
+  'createMyTaxiCode',
+  'setMyTaxiOwner',
+  'startAppFreigabe',
+};
+
 final List<Map<String, dynamic>> _lagerFaelle =
     (_json('test/fixtures/vertrag/v3/antworten/lager.json')['cases'] as List).cast<Map<String, dynamic>>();
 
@@ -117,6 +133,15 @@ const Set<String> _lesen = {
   'countPlatformOrdersForDevice',
   // Taxi-App: Stand der Anmeldung, liest nur.
   'getTaxiContext',
+  // Taxi-Verwaltung am Chef-Handy: Fahrerliste (mit PIN-Anzeige im Kassen-Protokoll), Handys und PIN-Pruefung lesen nur.
+  'checkTaxiOwnerPin',
+  'listTaxiDevices',
+  'listTaxiDrivers',
+  // Anmeldung als Inhaber mit dem Kasseneck-Konto: Kassen und Stand lesen nur; pollAppFreigabe fragt eine Freigabe ab
+  // (holt das Custom Token genau einmal, aendert aber nichts, was eine Wiederholung zerstoert: danach confirmation_expired).
+  'getMyTaxiStatus',
+  'listMyTaxiRegisters',
+  'pollAppFreigabe',
   'listReceipts',
   'listRegisterSessionsForDevice',
   'listRegisterUsersForDevice',
@@ -377,11 +402,22 @@ Map<String, dynamic> _gesendet(http.Request r) => (jsonDecode(r.body) as Map<Str
 
 void main() {
   group('Einordnung', () {
-    test('unknownOutcomeCalls ist die Liste des Vertrags, gleich und sortiert', () {
+    test('_nurDart: Teilmenge der Aufrufe dieses Pakets, nie im Vertrag des npm-Pakets', () {
+      expect(Aufrufe.alle, containsAll(_nurDart));
+      final surface = _json('test/fixtures/vertrag/surface.json')['calls'] as Map<String, dynamic>;
+      final imVertrag = {
+        ...(surface['public'] as List).cast<String>(),
+        ...(surface['pos'] as List).cast<String>(),
+      };
+      expect(imVertrag.intersection(_nurDart), isEmpty);
+    });
+
+    test('unknownOutcomeCalls ist die Liste des Vertrags bis auf _nurDart, gleich und sortiert', () {
       expect(_vertrag, isNotEmpty);
       expect(_vertrag, [..._vertrag]..sort(), reason: 'surface.json fuehrt die Liste sortiert');
       expect(_vertrag.toSet().length, _vertrag.length, reason: 'ohne Doppel');
-      expect(unknownOutcomeCalls.toList(), _vertrag);
+      expect(unknownOutcomeCalls.where((c) => !_nurDart.contains(c)).toList(), _vertrag);
+      expect(unknownOutcomeCalls, containsAll(_nurDart));
     });
 
     test('jeder Aufruf dieses Pakets ist genau einmal eingeordnet, ohne Leichen', () {

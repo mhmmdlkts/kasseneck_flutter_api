@@ -24,7 +24,8 @@ import '../v3.dart';
 import 'fehler.dart';
 import 'transport.dart';
 
-/// Die Codes, mit denen die Aufrufe dieser Datei antworten. Eigene Liste:
+/// Die Codes, mit denen die Aufrufe dieser Datei und die der Verwaltung am
+/// Chef-Handy (`taxi_manager.dart`) antworten. Eigene Liste:
 /// `registerErrorCodes` ist Vertrag mit dem npm-Paket, das die Taxi-App nicht
 /// kennt. Ein Code, der hier nicht steht, bleibt ueber
 /// [KasseneckApiError.code] lesbar.
@@ -32,10 +33,14 @@ const List<String> taxiErrorCodes = [
   'cashregister_not_assigned',
   'cashregister_token_missing',
   'device_not_paired',
+  'driver_not_found',
+  'last_manager',
   'login_failed',
   'login_unavailable',
   'manager_only',
   'method_not_allowed',
+  'own_device',
+  'owner_stays',
   'pin_not_available',
   'pin_required',
   'register_user_not_allowed',
@@ -110,6 +115,10 @@ class TaxiContext {
     required this.deviceId,
     required this.driver,
     required this.severalDrivers,
+    this.canManage = false,
+    this.driverCount,
+    this.bookedCars = 0,
+    this.requestedCars,
   });
 
   final String ownerUid;
@@ -120,6 +129,19 @@ class TaxiContext {
 
   /// Fahren an dieser Kasse mehrere? Nur dann braucht es „Wechseln“.
   final bool severalDrivers;
+
+  /// Darf dieses Handy die Taxi-Verwaltung zeigen (Chef-Handy)? Fehlt das
+  /// Feld (aelterer Server), gilt `false`.
+  final bool canManage;
+
+  /// Zahl der Fahrer dieser Kasse. Nur am Chef-Handy, sonst `null`.
+  final int? driverCount;
+
+  /// Vereinbarte Autos; fehlt das Feld (aelterer Server), `0`.
+  final int bookedCars;
+
+  /// Beantragte Autos einer offenen Anfrage, `null` ohne offene Anfrage.
+  final int? requestedCars;
 }
 
 /// Antwort von [TaxiSessionClient.reportDuty].
@@ -261,6 +283,10 @@ class TaxiSessionClient {
       deviceId: _pflichtfeld(name, daten, 'deviceId'),
       driver: _fahrer(name, daten['driver']),
       severalDrivers: daten['severalDrivers'] == true,
+      canManage: daten['canManage'] == true,
+      driverCount: daten['driverCount'] is int ? daten['driverCount'] as int : null,
+      bookedCars: daten['bookedCars'] is int ? daten['bookedCars'] as int : 0,
+      requestedCars: daten['requestedCars'] is int ? daten['requestedCars'] as int : null,
     );
   }
 
