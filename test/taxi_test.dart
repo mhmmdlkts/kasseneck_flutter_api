@@ -349,6 +349,9 @@ void main() {
     // Diese gibt es nur als Ausfall; der Vertrags-Export stellt sie nicht nach.
     const nurAusfall = {'server_error', 'register_user_only', 'register_user_not_found', 'user_disabled'};
     expect(codes.difference(taxiErrorCodes.toSet()), isEmpty);
-    expect(taxiErrorCodes.toSet().difference(codes), nurAusfall);
+    // Diese nennt der Server (KASSEN_FEHLERCODES in functions-kasse/taxi-chef-endpoints.js),
+    // der Export hat aber keinen Fall dafuer.
+    const ohnePruefFall = {'last_manager'};
+    expect(taxiErrorCodes.toSet().difference(codes), {...nurAusfall, ...ohnePruefFall});
   });
 }
