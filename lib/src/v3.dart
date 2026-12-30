@@ -66,6 +66,9 @@ const Set<String> _kasseneckHosts = {'api.kasseneck.at', 'kasse.kasseneck.at'};
 /// gibt nichts nachzulesen) sowie `createPaymentLinkStripe` (der Link ist nur
 /// der verlorenen Antwort bekannt und wird nie bezahlt).
 ///
+/// Taxi-Verwaltung am Chef-Handy: mit Wirkung sind Fahrer speichern, loeschen und neue PIN, Code, Handy entfernen
+/// und Autos anfragen; `saveTaxiDriver` ohne `id` kann trotz Netzfehler angelegt haben (Liste lesen, nie neu senden).
+///
 /// Kartenleser (SumUp Solo, 11.34.0): mit Wirkung sind Koppeln, Umbenennen,
 /// Entfernen, Trennen, Starten, Abbrechen, Aufloesen und Rueckbuchen. Fuer
 /// `startCardReaderPayment` und `refundCardReaderPayment` gilt dazu
@@ -106,12 +109,14 @@ const Set<String> unknownOutcomeCalls = {
   'createReceipt',
   'createReservation',
   'createStocktake',
+  'createTaxiDeviceCode',
   'createVariantGroup',
   'createWebhook',
   'deactivateArticle',
   'decidePlatformOrder',
   'deleteMyCustomerNote',
   'deletePartnerWebhook',
+  'deleteTaxiDriver',
   'deleteWebhook',
   'discardParkedCart',
   'disconnectCardAccount',
@@ -146,10 +151,13 @@ const Set<String> unknownOutcomeCalls = {
   'registerTerminalDevice',
   'releaseReservation',
   'removeCardReader',
+  'removeTaxiDevice',
   'renameCardReader',
   'reportConnectState',
   'reportCustomerContract',
   'requestCustomerSignature',
+  'requestTaxiCars',
+  'resetTaxiDriverPin',
   'resolveCardReaderPayment',
   'reverseStockMovement',
   'reviewStocktake',
@@ -157,6 +165,7 @@ const Set<String> unknownOutcomeCalls = {
   'rotatePartnerWebhookSecret',
   'rotateWebhookSecret',
   'saveMyCustomer',
+  'saveTaxiDriver',
   'sendPartnerCustomerFonLink',
   'sendPartnerWebhookTest',
   'sendReceiptEmail',

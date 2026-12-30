@@ -33,6 +33,17 @@ Map<String, dynamic> _json(String pfad) => jsonDecode(File(pfad).readAsStringSyn
 final List<String> _vertrag =
     (_json('test/fixtures/vertrag/surface.json')['unknownOutcomeCalls'] as List).cast<String>();
 
+/// Aufrufe mit Wirkung, die es nur in diesem Paket gibt (Taxi-Verwaltung am Chef-Handy); das npm-Paket kennt sie
+/// nicht, darum fehlen sie in `surface.json`.
+const Set<String> _nurDart = {
+  'createTaxiDeviceCode',
+  'deleteTaxiDriver',
+  'removeTaxiDevice',
+  'requestTaxiCars',
+  'resetTaxiDriverPin',
+  'saveTaxiDriver',
+};
+
 final List<Map<String, dynamic>> _lagerFaelle =
     (_json('test/fixtures/vertrag/v3/antworten/lager.json')['cases'] as List).cast<Map<String, dynamic>>();
 
@@ -117,6 +128,10 @@ const Set<String> _lesen = {
   'countPlatformOrdersForDevice',
   // Taxi-App: Stand der Anmeldung, liest nur.
   'getTaxiContext',
+  // Taxi-Verwaltung am Chef-Handy: Fahrerliste (mit PIN-Anzeige im Kassen-Protokoll), Handys und PIN-Pruefung lesen nur.
+  'checkTaxiOwnerPin',
+  'listTaxiDevices',
+  'listTaxiDrivers',
   'listReceipts',
   'listRegisterSessionsForDevice',
   'listRegisterUsersForDevice',
@@ -381,7 +396,8 @@ void main() {
       expect(_vertrag, isNotEmpty);
       expect(_vertrag, [..._vertrag]..sort(), reason: 'surface.json fuehrt die Liste sortiert');
       expect(_vertrag.toSet().length, _vertrag.length, reason: 'ohne Doppel');
-      expect(unknownOutcomeCalls.toList(), _vertrag);
+      expect(unknownOutcomeCalls.where((c) => !_nurDart.contains(c)).toList(), _vertrag);
+      expect(unknownOutcomeCalls, containsAll(_nurDart));
     });
 
     test('jeder Aufruf dieses Pakets ist genau einmal eingeordnet, ohne Leichen', () {
