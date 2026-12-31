@@ -165,8 +165,8 @@ const _nach10 = (
     // HPS ohne Terminal-Beleg, Terminal belegt beim Klaeren (npm 1.37.0)
     'card_payment.unknown_hps', 'card_payment.unknown_with_id_hps', 'split.card_reverse_failed_hps', 'split.card_reverse_unknown_hps',
     'split.card_already_reversed_hps', 'split.clarify_busy', 'split.clarify_no_answer',
-    // Zahlung auf Rechnung (npm 1.38.0)
-    'cancellation.invoice_payment_not_cancellable',
+    // Zahlung auf Rechnung (npm 1.38.0), aus fremder Software (npm 1.64.0)
+    'cancellation.invoice_payment_not_cancellable', 'cancellation.external_invoice_payment_not_cancellable',
     // Teilerstattung, anteiliger Rabatt und Storno vom Papier (Vertrag 1.58.0).
     'cancellation.amount_too_high', 'cancellation.paper_number_missing', 'cancellation.paper_date_missing', 'cancellation.paper_in_future',
     'cancellation.paper_reason_missing', 'cancellation.paper_note_missing',
