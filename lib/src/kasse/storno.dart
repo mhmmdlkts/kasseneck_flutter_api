@@ -18,6 +18,7 @@ import '../../enums/keck_payment_method.dart';
 import '../../enums/voucher_action.dart';
 import '../../enums/voucher_type.dart';
 import '../../enums/vat_rate.dart';
+import '../../models/invoice_payment_ref.dart';
 import '../../models/kasseneck_item.dart';
 import '../../models/kasseneck_receipt.dart';
 import '../../models/keck_payment.dart';
@@ -279,6 +280,27 @@ bool canCancel(ReceiptSummary receipt, RegisterScope scope, String ownUid) {
   if (receipt.cancellationState == CancellationState.full || receipt.cancellationState == CancellationState.unknown) return false;
   if (scope == RegisterScope.own && receipt.operator?.uid != ownUid) return false;
   return true;
+}
+
+/// Zahlung auf Rechnung in der Belegliste: der Schlüssel des Satzes, der statt
+/// des Storno-Knopfs steht. `null` heißt: kein Zahlungsbeleg, die übrigen
+/// Regeln gelten (siehe [canCancel]). Zwilling von
+/// `invoicePaymentCancelNotice` im npm-Paket.
+///
+/// An der Kasse wird ein Zahlungsbeleg nie storniert, sonst stünde die Rechnung
+/// weiter als bezahlt da. Wo es geht, hängt an der Rechnung: aus Kasseneck im
+/// Kundenbereich, aus fremder Software (`external`) nur dort – im Kundenbereich
+/// gibt es sie nicht. Als fremd gilt ein Beleg nur, wenn jede Position einen
+/// fremden Bezug hat; so entscheidet auch der Server.
+///
+/// Den Storno-Knopf blendet die Kasse damit aus, bevor sie eine Karte
+/// zurückbucht: die Absage des Servers (`invoice_payment_not_cancellable`) käme
+/// erst danach.
+String? invoicePaymentCancelNotice(KasseneckReceipt receipt) {
+  final bezuege = receipt.invoicePayments ?? const <InvoicePaymentRef>[];
+  if (bezuege.isEmpty && !receipt.items.any((p) => p.isInvoicePayment)) return null;
+  final nurFremde = bezuege.isNotEmpty && bezuege.length == receipt.items.length && bezuege.every((b) => b.external);
+  return nurFremde ? 'cancellation.external_invoice_payment_not_cancellable' : 'cancellation.invoice_payment_not_cancellable';
 }
 
 /// Sieht dieser Kassier den Beleg überhaupt?

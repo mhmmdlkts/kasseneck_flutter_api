@@ -1,3 +1,10 @@
+## 13.1.0 (2026-12-31)
+
+The register names the right place for a payment on an invoice (twin of npm 1.64.0). Reason: such a receipt is never cancelled at the register, and the sentence shown there always pointed to the customer area. An invoice from other software (`external`, since 13.0.0) does not exist there, so nobody could follow it. Additive: every existing call, result and text behaves as before.
+
+- **`invoicePaymentCancelNotice(receipt)`** (`pos.dart`): the message key a register shows instead of the cancel button, `null` for every other receipt. An invoice from other software only when every line has an external reference, the same rule as on the server. Hide the button with it before a card is refunded: the server rejects such a cancellation only afterwards.
+- **Sentence** `cancellation.external_invoice_payment_not_cancellable`. The error code and its sentence stay as they are.
+
 ## 13.0.0 (2026-12-31)
 
 Payment on an invoice from other software (backend spec 2026-12-31-zahlung-fremde-rechnung, twin of npm 1.63.0). Reason: a workshop or hotel issues its invoices in its own program and takes the money in cash or by card at the cash register. That needs a signed receipt but is no second revenue; so far the only way was a 0 % line of your own, which the reports count as revenue.
