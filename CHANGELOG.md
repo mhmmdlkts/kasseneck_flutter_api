@@ -1,3 +1,17 @@
+## 13.0.0 (2026-12-31)
+
+Payment on an invoice from other software (backend spec 2026-12-31-zahlung-fremde-rechnung, twin of npm 1.63.0). Reason: a workshop or hotel issues its invoices in its own program and takes the money in cash or by card at the cash register. That needs a signed receipt but is no second revenue; so far the only way was a 0 % line of your own, which the reports count as revenue.
+
+### Breaking
+
+- **`InvoicePaymentRef.invoiceId` and `paymentId` are now `String?`**: `null` on an invoice from other software (`external`), set on every other one as before. Code that passes them on needs a null check; nothing else changes.
+
+### New
+
+- **`sellReceipt(invoicePayments: ...)`** with `ExternalInvoicePayment` (`invoiceNumber`, `amountCents`, `partial`, `taxNote`) instead of `items`. The server writes the lines. Only through `https://api.kasseneck.at/v3`, not on the register route. The entries are checked by the rules of the server before anything goes out.
+- **`InvoicePaymentRef.external`**. Versions before 13.0.0 read such a receipt without the reference: number and amount are printed, the line "inkl. USt" is missing in a reprint without server layout.
+- **Error codes:** `refund_as_voucher_invoice_payment` in `cancellationErrorCodes`, `too_many_clarifications` in the inventory codes.
+
 ## 12.7.0 (2026-12-30)
 
 Taxi app: management on the chef phone and sign-in as owner with the Kasseneck account (backend spec 2026-12-29-taxi-chef-verwaltung). Reason: until now the owner had to manage drivers, PINs and phones in the customer area; the taxi app now does it on the owner's own phone. These calls exist only in the Dart package; the npm package has no twin for them. Additive: every existing call, result and text behaves as before.

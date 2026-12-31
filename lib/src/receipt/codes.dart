@@ -150,6 +150,8 @@ final List<String> cancellationErrorCodes = _mitRand(const [
   'invalid_refund_amount', // amountCents nicht ganzzahlig ab 1 oder zusammen mit quantity
   'amount_exceeds_remaining', // mehr, als von Position, Steuersatz oder Beleg noch offen ist (data.remainingCents)
   'amount_not_allowed', // Trinkgeld, Pfand, Rabattzeile oder Beleg mit Gutschein
+  // Rechnung aus fremder Software (npm 1.63.0)
+  'refund_as_voucher_invoice_payment', // refundAs an einem Zahlungsbeleg: das Geld geht zurueck, wie es kam
 ], _signierend);
 
 /// Codes rund um `payments` an `createReceipt` und `cancelReceipt`.

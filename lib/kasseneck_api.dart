@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:kasseneck_api/enums/cashbox_status.dart';
 import 'package:kasseneck_api/enums/keck_paper_size.dart';
+import 'package:kasseneck_api/models/invoice_payment_ref.dart';
 import 'package:kasseneck_api/models/receipt_layout.dart' show ReceiptLayout;
 import 'package:kasseneck_api/enums/receipt_print_type.dart';
 import 'package:kasseneck_api/enums/stripe_link_mode.dart';
@@ -183,7 +184,7 @@ export 'src/receipt/codes.dart'
         receiptOutputResults;
 // Die Typen, die der Beleg unter /v3 traegt, und der Leser fuer gespeicherte 9.x-Belege.
 export 'models/registration_info.dart' show CancellationOf, RegistrationInfo;
-export 'models/invoice_payment_ref.dart' show InvoicePaymentRef;
+export 'models/invoice_payment_ref.dart' show ExternalInvoicePayment, InvoicePaymentRef;
 export 'models/receipt_customer.dart' show ReceiptCustomer;
 export 'models/manual_receipt.dart' show ManualReceipt, manualReceiptReasons, manualReceiptErrorCodes, isManualReceiptErrorCode;
 export 'models/kasseneck_receipt.dart' show migrateStoredReceiptJson, storedLayoutJson;
@@ -923,6 +924,10 @@ class KasseneckApi {
   /// zusammen mit [customerDetails]. Gibt es ihn nicht mehr, endet der Aufruf mit
   /// `customer_not_found`, ohne eine Belegnummer zu verbrauchen. [printCustomer]:
   /// steht er auf dem Beleg? Ohne Angabe gilt die am Kunden gemerkte Wahl.
+  ///
+  /// [invoicePayments]: Zahlung auf Rechnungen aus fremder Software, statt [items] (Server 2026-12, nur ueber
+  /// `https://api.kasseneck.at/v3`). Nicht zusammen mit [items], [vouchers], [tip] oder [autoDeposits]; die Summe
+  /// der Zahlungen ist die Summe der Betraege. Siehe [ExternalInvoicePayment].
   Future<KasseneckReceipt?> sellReceipt({
     required List<KeckPaymentInput> payments,
     List<KasseneckItem>? items,
@@ -937,10 +942,12 @@ class KasseneckApi {
     bool? onPremises,
     String? customerId,
     bool? printCustomer,
+    List<ExternalInvoicePayment>? invoicePayments,
   }) async {
     return _createReceipt(
       customerId: customerId,
       printCustomer: printCustomer,
+      invoicePayments: invoicePayments,
       autoDeposits: autoDeposits,
       onPremises: onPremises,
       receiptType: ReceiptType.standard,
@@ -1072,6 +1079,7 @@ class KasseneckApi {
     bool? onPremises,
     String? customerId,
     bool? printCustomer,
+    List<ExternalInvoicePayment>? invoicePayments,
   }) async =>
       (await _belegAusstellen(
         receiptType: receiptType,
@@ -1088,6 +1096,7 @@ class KasseneckApi {
         onPremises: onPremises,
         customerId: customerId,
         printCustomer: printCustomer,
+        invoicePayments: invoicePayments,
       ))
           .receipt;
 
@@ -1109,6 +1118,7 @@ class KasseneckApi {
     bool? onPremises,
     String? customerId,
     bool? printCustomer,
+    List<ExternalInvoicePayment>? invoicePayments,
   }) async {
 
     // Gutscheinzeilen setzt nur der Server; vor jeder anderen Positionspruefung.
@@ -1117,7 +1127,18 @@ class KasseneckApi {
     final pfandFehler = depositItemError(items ?? const []);
     if (pfandFehler != null) throw _belegEingabe(pfandFehler);
 
-    if (receiptType.needsItems) {
+    if (invoicePayments != null) {
+      // Zahlung auf Rechnungen aus fremder Software: nichts anderes auf dem Beleg; die Zeilen schreibt der Server.
+      if (receiptType != ReceiptType.standard && receiptType != ReceiptType.training) {
+        throw _belegEingabe('invoicePayments ist nur bei receiptType standard oder training möglich, nicht bei "${receiptType.name}".');
+      }
+      if ((items ?? const []).isNotEmpty || (vouchers ?? const []).isNotEmpty || tip != null || autoDeposits == true
+          || (payments ?? const []).any((z) => (z.tipCents ?? 0) != 0)) {
+        throw _belegEingabe('invoice_payment_mixed: Eine Zahlung auf Rechnung steht allein auf dem Beleg, ohne items, vouchers, tip und autoDeposits.');
+      }
+      final fehler = ExternalInvoicePayment.listError(invoicePayments);
+      if (fehler != null) throw _belegEingabe('invalid_invoice_payment: $fehler');
+    } else if (receiptType.needsItems) {
       // Ein reiner Gutscheinverkauf (und eine Auszahlung) ist ein Umsatz ohne Positionen.
       final bool hasSellVoucher = vouchersWithoutItems(vouchers ?? const []);
       if ((items == null || items.isEmpty) && !hasSellVoucher) {
@@ -1133,6 +1154,7 @@ class KasseneckApi {
 
     final Map<String, dynamic> params = {
       'receiptType': receiptType.name,
+      if (invoicePayments != null) 'invoicePayments': [for (final r in invoicePayments) r.toJson()],
     };
 
     if (vouchers != null && vouchers.isNotEmpty) {
