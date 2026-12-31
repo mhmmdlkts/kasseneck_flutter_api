@@ -1,12 +1,12 @@
 // ERZEUGT aus test/fixtures/vertrag/pos-texts.json
-// (@kreiseck/kasseneck-api 1.62.0). Nicht von Hand aendern;
+// (@kreiseck/kasseneck-api 1.63.0). Nicht von Hand aendern;
 // neu erzeugen: dart run tool/texte_erzeugen.dart
 // dart format off
 
 part of 'texte.dart';
 
 /// Version des Vertrags, aus dem dieser Katalog erzeugt ist.
-const String posTextsVersion = '1.62.0';
+const String posTextsVersion = '1.63.0';
 
 /// Was die Kasse selbst sagt: ein Satz je Schluessel (`bereich.name`), gleich wie im Web.
 const Map<String, PosText> posMessages = {
@@ -1499,6 +1499,7 @@ const Map<String, String> cancellationVoucherErrorMessages = {
   'voucher_amount_mismatch': 'cancellation.voucher_type_changed',
   'refund_as_invalid': 'cancellation.input_rejected',
   'refund_as_conflict': 'cancellation.input_rejected',
+  'refund_as_voucher_invoice_payment': 'cancellation.input_rejected',
   'idempotency_key_required': 'cancellation.input_rejected',
   'idempotency_conflict': 'cancellation.input_rejected',
 };

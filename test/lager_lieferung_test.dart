@@ -136,11 +136,11 @@ void main() {
         'recipient_not_allowed', 'recipient_kind_mismatch', 'recipient_id_required', 'purchase_price_required',
         'customer_not_found', 'gift_limit_entries',
       ];
-      expect(inventoryErrorCodes.sublist(inventoryErrorCodes.length - 24).where((c) => !abgang.contains(c)), [
+      expect(inventoryErrorCodes.sublist(inventoryErrorCodes.length - 25).where((c) => !abgang.contains(c)), [
         'inbound_delivery_not_found', 'inbound_delivery_closed', 'inbound_delivery_closing', 'inbound_delivery_has_bookings',
         'invoice_has_no_lines', 'invoice_already_linked', 'invoice_missing', 'position_not_found', 'count_already_booked',
         'deviation_not_found', 'deviation_already_resolved', 'price_required', 'invalid_code', 'too_many_codes',
-        'serial_articles_not_supported', 'invalid_expiry', 'invoice_not_found', 'code_not_found',
+        'serial_articles_not_supported', 'invalid_expiry', 'invoice_not_found', 'too_many_clarifications', 'code_not_found',
       ]);
       expect(inventoryErrorCodes.sublist(inventoryErrorCodes.length - 7, inventoryErrorCodes.length - 1), abgang);
       expect(isInventoryWarningCode('booking_failed'), isTrue);

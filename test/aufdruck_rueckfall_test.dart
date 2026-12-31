@@ -36,7 +36,8 @@ void main() {
     // add-ons (11.18.0), deposit und deposit-return (npm 1.32.0), dazu acht Zahlungsbelege auf Rechnung
     // (invoice-payment-*, npm 1.38.0), dazu drei SumUp-Solo-Belege (card-sumup-cloud, card-sumup-cloud-hand,
     // cancellation-sumup-cloud, npm 1.43.0), dazu vier Belege mit Geschaeftsnamen (trade-name*, npm 1.46.0).
-    test('alle 100 Eingaben da', () => expect(dateien, hasLength(100)));
+    // Dazu zwei Zahlungsbelege auf Rechnungen aus fremder Software (invoice-payment-external*, npm 1.63.0).
+    test('alle 102 Eingaben da', () => expect(dateien, hasLength(102)));
     for (final datei in dateien) {
       final name = datei.uri.pathSegments.last.replaceAll('.json', '');
       test(name, () {
