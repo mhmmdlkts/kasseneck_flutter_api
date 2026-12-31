@@ -11,7 +11,7 @@ void main() {
 
   test('der Satz nennt den Ort, an dem es die Rechnung gibt', () {
     final faelle = (lies('invoice-payment-cancel-cases.json')['cases'] as List).cast<Map<String, dynamic>>();
-    expect(faelle.length, greaterThanOrEqualTo(8));
+    expect(faelle.length, greaterThanOrEqualTo(9));
     final vorlage = lies('receipts/invoice-payment-external.json');
     for (final f in faelle) {
       // Der Fall nennt nur Positionen und Bezug; der Rest kommt aus einem ganzen Beleg des Vertrags.
@@ -20,6 +20,21 @@ void main() {
         ..remove('invoicePayments')
         ..addAll(f['receipt'] as Map<String, dynamic>);
       expect(invoicePaymentCancelNotice(KasseneckReceipt.fromJson(roh)), f['notice'], reason: f['name'] as String);
+    }
+  });
+
+  test('dieselbe Regel an den ganzen Belegen des Vertrags', () {
+    const soll = {
+      'invoice-payment-normal': 'cancellation.invoice_payment_not_cancellable',
+      'invoice-payment-partial': 'cancellation.invoice_payment_not_cancellable',
+      'invoice-payment-external': 'cancellation.external_invoice_payment_not_cancellable',
+      'invoice-payment-cancellation': null,
+      'invoice-payment-external-partial-refund': null,
+      'cancellation-full': null,
+      'voucher-single-purpose-sale': null,
+    };
+    for (final e in soll.entries) {
+      expect(invoicePaymentCancelNotice(KasseneckReceipt.fromJson(lies('receipts/${e.key}.json'))), e.value, reason: e.key);
     }
   });
 

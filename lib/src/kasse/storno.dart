@@ -283,9 +283,11 @@ bool canCancel(ReceiptSummary receipt, RegisterScope scope, String ownUid) {
 }
 
 /// Zahlung auf Rechnung in der Belegliste: der Schlüssel des Satzes, der statt
-/// des Storno-Knopfs steht. `null` heißt: kein Zahlungsbeleg, die übrigen
-/// Regeln gelten (siehe [canCancel]). Zwilling von
-/// `invoicePaymentCancelNotice` im npm-Paket.
+/// des Storno-Knopfs steht. `null` heißt: kein Zahlungsbeleg oder schon ein
+/// Storno-Beleg, die übrigen Regeln gelten (siehe [canCancel]). Ob das Original
+/// inzwischen ganz storniert ist, steht nur in der Liste
+/// ([ReceiptSummary.cancellationState]): dann lässt die Kasse den Satz weg.
+/// Zwilling von `invoicePaymentCancelNotice` im npm-Paket.
 ///
 /// An der Kasse wird ein Zahlungsbeleg nie storniert, sonst stünde die Rechnung
 /// weiter als bezahlt da. Wo es geht, hängt an der Rechnung: aus Kasseneck im
@@ -297,6 +299,7 @@ bool canCancel(ReceiptSummary receipt, RegisterScope scope, String ownUid) {
 /// zurückbucht: die Absage des Servers (`invoice_payment_not_cancellable`) käme
 /// erst danach.
 String? invoicePaymentCancelNotice(KasseneckReceipt receipt) {
+  if (receipt.cancellationOf != null) return null;
   final bezuege = receipt.invoicePayments ?? const <InvoicePaymentRef>[];
   if (bezuege.isEmpty && !receipt.items.any((p) => p.isInvoicePayment)) return null;
   final nurFremde = bezuege.isNotEmpty && bezuege.length == receipt.items.length && bezuege.every((b) => b.external);
