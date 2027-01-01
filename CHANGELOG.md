@@ -1,3 +1,11 @@
+## 13.1.1 (2027-01-01)
+
+Monthly and annual receipts name the period they close (twin of npm 1.64.1). Reason: the server closes a month shortly after midnight on the 1st, and the line under the title took month and year from that timestamp. The annual receipt for 2026 therefore said "Nullbeleg 2027", every monthly receipt the month after. Only this printed line was wrong; signature, data record and the check at FinanzOnline are not affected. A reprint of an existing receipt shows the right period.
+
+- **Monthly receipt:** "Nullbeleg 11/2026" for a receipt of 1 December 2026. Up to the 24th the receipt belongs to the month before, from the 25th on to its own month.
+- **Annual receipt:** "Nullbeleg 2026" and below it "zugleich Monatsbeleg 12/2026". Issued in January it belongs to the year before, otherwise to its own year. "Prüfung mit BMF-App" is gone: Kasseneck sends the receipt to FinanzOnline, which checks it.
+- **Replacement annual receipt:** "Nullbeleg 2026 (Ersatzbeleg)".
+
 ## 13.1.0 (2026-12-31)
 
 The register names the right place for a payment on an invoice (twin of npm 1.64.0). Reason: such a receipt is never cancelled at the register, and the sentence shown there always pointed to the customer area. An invoice from other software (`external`, since 13.0.0) does not exist there, so nobody could follow it. Additive: every existing call, result and text behaves as before.
