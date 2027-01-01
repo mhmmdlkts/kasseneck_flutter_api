@@ -100,6 +100,9 @@ const List<String> invoiceErrorCodes = [
   // Seit 11.41 (Vertrag 1.50.0): Abteilung oder z. H. am Kunden falsch (`department`, `attention`),
   // `errors` je Feld. Hinten angehaengt.
   'invalid_recipient',
+  // Seit 13.2 (Vertrag 1.65.0): USt der Nachbarlaender, `country` und `field` nennen Land und Feld.
+  'foreign_vat_customer_liable', // die Steuer schuldet dort der Kunde (IT, HU, CZ, SK), ueber die API nicht ausstellbar
+  'vat_exemption_not_available', // die Befreiung gibt es im Land, aber nicht fuer dieses Konto (CH, LI)
 ];
 
 /// Fehlercodes, die nicht die Rechnung, sondern die Anfrage betreffen:
@@ -244,6 +247,10 @@ const List<String> invoiceNoticeCodes = [
   'recapitulative_statement_due',
   'place_of_supply_check',
   'reservation_expired',
+  // Seit 13.2 (Vertrag 1.65.0): Position eines anderen Landes, dazu entsteht keine E-Rechnung, das PDF ist vollstaendig.
+  'einvoice_skipped',
+  // Seit 13.2 (Vertrag 1.65.0): Positionen fuer DE und CH ohne OSS, der deutsche Zoll kann die USt je Fahrt erheben.
+  'customs_single_trip_taxation',
 ];
 
 /// Einheiten einer Position. Der Aufdruck folgt der Sprache der Rechnung

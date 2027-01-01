@@ -93,7 +93,7 @@ final Set<String> woerter = _liste('''
   rejects related release released remaining remove removed render renew renewal replacement replayed report
   reports request requested required requirement requirements reservation reservations reserved reset resolve restock
   resolved resolving response result results resumed retries retry return revenue reversal reverse
-  reversed right risk rotate row rows rule rules ruleset run safely sale saturation
+  reversed ride right risk rotate row rows rule rules ruleset run safely sale saturation
   save scale scales scan scanned scheme schemes scope scopes screen search seconds
   secret seen select selected selection self sell sellable send sent september sequence serial server
   service services session sessions set setting settings setup several shadow share

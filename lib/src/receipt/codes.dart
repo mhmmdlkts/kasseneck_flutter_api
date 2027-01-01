@@ -86,8 +86,13 @@ final List<String> receiptErrorCodes = _mitRand(const [
   'invalid_deposit',
   'invalid_deposit_quantity',
   'invalid_item_kind',
+  // Seit 13.2 (Vertrag 1.65.0, Fahrtplattform): unbekannte Plattform; `platform` mit `online`, an einem Nullbeleg oder mit
+  // `invoicePayments`; `platform` zusammen mit einer der alten Zahlungsarten (`uberApp` ... `boltCard`).
+  'invalid_platform',
   'module_inactive',
   'not_permitted',
+  'platform_not_allowed',
+  'platform_payment_method_conflict',
   'receipt_limit_exceeded',
   'receipt_not_found',
   'receipt_outcome_unknown',

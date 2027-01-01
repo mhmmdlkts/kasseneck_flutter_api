@@ -17,6 +17,7 @@ export 'models/kasseneck_item.dart';
 export 'models/kasseneck_receipt.dart';
 export 'models/manual_receipt.dart';
 export 'models/receipt_customer.dart' show ReceiptCustomer;
+export 'models/ride_platform.dart' show ridePlatforms;
 export 'models/registration_info.dart';
 export 'src/receipt/codes.dart'
     show

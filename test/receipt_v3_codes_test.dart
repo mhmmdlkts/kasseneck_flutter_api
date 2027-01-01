@@ -72,8 +72,11 @@ void main() {
     final kundenCodes = liste('receiptCustomer');
     expect(kundenCodes, unorderedEquals(['customer_details_conflict', 'customer_not_allowed', 'customer_not_found']));
     expect(handler, containsAll(kundenCodes));
+    // Fahrtplattform (1.65.0): ebenso, ohne eigene Gruppe im Vertrag.
+    const plattformCodes = ['invalid_platform', 'platform_not_allowed', 'platform_payment_method_conflict'];
+    expect(handler, containsAll(plattformCodes));
     final beleg = {
-      ...(je['createReceipt'] as List).cast<String>(), ...(je['getReceipt'] as List).cast<String>(), ...pfandCodes, ...kundenCodes,
+      ...(je['createReceipt'] as List).cast<String>(), ...(je['getReceipt'] as List).cast<String>(), ...pfandCodes, ...kundenCodes, ...plattformCodes,
     }.toList()
       ..sort();
     expect(receiptErrorCodes, mitRand(beleg, signierend));

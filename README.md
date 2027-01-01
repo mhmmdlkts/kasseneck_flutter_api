@@ -71,7 +71,7 @@ library paths. Upgrading from 9.x is one breaking step; see
 
 ```yaml
 dependencies:
-  kasseneck_api: ^13.1.1
+  kasseneck_api: ^13.2.0
 ```
 
 ```bash
@@ -523,6 +523,13 @@ on a zero receipt, an item without a VAT rate, ...), `receiptDueCents` throws a
 - `customerDetails`, `legalMessage`: extra lines on the receipt.
 - `customerId`, `printCustomer`: a stored customer instead of free lines, see
   [Customers at the register](#customers-at-the-register).
+- `platform`: a ride booked through Uber, Bolt or FREE NOW and paid to the
+  driver (`'uber'`, `'bolt'`, `'freenow'`, see `ridePlatforms`). It goes beside
+  `payments`, which stay cash or card as usual; the reports then show the ride
+  under its platform and the cash in the drawer. Rides paid in the app of the
+  platform are not entered. Not printed and not signed; a cancellation takes it
+  from the original. The older payment methods `uberCash`, `boltCard` and so on
+  stay valid but cannot be combined with `platform`.
 - card payments carry `provider`, `providerPaymentId` and `providerData` on
   their `KeckPaymentInput`: see [Card payments](#card-payments).
 

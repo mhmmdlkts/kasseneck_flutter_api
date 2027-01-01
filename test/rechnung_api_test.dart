@@ -1198,7 +1198,7 @@ void main() {
       expect(InvoiceRecipient.fields, containsAll(['department', 'attention']));
     });
 
-    test('das Schema erlaubt null, der Code steht hinten', () {
+    test('das Schema erlaubt null, der Code ist bekannt', () {
       final schema = _json('test/fixtures/vertrag/invoice-api.schema.json');
       Map anfrage(String aufruf) => ((schema['endpoints'] as Map)[aufruf] as Map)['request'] as Map;
       for (final aufruf in ['createCustomer', 'updateCustomer']) {
@@ -1207,7 +1207,7 @@ void main() {
           expect(kunde[feld], {'type': ['string', 'null'], 'maxLength': 100}, reason: '$aufruf.$feld');
         }
       }
-      expect(invoiceErrorCodes.last, 'invalid_recipient');
+      expect(invoiceErrorCodes, contains('invalid_recipient'));
     });
   });
 
@@ -1294,14 +1294,14 @@ void main() {
 
     test('neue Codes hinten, in der Reihenfolge des Backends', () {
       final n = invoiceErrorCodes.length;
-      expect(invoiceErrorCodes.sublist(n - 23, n - 21), ['einvoice_unavailable', 'amount_too_large']);
-      expect(invoiceErrorCodes.sublist(n - 21, n - 19), ['vat_id_invalid', 'vat_id_check_pending']);
-      expect(invoiceErrorCodes.sublist(n - 19, n - 16),
+      expect(invoiceErrorCodes.sublist(n - 25, n - 23), ['einvoice_unavailable', 'amount_too_large']);
+      expect(invoiceErrorCodes.sublist(n - 23, n - 21), ['vat_id_invalid', 'vat_id_check_pending']);
+      expect(invoiceErrorCodes.sublist(n - 21, n - 18),
           ['reservation_not_found', 'reservation_mismatch', 'reservation_not_active']);
       // 11.7 (npm 1.16.0): Rechnungsnummer schon vergeben, hinter den Reservierungen.
-      expect(invoiceErrorCodes[n - 16], 'invoice_number_taken');
+      expect(invoiceErrorCodes[n - 18], 'invoice_number_taken');
       // 11.27 (npm 1.36.0): Pfand an Positionen, hinten angehaengt.
-      expect(invoiceErrorCodes.sublist(n - 15, n - 10), [
+      expect(invoiceErrorCodes.sublist(n - 17, n - 12), [
         'deposit_not_enabled',
         'deposit_type_not_found',
         'deposit_set_by_server',
@@ -1309,9 +1309,9 @@ void main() {
         'invalid_deposit',
       ]);
       // 11.29 (npm 1.38.0): Kassenbeleg der Barzahlung noch nicht fertig, hinten angehaengt.
-      expect(invoiceErrorCodes[n - 10], 'cash_receipt_pending');
+      expect(invoiceErrorCodes[n - 12], 'cash_receipt_pending');
       // 11.36 (npm 1.45.0): USt anderer Laender je Position (Stufe 1a), hinten angehaengt.
-      expect(invoiceErrorCodes.sublist(n - 9, n - 2), [
+      expect(invoiceErrorCodes.sublist(n - 11, n - 4), [
         'vat_country_not_supported',
         'vat_country_not_registered',
         'vat_rate_date_not_covered',
@@ -1321,10 +1321,12 @@ void main() {
         'customer_address_required',
       ]);
       // 11.40 (npm 1.49.0): Lieferadresse an Kunde und Rechnung, hinten angehaengt.
-      expect(invoiceErrorCodes[n - 2], 'invalid_delivery_address');
+      expect(invoiceErrorCodes[n - 4], 'invalid_delivery_address');
       // 11.41 (npm 1.50.0): Abteilung und z. H. am Kunden, hinten angehaengt.
-      expect(invoiceErrorCodes.last, 'invalid_recipient');
-      expect(invoiceNoticeCodes.last, 'reservation_expired');
+      expect(invoiceErrorCodes[n - 3], 'invalid_recipient');
+      // 13.2 (npm 1.65.0): USt der Nachbarlaender, hinten angehaengt.
+      expect(invoiceErrorCodes.sublist(n - 2), ['foreign_vat_customer_liable', 'vat_exemption_not_available']);
+      expect(invoiceNoticeCodes.sublist(3), ['reservation_expired', 'einvoice_skipped', 'customs_single_trip_taxation']);
       for (final code in invoiceNoticeCodes) {
         expect(invoiceErrorCodes, isNot(contains(code)), reason: code);
       }
