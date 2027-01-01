@@ -61,16 +61,11 @@ List<LayoutLine> belegartBlock(KasseneckReceipt beleg) {
     case ReceiptType.start:
       return [banner('STARTBELEG'), mitte('Nullbeleg zur Inbetriebnahme')];
     case ReceiptType.zero:
-      final wand = ViennaTime.toWallClock(beleg.timeStamp);
-      final monat = wand.month.toString().padLeft(2, '0');
-      final jahr = wand.year;
+      final (:monat, :jahr) = _abgeschlossenerZeitraum(beleg);
       return switch (beleg.zeroKind) {
         'monthly' => [banner('MONATSBELEG'), mitte('Nullbeleg $monat/$jahr')],
-        'annual' => [banner('JAHRESBELEG'), mitte('Nullbeleg $jahr $_strich Prüfung mit BMF-App')],
-        'annual_replacement' => [
-            banner('JAHRESBELEG'),
-            mitte('Nullbeleg ${jahr - 1} $_strich Prüfung mit BMF-App (Ersatzbeleg)'),
-          ],
+        'annual' => [banner('JAHRESBELEG'), mitte('Nullbeleg $jahr'), mitte('zugleich Monatsbeleg $monat/$jahr')],
+        'annual_replacement' => [banner('JAHRESBELEG'), mitte('Nullbeleg $jahr (Ersatzbeleg)')],
         'final' => [banner('SCHLUSSBELEG'), mitte('Nullbeleg zur Außerbetriebnahme')],
         'outage_end' => [banner('NULLBELEG'), mitte('Prüfbeleg nach Signaturausfall')],
         _ => [banner('NULLBELEG'), mitte('Prüfbeleg')],
@@ -78,6 +73,30 @@ List<LayoutLine> belegartBlock(KasseneckReceipt beleg) {
     case ReceiptType.standard:
       return const [];
   }
+}
+
+/// Ab diesem Tag gilt ein Monatsbeleg dem eigenen Monat, davor dem Vormonat.
+const int _monatsendeAbTag = 25;
+
+/// Zeitraum, den ein Monats- oder Jahresbeleg abschließt – nicht der Tag der
+/// Ausstellung (BMF-FAQ zur RKSV, Frage 74: „Monatsbeleg 01/2015“). Der Server
+/// schließt einen Monat kurz nach Mitternacht am 1. des Folgemonats, der Beleg
+/// trägt also schon das nächste Datum. Wer selbst am Monatsletzten oder ein
+/// paar Tage davor abschließt, bekommt den eigenen Monat. Ein Jahresbeleg aus
+/// dem Jänner gilt dem Vorjahr, sonst dem eigenen Jahr (Saisonende, 31.12.);
+/// der Ersatz-Jahresbeleg entsteht immer im Folgejahr. Der Jahresbeleg ist
+/// zugleich der Monatsbeleg für Dezember (Erlass BMF-AV 175/2026, 4.5.7).
+({String monat, int jahr}) _abgeschlossenerZeitraum(KasseneckReceipt beleg) {
+  final wand = ViennaTime.toWallClock(beleg.timeStamp);
+  switch (beleg.zeroKind) {
+    case 'annual_replacement':
+      return (monat: '12', jahr: wand.year - 1);
+    case 'annual':
+      return (monat: '12', jahr: wand.month == 1 ? wand.year - 1 : wand.year);
+  }
+  final vormonat = wand.day < _monatsendeAbTag;
+  final monat = !vormonat ? wand.month : (wand.month == 1 ? 12 : wand.month - 1);
+  return (monat: monat.toString().padLeft(2, '0'), jahr: vormonat && wand.month == 1 ? wand.year - 1 : wand.year);
 }
 
 String? _originalDatum(String roh) {

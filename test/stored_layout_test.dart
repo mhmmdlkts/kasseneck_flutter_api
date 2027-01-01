@@ -20,7 +20,33 @@ import 'package:kasseneck_api/models/receipt_layout.dart';
 /// aus dem npm-Repo uebernommen, Hash darum neu.
 
 final _alt = jsonDecode(File('test/fixtures/vor-1.0/layouts-0.31.json').readAsStringSync()) as Map<String, dynamic>;
-final _paare = (_alt['pairs'] as List).cast<Map<String, dynamic>>();
+final _paare = [for (final p in (_alt['pairs'] as List).cast<Map<String, dynamic>>()) _mitHeutigemWortlaut(p)];
+
+/// Seit 13.1.1 nennt der Jahresbeleg „zugleich Monatsbeleg 12/2026“ statt
+/// „Prüfung mit BMF-App“. Die alte Ausgabe bleibt, wie sie war; für den
+/// Vergleich der Form bekommt sie hier den heutigen Wortlaut.
+const _heutigerWortlaut = {
+  'Nullbeleg 2026 \u2014 Prüfung mit BMF-App': ['Nullbeleg 2026', 'zugleich Monatsbeleg 12/2026'],
+};
+
+Map<String, dynamic> _mitHeutigemWortlaut(Map<String, dynamic> paar) {
+  final layout = paar['layout'] as Map<String, dynamic>;
+  return {
+    ...paar,
+    'layout': {
+      for (final e in layout.entries)
+        e.key: e.key != 'lines'
+            ? e.value
+            : [
+                for (final z in (e.value as List).cast<Map<String, dynamic>>())
+                  if (_heutigerWortlaut[z['text']] case final neu?)
+                    for (final text in neu) {...z, 'text': text}
+                  else
+                    z,
+              ],
+    },
+  };
+}
 
 Map<String, dynamic> _golden(String pfad) =>
     jsonDecode(File('test/fixtures/vertrag/$pfad').readAsStringSync()) as Map<String, dynamic>;
