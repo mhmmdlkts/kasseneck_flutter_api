@@ -11,7 +11,7 @@
 # Nachziehen: npm_version hochsetzen, `tool/zwillinge.sh ziehen`, `flutter test`.
 # Der Testlauf sagt dann genau, was fehlt.
 #
-npm_version: 1.64.1
+npm_version: 1.65.0
 
 # Alle benannten Abweichungen stehen in dieser Datei, in zwei Abschnitten und
 # unter derselben Strenge (test/zwillinge_liste.dart liest beide gleich):
@@ -29,6 +29,8 @@ npm_version: 1.64.1
 # `registerPerms.<recht>`, `device.<feld>`. Die alten Namen (aufrufe.*,
 # enums.druckerArt.*, tastenAktionen.*, geraet.*) übersetzt renames-1.0.json.
 #
+# Stand 1.65.0: Fahrtplattform am Beleg (Backend-Spec 2027-01-01-fahrtplattformen): platform an sellReceipt und
+# sellReceiptWithVouchers, drei Codes in receiptErrorCodes (test/platform_test.dart); vier Codes der Rechnung. Kein Eintrag hier.
 # Stand 1.64.0: Satz am Zahlungsbeleg statt des Storno-Knopfs (invoicePaymentCancelNotice), Prueffaelle
 # invoice-payment-cancel-cases.json (test/zahlungsbeleg_storno_test.dart). Kein Eintrag hier.
 # Stand 1.63.0: Zahlung auf eine Rechnung aus fremder Software (Backend-Spec 2026-12-31-zahlung-fremde-rechnung).

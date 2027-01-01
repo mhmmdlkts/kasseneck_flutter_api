@@ -186,6 +186,7 @@ export 'src/receipt/codes.dart'
 export 'models/registration_info.dart' show CancellationOf, RegistrationInfo;
 export 'models/invoice_payment_ref.dart' show ExternalInvoicePayment, InvoicePaymentRef;
 export 'models/receipt_customer.dart' show ReceiptCustomer;
+export 'models/ride_platform.dart' show ridePlatforms;
 export 'models/manual_receipt.dart' show ManualReceipt, manualReceiptReasons, manualReceiptErrorCodes, isManualReceiptErrorCode;
 export 'models/kasseneck_receipt.dart' show migrateStoredReceiptJson, storedLayoutJson;
 // Nachdruck als Belegduplikat kennzeichnen (Erlass BMF-AV Nr. 2/2026, Abschnitt 4.5.6).
@@ -928,6 +929,11 @@ class KasseneckApi {
   /// [invoicePayments]: Zahlung auf Rechnungen aus fremder Software, statt [items] (Server 2026-12, nur ueber
   /// `https://api.kasseneck.at/v3`). Nicht zusammen mit [items], [vouchers], [tip] oder [autoDeposits]; die Summe
   /// der Zahlungen ist die Summe der Betraege. Siehe [ExternalInvoicePayment].
+  ///
+  /// [platform]: Fahrt ueber eine Plattform, `uber`, `bolt` oder `freenow` ([ridePlatforms]; Server 2027-01). Bezahlt
+  /// wird daneben wie immer ueber [payments], bar oder mit Karte. Ohne Angabe eine direkte Fahrt. Nicht mit `online`,
+  /// [invoicePayments] oder den alten Zahlungsarten `uberApp` bis `boltCard`; das prueft der Server
+  /// (`invalid_platform`, `platform_not_allowed`, `platform_payment_method_conflict`). Der Storno uebernimmt sie von selbst.
   Future<KasseneckReceipt?> sellReceipt({
     required List<KeckPaymentInput> payments,
     List<KasseneckItem>? items,
@@ -943,11 +949,13 @@ class KasseneckApi {
     String? customerId,
     bool? printCustomer,
     List<ExternalInvoicePayment>? invoicePayments,
+    String? platform,
   }) async {
     return _createReceipt(
       customerId: customerId,
       printCustomer: printCustomer,
       invoicePayments: invoicePayments,
+      platform: platform,
       autoDeposits: autoDeposits,
       onPremises: onPremises,
       receiptType: ReceiptType.standard,
@@ -986,8 +994,10 @@ class KasseneckApi {
     bool? onPremises,
     String? customerId,
     bool? printCustomer,
+    String? platform,
   }) async {
     final ergebnis = await _belegAusstellen(
+      platform: platform,
       customerId: customerId,
       printCustomer: printCustomer,
       autoDeposits: autoDeposits,
@@ -1080,6 +1090,7 @@ class KasseneckApi {
     String? customerId,
     bool? printCustomer,
     List<ExternalInvoicePayment>? invoicePayments,
+    String? platform,
   }) async =>
       (await _belegAusstellen(
         receiptType: receiptType,
@@ -1097,6 +1108,7 @@ class KasseneckApi {
         customerId: customerId,
         printCustomer: printCustomer,
         invoicePayments: invoicePayments,
+        platform: platform,
       ))
           .receipt;
 
@@ -1119,6 +1131,7 @@ class KasseneckApi {
     String? customerId,
     bool? printCustomer,
     List<ExternalInvoicePayment>? invoicePayments,
+    String? platform,
   }) async {
 
     // Gutscheinzeilen setzt nur der Server; vor jeder anderen Positionspruefung.
@@ -1241,6 +1254,11 @@ class KasseneckApi {
     }
     if (autoDeposits != null) params['autoDeposits'] = autoDeposits;
     if (onPremises != null) params['onPremises'] = onPremises;
+    if (platform != null) {
+      // Form hier, Werte und erlaubte Zahlungsarten prueft der Server.
+      if (platform.trim().isEmpty) throw _belegEingabe('platform muss eine Plattform nennen, zum Beispiel uber (oder weglassen).');
+      params['platform'] = platform;
+    }
 
     // Ein Servertext, der einen Code wiederholt, wird geschwaerzt (wie bei checkVoucher).
     final geheim = voucherSecrets(vouchers ?? const []);

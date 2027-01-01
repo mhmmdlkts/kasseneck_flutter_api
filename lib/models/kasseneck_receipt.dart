@@ -226,6 +226,11 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
   /// Bezug, in der Reihenfolge der Positionen (gespeichert `rechnungszahlung`); sonst `null`.
   List<InvoicePaymentRef>? invoicePayments;
 
+  /// Fahrt ueber eine Plattform (Server 2027-01): `uber`, `bolt`, `freenow` ([ridePlatforms]), spaeter auch andere
+  /// Werte. `null` an direkten Fahrten und an Belegen mit den alten Zahlungsarten `uberApp` bis `boltCard`. Der
+  /// Storno traegt die Plattform des Originals. Steht nicht am gedruckten Beleg und ist nicht signiert.
+  String? platform;
+
   /// Der gewaehlte Kunde, wie ihn der Server beim Erstellen eingefroren hat; ein Storno traegt den
   /// des Originals. `null` an Belegen ohne Kunden.
   ReceiptCustomer? customer;
@@ -321,6 +326,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
     this.onPremises,
     this.sharedReturnPoint,
     this.invoicePayments,
+    this.platform,
     this.customer,
     this.operator,
   });
@@ -431,6 +437,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
       onPremises: receipt['onPremises'] is bool ? receipt['onPremises'] as bool : null,
       sharedReturnPoint: DepositSharedReturnPoint.fromJson(receipt['sharedReturnPoint']),
       invoicePayments: InvoicePaymentRef.fromJsonList(receipt['invoicePayments']),
+      platform: _nichtLeer(receipt['platform']),
       customer: ReceiptCustomer.fromJson(receipt['customer']),
       operator: ReceiptOperator.fromJson(receipt['operator']),
     );
@@ -518,6 +525,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
       'onPremises': ?onPremises,
       'sharedReturnPoint': ?sharedReturnPoint?.toJson(),
       if (invoicePayments != null) 'invoicePayments': [for (final b in invoicePayments!) b.toJson()],
+      'platform': ?platform,
       'customer': ?customer?.toJson(),
       'operator': ?operator?.toJson(),
     };
