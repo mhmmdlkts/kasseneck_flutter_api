@@ -30,6 +30,8 @@ import '../src/kasse/pfand.dart' show DepositSharedReturnPoint;
 import '../src/receipt/rabattgutschein.dart' show rabattwirkung;
 import '../src/receipt/sumup_cloud.dart' show isSumupCloudWithoutBlock;
 import 'kasseneck_item.dart';
+import '../src/receipt/ausland_lesen.dart' show auslandLesen, hinweiseLesen;
+import 'foreign_tax.dart';
 import 'receipt_customer.dart';
 import 'registration_info.dart';
 import 'keck_payment.dart';
@@ -74,6 +76,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
   String certificateSerialNumber;
   String sig;
   String qr;
+  /// Oesterreichische Saetze der Positionen. Eine Auslandszeile zaehlt zu [VatRate.vat0], dort liegt sie signiert.
   List<VatRate> get vatCategories {
     Set<VatRate> categories = {};
     for (KasseneckItem item in items) {
@@ -231,6 +234,11 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
   /// Storno traegt die Plattform des Originals. Steht nicht am gedruckten Beleg und ist nicht signiert.
   String? platform;
 
+  /// Nur an Belegen mit Umsatzsteuer anderer Laender (Fahrt ueber die Grenze): je Land, wie der Betrieb sie dort erklaert,
+  /// und die Nummer, nach Land sortiert; sonst `null`. Der Server friert es beim Ausstellen ein, der Storno uebernimmt es.
+  /// Nur was hier steht, macht eine Position zur Auslandszeile ([KasseneckItem.isForeignTax]).
+  List<ForeignTax>? foreignTax;
+
   /// Der gewaehlte Kunde, wie ihn der Server beim Erstellen eingefroren hat; ein Storno traegt den
   /// des Originals. `null` an Belegen ohne Kunden.
   ReceiptCustomer? customer;
@@ -272,6 +280,11 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
   /// ([KeckVoucher.source] `external`) bzw. als eigenen ueber eine Sorte
   /// senden. Sonst `null`. Steht nicht in [toJson], wie [replayed].
   String? deprecation;
+
+  /// Nur nach einem Verkauf und nur in der ersten Antwort: Hinweise zum ausgestellten Beleg (Codes in
+  /// [receiptNoticeCodes]), etwa dass ein Firmenkunde eine Rechnung braucht. Der Beleg gilt. Sonst leer. Steht nicht in
+  /// [toJson], wie [replayed].
+  List<ReceiptNotice> notices = const [];
 
   KasseneckReceipt({
     required this.receiptId,
@@ -327,6 +340,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
     this.sharedReturnPoint,
     this.invoicePayments,
     this.platform,
+    this.foreignTax,
     this.customer,
     this.operator,
   });
@@ -370,6 +384,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
     // Zuerst die Kennung: geht danach etwas schief, ist sie das Einzige,
     // womit sich der bereits signierte Beleg nachholen laesst.
     final String? kennung = _kennung(receipt);
+    final foreignTax = auslandLesen(receipt['foreignTax']);
 
     return KasseneckReceipt(
       qr: _pflichttext(receipt, 'qr', kennung),
@@ -381,7 +396,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
       // Nullbelege haben keine Positionen → items kann fehlen/null sein.
       items: [
         for (final e in (receipt['items'] is List ? receipt['items'] as List : const []))
-          KasseneckItem.fromJson(e),
+          KasseneckItem.fromJson(e, foreignTax: foreignTax),
       ],
       vouchers: receipt['vouchers'] is List
           ? [for (final e in receipt['vouchers'] as List) KeckVoucher.fromJson(e)]
@@ -438,6 +453,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
       sharedReturnPoint: DepositSharedReturnPoint.fromJson(receipt['sharedReturnPoint']),
       invoicePayments: InvoicePaymentRef.fromJsonList(receipt['invoicePayments']),
       platform: _nichtLeer(receipt['platform']),
+      foreignTax: foreignTax,
       customer: ReceiptCustomer.fromJson(receipt['customer']),
       operator: ReceiptOperator.fromJson(receipt['operator']),
     );
@@ -487,7 +503,8 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
       // Nur genau true: ein anderer Wert ist keine Aussage des Servers.
       ..replayed = json['replayed'] == true
       // Nur ein nicht leerer Text: ohne Hinweis bleibt das Ergebnis wie bisher.
-      ..deprecation = json['deprecation'] is String && (json['deprecation'] as String).isNotEmpty ? json['deprecation'] as String : null;
+      ..deprecation = json['deprecation'] is String && (json['deprecation'] as String).isNotEmpty ? json['deprecation'] as String : null
+      ..notices = hinweiseLesen(json['notices']);
   }
 
   // Nur die Beleg-Daten (ohne Firma/Metadaten)
@@ -526,6 +543,7 @@ class KasseneckReceipt implements Comparable<KasseneckReceipt> {
       'sharedReturnPoint': ?sharedReturnPoint?.toJson(),
       if (invoicePayments != null) 'invoicePayments': [for (final b in invoicePayments!) b.toJson()],
       'platform': ?platform,
+      if (foreignTax != null && foreignTax!.isNotEmpty) 'foreignTax': [for (final f in foreignTax!) f.toJson()],
       'customer': ?customer?.toJson(),
       'operator': ?operator?.toJson(),
     };
@@ -900,7 +918,8 @@ Object? _zeilenMitRueckgabe(Object? positionen) {
 /// `depositFor`, `pfandArt` `einweg`/`mehrweg` -> `depositKind`
 /// `single_use`/`reusable`, `jeStueck` -> `perUnit`, `eigen` -> `ownFilling`,
 /// `zusatzZu` -> `addOnOf`, dazu die Betraege eines Stornos (Teilerstattung,
-/// schon Erstattetes, Rabattanteil). Ein schon englischer Schluessel gewinnt; kopiert,
+/// schon Erstattetes, Rabattanteil) und Land und Befreiung einer Fahrt ueber die
+/// Grenze. Ein schon englischer Schluessel gewinnt; kopiert,
 /// veraendert die Eingabe nie.
 const Map<String, String> _positionNamen = {
   'zusatzZu': 'addOnOf',
@@ -913,8 +932,14 @@ const Map<String, String> _positionNamen = {
   'betragCents': 'amountCents',
   'ausgleichCents': 'alreadyRefundedCents',
   'rabattCents': 'discountCents',
+  'steuerLand': 'vatCountry',
+  'befreiung': 'vatExemption',
 };
 const Map<Object?, String> _pfandArtNachAussen = {'einweg': 'single_use', 'mehrweg': 'reusable'};
+/// Wege in `steuerAusland`, innen -> aussen (Zwilling von `_WEGE_NACH_AUSSEN` in `stored/draht.ts`).
+const Map<Object?, String> _wegNachAussen = {
+  'registriert': 'registered', 'oss': 'oss', 'kleinunternehmer': 'small_business', 'befreit': 'exempt', 'unbekannt': 'unknown',
+};
 const Map<Object?, String> _pfandKindNachAussen = {'pfand': 'deposit', 'pfand_rueckgabe': 'deposit_return'};
 
 Object? _zeilenMitPfand(Object? positionen) {
@@ -993,6 +1018,19 @@ Map<String, dynamic> migrateStoredReceiptJson(Map<String, dynamic> stored) {
     if (!neu.containsKey('sharedReturnPoint')) {
       neu['sharedReturnPoint'] = stelle is Map ? _umbenannt(stelle, const {'adresse': 'address'}) : stelle;
     }
+  }
+  // Umsatzsteuer anderer Laender: `steuerAusland {DE: {weg, nummer}}` -> die Liste `foreignTax`. Ein Land mit unbekanntem
+  // Weg bleibt stehen, sonst zaehlte seine Position als oesterreichisch.
+  final ausland = neu.remove('steuerAusland');
+  if (ausland is Map && ausland.isNotEmpty && !neu.containsKey('foreignTax')) {
+    neu['foreignTax'] = [
+      for (final land in ausland.keys.map((k) => '$k').toList()..sort())
+        {
+          'country': land,
+          'method': _wegNachAussen[ausland[land] is Map ? (ausland[land] as Map)['weg'] : null] ?? 'unknown',
+          if (ausland[land] is Map && _nichtLeer((ausland[land] as Map)['nummer']) != null) 'number': (ausland[land] as Map)['nummer'],
+        },
+    ];
   }
   final pruef = neu.remove('pruefangaben');
   if (pruef is Map && !neu.containsKey('registrationInfo')) {

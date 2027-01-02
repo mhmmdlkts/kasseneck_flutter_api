@@ -71,7 +71,7 @@ library paths. Upgrading from 9.x is one breaking step; see
 
 ```yaml
 dependencies:
-  kasseneck_api: ^13.2.0
+  kasseneck_api: ^13.3.0
 ```
 
 ```bash
@@ -535,6 +535,50 @@ on a zero receipt, an item without a VAT rate, ...), `receiptDueCents` throws a
 
 `zeroReceipt()` issues a zero receipt (*Nullbeleg*). Start, monthly and annual
 receipts are created by the backend.
+
+### Rides across the border: VAT of another country
+
+A bus or taxi ride from Munich to Bolzano is taxed in each country for the
+distance driven there. Each country gets its own item with `vatCountry` and the
+rate of that country; the Austrian part has no country. Only for passenger
+transport and for a discount on such a ride.
+
+```dart
+final ride = [
+  KasseneckItem.passengerTransport(name: 'Share Germany', priceCents: 47500, vatRate: 19, vatCountry: 'DE'),
+  KasseneckItem.passengerTransport(name: 'Share Austria', priceCents: 55000, vatRate: 10),
+  KasseneckItem.passengerTransport(name: 'Share Italy', priceCents: 42500, vatRate: 0, vatCountry: 'IT', vatExemption: 'international_transport'),
+];
+final receipt = await kasseneck.sellReceipt(
+  items: ride,
+  payments: [KeckPaymentInput(method: KeckPaymentMethod.cash, amountCents: 145000)],
+);
+for (final notice in receipt?.notices ?? const <ReceiptNotice>[]) {
+  print(notice.message); // show it to the cashier, the receipt is issued
+}
+```
+
+- **Who may:** the business must be registered in the country, which Kasseneck
+  enters on the account (`vat_country_not_registered`). Until the country is
+  available the server answers `vat_country_not_supported`. Nothing is signed
+  and no receipt number is used.
+- **The rate:** `VatRate` holds the Austrian rates with their categories. The
+  rate of another country is a number: `foreignVatRate` on the item, read it
+  with `appliedVatRate`. On an item read from a receipt `vat` is then
+  `VatRate.vat0`, because the signed receipt carries all foreign VAT in the
+  field for 0 %.
+- **On the receipt** `receipt.foreignTax` names each country, how the business
+  settles the VAT there (`method`) and its tax number. An item counts as
+  foreign (`isForeignTax`) only when its country is in this list. The printed
+  receipt shows the VAT table per country and the required notices.
+- **A rate is not enough:** 10 % exists in Austria and in Italy. Sum by country,
+  rate and exemption. `receiptDueCents`, `distributeDiscount`,
+  `proratedDiscountCents`, `cancellationRefund` and `refundableAmountsCents` do.
+  Single-purpose and service vouchers were sold with Austrian VAT and never
+  cover a foreign item.
+- **`receipt.notices`** can carry advice for a receipt that has been issued
+  (`receiptNoticeCodes`). Only in the first answer, never in a repetition.
+- **Payment links** (`createStripeLink`) do not take foreign items.
 
 ### Vouchers with the API key
 
@@ -1479,7 +1523,8 @@ wrong date, a period over 31 days, a `limit` outside 1–500 or an unknown
 `order` throws a `KasseneckValidationError` before anything is sent.
 `daySummary.revenueCents` comes from the daily statistics and is not the sum of
 `totalCents` of the list (zero, start and training receipts count in
-`receiptCount`, not in revenue). `getSignatureStatus(certificateHex)` asks FinanzOnline for the status of a
+`receiptCount`, not in revenue). Revenue with the VAT of another
+country is in `daySummary.foreignRevenue`, not in `revenueByRate`. `getSignatureStatus(certificateHex)` asks FinanzOnline for the status of a
 signature certificate.
 
 ## DEP export for the tax inspection (Kassennachschau)

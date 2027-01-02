@@ -12,6 +12,7 @@ import '../../enums/voucher_type.dart';
 import '../../models/kasseneck_item.dart';
 import '../../models/keck_voucher.dart';
 import '../kasse/gutschein_wunsch.dart' show artOderNull;
+import 'steuergruppe.dart';
 
 /// Zaehlt die Position zum Entgelt, das ein Rabattgutschein mindert? Nicht: Trinkgeld fuer Mitarbeiter (durchlaufender
 /// Posten; das des Inhabers ist Umsatz), Pfand und Leergut, Zahlungen auf Rechnungen.
@@ -49,14 +50,37 @@ int _abgerundet(int zahl, int durch) => (zahl - zahl % durch) ~/ durch;
 /// Reihenfolge der Steuertoepfe am Server.
 const _topfFolge = [VatRate.vat20, VatRate.vat10, VatRate.vat13, VatRate.vat0, VatRate.vat19, VatRate.vat4_9];
 
+/// Anteil je Steuergruppe in zwei Stufen, wie am Server: zuerst auf die signierten Felder (die Auslandsgruppen zaehlen
+/// zusammen mit der Ware zu 0 %), dann der Anteil des Feldes „Null“ auf seine Gruppen. Ein Feld „Null“ unter null
+/// (Rabattzeile groesser als die Ware) spiegelt dieselbe Rechnung.
+Map<SteuerGruppe, int> _verteileAufGruppen(Map<SteuerGruppe, int> basis, int rabattCents) {
+  final nullGruppen = basis.keys.where(imFeldNull).toList()..sort(vergleicheGruppen);
+  final nullCents = nullGruppen.fold<int>(0, (s, g) => s + basis[g]!);
+  final feldNull = inland(VatRate.vat0);
+  final felder = [
+    for (final g in _topfFolge.map(inland))
+      if (g == feldNull ? nullGruppen.isNotEmpty : basis.containsKey(g)) g,
+  ];
+  final anteile = verteileRabatt([for (final g in felder) g == feldNull ? nullCents : basis[g]!], rabattCents);
+  final raus = {for (final (i, g) in felder.indexed) if (g != feldNull) g: anteile[i]};
+  if (nullGruppen.isEmpty) return raus;
+  final anteilNull = anteile[felder.indexOf(feldNull)];
+  final vz = anteilNull < 0 ? -1 : 1;
+  final imNull = verteileRabatt([for (final g in nullGruppen) vz * basis[g]!], vz * anteilNull);
+  for (final (i, g) in nullGruppen.indexed) {
+    raus[g] = vz * imNull[i];
+  }
+  return raus;
+}
+
 class Rabattwirkung {
   const Rabattwirkung._(this.gesamtCents, this.jeSatz, this._jeGutschein);
 
   /// Geminderter Betrag, hoechstens die rabattfaehige Summe.
   final int gesamtCents;
 
-  /// Davon je Steuersatz.
-  final Map<VatRate, int> jeSatz;
+  /// Davon je Steuergruppe.
+  final Map<SteuerGruppe, int> jeSatz;
 
   final Map<KeckVoucher, int> _jeGutschein;
 
@@ -72,9 +96,10 @@ Rabattwirkung rabattwirkung(List<KasseneckItem> items, List<KeckVoucher>? vouche
         if (v.zeroRateBucket != true && v.action == VoucherAction.redeem && artOderNull(v) == VoucherType.promo) v,
   ];
   if (eingeloest.isEmpty) return const Rabattwirkung._(0, {}, {});
-  final basis = <VatRate, int>{};
+  final basis = <SteuerGruppe, int>{};
   for (final item in items.where(istRabattfaehig)) {
-    basis[item.vat] = (basis[item.vat] ?? 0) + item.totalCents;
+    final gruppe = steuerGruppe(item);
+    basis[gruppe] = (basis[gruppe] ?? 0) + item.totalCents;
   }
   var frei = max(0, basis.values.fold<int>(0, (s, c) => s + c));
   var gesamt = 0;
@@ -86,7 +111,5 @@ Rabattwirkung rabattwirkung(List<KasseneckItem> items, List<KeckVoucher>? vouche
     frei -= cents;
     gesamt += cents;
   }
-  final saetze = [for (final s in _topfFolge) if (basis.containsKey(s)) s];
-  final anteile = verteileRabatt([for (final s in saetze) basis[s]!], gesamt);
-  return Rabattwirkung._(gesamt, {for (final (i, s) in saetze.indexed) s: anteile[i]}, jeGutschein);
+  return Rabattwirkung._(gesamt, _verteileAufGruppen(basis, gesamt), jeGutschein);
 }

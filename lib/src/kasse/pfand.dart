@@ -358,7 +358,7 @@ class DepositPreviewResult {
 
 typedef _Obj = Map<String, Object?>;
 
-const List<String> _ohnePfand = ['tip', 'discount', 'voucher', 'voucher_float', 'deposit', 'deposit_return'];
+const List<String> _ohnePfand = ['tip', 'discount', 'voucher', 'voucher_float', 'deposit', 'deposit_return', 'passenger_transport'];
 
 _Obj? _alsObjekt(Object? v) => v is Map ? v.cast<String, Object?>() : null;
 

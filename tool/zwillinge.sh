@@ -125,6 +125,7 @@ pflicht=(
   card-reader-choice-cases.json
   card-reader-message-cases.json
   item-from-euro.json
+  foreign-tax-generated.json
   invoice-api.schema.json
   invoice-api-examples
   invoice-calc.json

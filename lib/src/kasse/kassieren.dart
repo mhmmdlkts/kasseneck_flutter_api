@@ -13,6 +13,7 @@ import '../../enums/keck_payment_method.dart';
 import '../../enums/vat_rate.dart';
 import '../../models/kasseneck_item.dart';
 import '../../models/keck_payment.dart';
+import '../receipt/steuergruppe.dart' show SteuerGruppe, steuerGruppe;
 import '../vat_math.dart';
 import 'einstellungen.dart';
 import 'texte.dart' show depositErrorMessage, messageText;
@@ -333,16 +334,23 @@ int vatTotalCents(Cart cart, {int discountCents = 0}) =>
 /// Enthaltene MwSt einer Belegpositionsliste — je Steuersatz gruppiert, dann
 /// einmal zerlegt. Fuer Aufrufer, die die Positionen schon haben (Storno,
 /// Nachdruck), und die gemeinsame Rechnung hinter [vatTotalCents].
+///
+/// Nur oesterreichische Umsatzsteuer: die eines anderen Landes
+/// ([KasseneckItem.isForeignTax]) schuldet der Betrieb dort und gehoert nie in
+/// dieselbe Summe.
 int vatTotalCentsOfItems(List<KasseneckItem> items) {
   final brutto = <VatRate, int>{};
   for (final p in items) {
+    if (p.isForeignTax) continue;
     brutto[p.vat] = (brutto[p.vat] ?? 0) + p.totalCents;
   }
   return brutto.entries.fold(0, (s, e) => s + vatCentsFromGross(e.value, e.key.rate));
 }
 
 /// Rabatt als negative Position(en) — eine je Steuersatz, anteilig zum
-/// Bruttoumsatz dieses Satzes.
+/// Bruttoumsatz dieses Satzes. Bei Umsatzsteuer eines anderen Landes eine je
+/// Land, Satz und Befreiung; sie traegt das Land der Fahrt, sonst lehnt der
+/// Server den Nachlass ab.
 ///
 /// Gerundet nach dem größten Rest (Hare-Niemeyer): die Cent, die beim Abrunden
 /// übrig bleiben, gehen der Reihe nach an die Gruppen mit dem größten
@@ -357,13 +365,16 @@ List<KasseneckItem> distributeDiscount(List<KasseneckItem> items, int discountCe
   }
   if (discountCents == 0) return const [];
 
-  final gruppen = <VatRate, int>{};
+  final gruppen = <SteuerGruppe, int>{};
+  final muster = <SteuerGruppe, KasseneckItem>{};
   for (final p in items) {
     // Pfand und Leergut werden nie rabattiert (durchlaufend, Spec E17).
     if (p.isDeposit || p.isDepositReturn) continue;
     final betrag = p.totalCents;
     if (betrag <= 0) continue;
-    gruppen[p.vat] = (gruppen[p.vat] ?? 0) + betrag;
+    final gruppe = steuerGruppe(p);
+    muster[gruppe] ??= p;
+    gruppen[gruppe] = (gruppen[gruppe] ?? 0) + betrag;
   }
   final saetze = gruppen.keys.toList();
   final gesamt = gruppen.values.fold(0, (s, u) => s + u);
@@ -397,7 +408,17 @@ List<KasseneckItem> distributeDiscount(List<KasseneckItem> items, int discountCe
     // kind 'discount': der Bon fasst die Zeilen zu einer Summenzeile mit
     // Zwischensumme zusammen, der Bericht fuehrt sie als "Rabatte"
     // (Zwilling von verteileRabatt im JS-Paket seit 0.6.42).
-    zeilen.add(KasseneckItem(name: name, quantity: 1, priceCents: -anteile[i], vat: saetze[i], kind: 'discount'));
+    final p = muster[saetze[i]]!;
+    zeilen.add(KasseneckItem(
+      name: name,
+      quantity: 1,
+      priceCents: -anteile[i],
+      vat: p.vat,
+      kind: 'discount',
+      vatCountry: p.isForeignTax ? p.vatCountry : null,
+      vatExemption: p.isForeignTax ? p.vatExemption : null,
+      foreignVatRate: p.isForeignTax ? p.foreignVatRate : null,
+    ));
   }
   return zeilen;
 }

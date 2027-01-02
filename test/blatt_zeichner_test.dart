@@ -85,8 +85,9 @@ void main() {
   // 96 seit npm 1.46.0: dazu die vier Belege mit Geschaeftsnamen trade-name, trade-name-equal, trade-name-long, trade-name-zero.
   // 100: dazu die vier Belege mit Rabattgutschein promo-voucher-deposit, -over-goods, -remainder, -tip.
   // 102: dazu zwei Zahlungsbelege auf Rechnungen aus fremder Software (invoice-payment-external*, npm 1.63.0).
-  test('Blatt-Zeichner: alle Golden-Belege liegen vor (wie npm: 102)', () {
-    expect(_namen, hasLength(102));
+  // 109: dazu sieben Fahrten ueber die Grenze (foreign-tax-*, npm 1.66.0).
+  test('Blatt-Zeichner: alle Golden-Belege liegen vor (wie npm: 109)', () {
+    expect(_namen, hasLength(109));
     for (final name in _namen) {
       for (final zeichen in [32, 48]) {
         expect(File('${_wurzel.path}/expected/$name.sheet$zeichen.json').existsSync(), isTrue, reason: '$name/$zeichen');

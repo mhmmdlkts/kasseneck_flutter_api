@@ -72,6 +72,9 @@ class ParkedCartItem {
     this.maxQuantity,
     this.addOnOf,
     this.isDepositReturn = false,
+    this.isPassengerTransport = false,
+    this.vatCountry,
+    this.vatExemption,
     this.depositTypeId,
     this.depositKind,
     this.ean,
@@ -93,6 +96,16 @@ class ParkedCartItem {
 
   /// Zurueckgenommenes Leergut (`kind: 'deposit_return'` am Draht).
   final bool isDepositReturn;
+
+  /// Personenbefoerderung (`kind: 'passenger_transport'` am Draht).
+  final bool isPassengerTransport;
+
+  /// Umsatzsteuer eines anderen Landes, nur an einer Fahrt (wie `KasseneckItem.vatCountry`); [vatRate] ist dann der Satz
+  /// dieses Landes. Ohne das Land kaeme sie oesterreichisch zurueck.
+  final String? vatCountry;
+
+  /// Befreiung in diesem Land, nur neben [vatCountry].
+  final String? vatExemption;
   final String? depositTypeId;
 
   /// `single_use` oder `reusable`.
@@ -112,6 +125,9 @@ class ParkedCartItem {
         'maxQuantity': ?maxQuantity,
         'addOnOf': ?addOnOf,
         if (isDepositReturn) 'kind': 'deposit_return',
+        if (isPassengerTransport) 'kind': 'passenger_transport',
+        'vatCountry': ?vatCountry,
+        'vatExemption': ?vatExemption,
         'depositTypeId': ?depositTypeId,
         'depositKind': ?depositKind,
         'ean': ?ean,
@@ -416,6 +432,9 @@ ParkedCartItem _position(String name, String pfad, Object? w) {
     maxQuantity: _ganzOderNull(name, '$pfad.maxQuantity', p['maxQuantity']),
     addOnOf: _ganzOderNull(name, '$pfad.addOnOf', p['addOnOf']),
     isDepositReturn: p['kind'] == 'deposit_return',
+    isPassengerTransport: p['kind'] == 'passenger_transport',
+    vatCountry: _text(p['vatCountry']),
+    vatExemption: _text(p['vatExemption']),
     depositTypeId: _text(p['depositTypeId']),
     depositKind: _text(p['depositKind']),
     ean: _text(p['ean']),

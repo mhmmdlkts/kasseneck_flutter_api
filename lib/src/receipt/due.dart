@@ -59,7 +59,9 @@ import 'package:kreiseck_validator/kreiseck_validator.dart' show VoucherCode;
 import '../kasse/gutschein.dart';
 import '../register/fehler.dart' show ErrorOutcome;
 import 'gutschein_plan.dart';
+import 'ausland_lesen.dart' show istAusland;
 import 'rabattgutschein.dart' show verteileRabatt;
+import 'steuergruppe.dart';
 
 /// Stabiler Code von [ReceiptDueError], gleich fuer jede Ursache.
 const String receiptDueErrorCode = 'receipt_due_unavailable';
@@ -173,6 +175,8 @@ class ReceiptDueLine {
     this.tip,
     this.kind,
     this.articleId,
+    this.vatCountry,
+    this.vatExemption,
   });
 
   /// Die Zeile einer Position; eine Trinkgeld-Position (`kind: 'tip'`) behaelt
@@ -192,16 +196,19 @@ class ReceiptDueLine {
     return ReceiptDueLine(
         quantity: item.quantity,
         priceCents: item.priceCents,
-        vatRate: item.vat.rate,
+        vatRate: item.appliedVatRate,
         tip: item.isTip ? (item.isOwnerTip ? ReceiptDueTipRecipient.owner : ReceiptDueTipRecipient.staff) : null,
         kind: item.kind,
         articleId: item.articleId,
+        vatCountry: item.vatCountry,
+        vatExemption: item.vatExemption,
       );
   }
 
   /// Eine Position, wie der Server sie liefert (v1- oder v2-Form), roh: Menge
   /// als Bruch, Satz wie geliefert, Cent-Preis. Fehlt etwas oder ist es kein
-  /// Zahlenwert, wirft der Aufruf.
+  /// Zahlenwert, wirft der Aufruf. `vatCountry` zaehlt, wie es dasteht; an einem
+  /// fertigen Beleg gilt es nur, wenn `foreignTax` das Land fuehrt.
   factory ReceiptDueLine.fromJson(Map<String, dynamic> json) {
     final menge = json['quantity'] ?? json['amount'];
     final cents = json['unitPriceCents'] ?? json['priceOneCents'];
@@ -218,6 +225,8 @@ class ReceiptDueLine {
       tip: json['kind'] == 'tip' ? (owner ? ReceiptDueTipRecipient.owner : ReceiptDueTipRecipient.staff) : null,
       kind: json['kind'] is String ? json['kind'] as String : null,
       articleId: json['articleId'] is String ? json['articleId'] as String : null,
+      vatCountry: json['vatCountry'] is String ? json['vatCountry'] as String : null,
+      vatExemption: json['vatExemption'] is String ? json['vatExemption'] as String : null,
     );
   }
 
@@ -236,6 +245,13 @@ class ReceiptDueLine {
   /// Artikel der Position: ein Leistungsgutschein deckt nur Positionen seines
   /// Artikels.
   final String? articleId;
+
+  /// Umsatzsteuer eines anderen Landes, wie an [KasseneckItem.vatCountry]: [vatRate] ist dann der Satz dieses Landes, und
+  /// die Zeile liegt im 0-%-Topf.
+  final String? vatCountry;
+
+  /// Befreiung in diesem Land, nur neben [vatCountry].
+  final String? vatExemption;
 }
 
 /// Je Einloesung bzw. Auszahlung der neuen Form die gepruefte Sicht des
@@ -554,7 +570,7 @@ int voucherRedeemMaxCentsForLines(
   // Rundung je Topf: hoechstens ein halber Cent je Topf ueber dem offenen Betrag. Das Trinkgeld deckt nie ein Gutschein.
   var oben = _min(_min(saldo, r.ergebnis.dueCents + r.auszahlungCents - trinkgeldCents(r.kunde) + 6), _hoechstbetragCents);
   if (voucher.type == VoucherType.singlePurpose) {
-    int topfBasis(String topf) => centSumme(r.kunde.where((it) => istDeckbar(it) && topfFuerSatz(it.vat) == topf));
+    int topfBasis(String topf) => centSumme(deckbareImTopf(r.kunde, topf));
     if (voucher.exempt == true || smallBusiness) {
       oben = _min(oben, _kuGrenze(r.kunde, topfBasis, r.minusJeTopf));
     } else {
@@ -824,7 +840,10 @@ Innen _innen(ReceiptDueLine z, int i) {
   if (!satz.isFinite) throw ReceiptDueError('invalid_item', 'Position ${i + 1} ohne Steuersatz.');
   final menge = z.quantity.toDouble();
   if (!menge.isFinite) throw ReceiptDueError('invalid_item', 'Position ${i + 1} hat keine gueltige Menge.');
-  return Innen(menge, z.priceCents / 100, satz == 0 ? 0.0 : satz, _art(z.tip), kind: z.kind, articleId: z.articleId);
+  return Innen(menge, z.priceCents / 100, satz == 0 ? 0.0 : satz, _art(z.tip),
+      kind: z.kind,
+      articleId: z.articleId,
+      ausland: istAusland(z.vatCountry) ? gruppeAus(satz, z.vatCountry, z.vatExemption) : null);
 }
 
 /// Empfaenger eines Trinkgeld-Auftrags; `owner == null` heisst: wie der angemeldete Benutzer.
@@ -872,10 +891,11 @@ void _pruefeCent(int wert, String was) {
   if (wert <= 0) throw ReceiptDueError('invalid_tip', '$was muss eine ganze Zahl in Cent > 0 sein.');
 }
 
-/// `tip-core.buildTipItems`: Personal in den Null-%-Satz, Inhaber anteilig auf die Saetze der Ware.
+/// `tip-core.buildTipItems`: Personal in den Null-%-Satz, Inhaber anteilig auf die Gruppen der Ware. Das Trinkgeld des
+/// Inhabers gehoert zum Entgelt der Leistung und folgt ihr auch in ein anderes Land.
 List<Innen> _trinkgeldPositionen(_Auftrag auftrag, List<Innen> positionen, ReceiptDueTipRecipient? standard) {
-  final basis = _warenCentsJeSatz(positionen);
-  final summe = basis.values.fold<int>(0, (s, c) => s + c);
+  final basis = _tipGruppen(positionen);
+  final summe = basis.fold<int>(0, (s, g) => s + g.basis);
   if (summe <= 0) throw const ReceiptDueError('tip_without_goods', 'Trinkgeld braucht mindestens eine Position mit Betrag.');
   final raus = <Innen>[];
   for (final e in auftrag) {
@@ -891,53 +911,64 @@ List<Innen> _trinkgeldPositionen(_Auftrag auftrag, List<Innen> positionen, Recei
       raus.add(Innen(1, e.cents / 100, 0, TrinkgeldArt.staff));
       continue;
     }
-    final teile = _splitOwnerTip(e.cents, basis);
+    final teile = _verteileTrinkgeld(e.cents, basis);
     if (teile.isEmpty) throw const ReceiptDueError('tip_without_goods', 'Inhaber-Trinkgeld braucht mindestens eine Position mit Betrag.');
     for (final teil in teile) {
-      if (teil.cents != 0) raus.add(Innen(1, teil.cents / 100, teil.vat, TrinkgeldArt.owner));
+      if (teil.cents != 0) raus.add(Innen(1, teil.cents / 100, teil.vat, TrinkgeldArt.owner, ausland: teil.ausland));
     }
   }
   return raus;
 }
 
-/// `tip-core.warenCentsJeSatz`: Summe je Satz in Euro, dann einmal runden.
-Map<double, int> _warenCentsJeSatz(List<Innen> positionen) {
-  final roh = <double, double>{};
-  for (final p in positionen) {
-    if (p.tip != null) continue;
-    roh[p.vat] = (roh[p.vat] ?? 0) + p.amount * p.priceOne;
+/// Warenwert einer Steuergruppe: ein oesterreichischer Satz oder Land, Satz und Befreiung ([ausland]).
+typedef _TipGruppe = ({double vat, int basis, SteuerGruppe? ausland});
+
+double _wert(Iterable<Innen> zeilen) => zeilen.fold(0.0, (s, p) => s + p.amount * p.priceOne);
+
+/// `tip-core.tipGruppen`: oesterreichische Saetze (Summe je Satz in Euro, dann einmal runden), danach die Gruppen anderer
+/// Laender in fester Reihenfolge.
+List<_TipGruppe> _tipGruppen(List<Innen> positionen) {
+  final ware = positionen.where((p) => p.tip == null).toList();
+  final inlandJeSatz = <double, List<Innen>>{};
+  for (final p in ware) {
+    if (p.ausland == null) (inlandJeSatz[p.vat] ??= []).add(p);
   }
-  return {for (final MapEntry(:key, :value) in roh.entries) key: jsRound(value * 100).toInt()};
+  return [
+    for (final MapEntry(key: vat, value: zeilen) in inlandJeSatz.entries) (vat: vat, basis: jsRound(_wert(zeilen) * 100).toInt(), ausland: null),
+    for (final (gruppe, zeilen) in _auslandsgruppen(ware)) (vat: zeilen.first.vat, basis: jsRound(_wert(zeilen) * 100).toInt(), ausland: gruppe),
+  ];
 }
 
-/// `tip-core.splitOwnerTip`.
-List<({double vat, int cents})> _splitOwnerTip(int cents, Map<double, int> jeSatz) {
-  final saetze = [
-    for (final MapEntry(key: vat, value: basis) in jeSatz.entries)
-      if (basis > 0) (vat: vat, basis: basis),
-  ]..sort((a, b) => b.vat.compareTo(a.vat));
+/// Positionen mit Umsatzsteuer eines anderen Landes je Gruppe, in fester Reihenfolge (`beleg-ausland.trenne`).
+List<(SteuerGruppe, List<Innen>)> _auslandsgruppen(Iterable<Innen> positionen) {
+  final gruppen = <SteuerGruppe, List<Innen>>{};
+  for (final p in positionen) {
+    if (p.ausland case final gruppe?) (gruppen[gruppe] ??= []).add(p);
+  }
+  return [for (final g in gruppen.keys.toList()..sort(vergleicheGruppen)) (g, gruppen[g]!)];
+}
+
+/// `tip-core.verteileAufGruppen`; gleich hohe Saetze bleiben in der Reihenfolge der Eingabe (Oesterreich zuerst).
+List<({double vat, int cents, SteuerGruppe? ausland})> _verteileTrinkgeld(int cents, List<_TipGruppe> gruppen) {
+  // `List.sort` ist in Dart nicht stabil: den Gleichstand entscheidet darum die Stelle.
+  final saetze = (gruppen.where((g) => g.basis > 0).toList().indexed.toList()
+        ..sort((a, b) => a.$2.vat == b.$2.vat ? a.$1.compareTo(b.$1) : b.$2.vat.compareTo(a.$2.vat)))
+      .map((e) => e.$2)
+      .toList();
   final basis = saetze.fold<int>(0, (s, x) => s + x.basis);
   if (basis <= 0) return const [];
-  var vergeben = 0;
-  final verteilt = <({double vat, int cents, double frac})>[];
-  for (final s in saetze) {
-    final exakt = (cents * s.basis) / basis;
-    final anteil = exakt.floor();
-    vergeben += anteil;
-    verteilt.add((vat: s.vat, cents: anteil, frac: exakt - anteil));
-  }
-  final rest = cents - vergeben;
+  final exakt = [for (final s in saetze) (cents * s.basis) / basis];
+  final anteile = [for (final x in exakt) x.floor()];
+  final rest = cents - anteile.fold<int>(0, (s, c) => s + c);
   if (rest > 0) {
     var bester = 0;
-    for (var i = 0; i < verteilt.length; i++) {
-      final e = verteilt[i];
-      final b = verteilt[bester];
-      if (e.frac > b.frac || (e.frac == b.frac && e.vat > b.vat)) bester = i;
+    for (var i = 1; i < saetze.length; i++) {
+      final mehr = (exakt[i] - anteile[i]).compareTo(exakt[bester] - anteile[bester]);
+      if (mehr > 0 || (mehr == 0 && saetze[i].vat > saetze[bester].vat)) bester = i;
     }
-    final b = verteilt[bester];
-    verteilt[bester] = (vat: b.vat, cents: b.cents + rest, frac: b.frac);
+    anteile[bester] += rest;
   }
-  return [for (final e in verteilt) (vat: e.vat, cents: e.cents)];
+  return [for (final (i, s) in saetze.indexed) (vat: s.vat, cents: anteile[i], ausland: s.ausland)];
 }
 
 const _fuenf = [topfStandard, topfReduced1, topfReduced2, topfZero, topfSpecial];
@@ -954,18 +985,20 @@ const _fuenf = [topfStandard, topfReduced1, topfReduced2, topfZero, topfSpecial]
     } else if (istPfandZeile(p)) {
       final n = topfFuerSatz(p.vat);
       durchlauf[n] = durchlauf[n]! + p.amount * p.priceOne;
-    } else {
+    } else if (p.ausland == null) {
       final n = topfFuerSatz(p.vat);
       t[n] = t[n]! + p.priceOne * p.amount;
     }
   }
+  // Umsatzsteuer anderer Laender liegt im 0-%-Topf, gleich mit welchem Satz; jede Gruppe rundet fuer sich.
+  var auslandCents = _auslandsgruppen(positionen).fold<int>(0, (s, g) => s + centSumme(g.$2));
 
   if (gutscheine.isNotEmpty) {
     var rabatt = 0.0;
     for (final v in gutscheine) {
       if (v.action == VoucherAction.redeem && v.type == VoucherType.promo) rabatt += v.value;
     }
-    final cents = [for (final n in _fuenf) centAusEuro(t[n]!)];
+    final cents = [for (final n in _fuenf) centAusEuro(t[n]!) + (n == topfZero ? auslandCents : 0)];
     final basis = cents.fold<int>(0, (s, c) => s + c);
     // Deckel auf die gerundeten Toepfe: sonst bliebe bei Bruchmengen ein Cent offen oder ginge unter null.
     final rabattCents = centAusEuro(rabatt);
@@ -974,10 +1007,12 @@ const _fuenf = [topfStandard, topfReduced1, topfReduced2, topfZero, topfSpecial]
     for (var i = 0; i < _fuenf.length; i++) {
       t[_fuenf[i]] = (cents[i] - anteil[i]) / 100;
     }
+    auslandCents = 0; // steckt jetzt im 0-%-Topf
   }
   for (final n in topfReihenfolge) {
     t[n] = t[n]! + durchlauf[n]!;
   }
+  if (auslandCents != 0) t[topfZero] = (centAusEuro(t[topfZero]!) + auslandCents) / 100;
   var delta = 0;
   for (final n in topfReihenfolge) {
     delta += centAusEuro(t[n]!);

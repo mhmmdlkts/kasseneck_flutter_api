@@ -1,3 +1,16 @@
+## 13.3.0 (2027-01-02)
+
+VAT of other countries on a receipt (backend spec 2026-12-31-ust-ausland-nachbarlaender, twin of npm 1.66.0). Reason: a ride across the border is taxed in each country for the distance driven there, so one receipt can carry 10 % from Austria and 10 % from Italy. Every calculation that grouped by rate alone would have mixed the two. Additive: a receipt without `vatCountry` is sent, read, calculated and printed exactly as before. The server still has this switched off and answers `vat_country_not_supported`.
+
+- **`KasseneckItem.passengerTransport`** with `vatCountry`, `vatRate` and `vatExemption`; the fields are also on `KasseneckItem` itself. `VatRate` stays the list of Austrian rates, so a `switch` over it keeps compiling: the rate of another country is `foreignVatRate`, and `appliedVatRate` is the rate that applies. An item read from a receipt then has `vat: VatRate.vat0`, the field it is signed in.
+- **`KasseneckReceipt.foreignTax`** (`ForeignTax`: `country`, `method`, `number`): an item is foreign (`isForeignTax`) only when this list names its country. A method this version does not know is read as `unknown`, so the item never turns Austrian. `KasseneckItem.fromJson` on its own reads an item as Austrian; pass it `foreignTax` from the receipt.
+- **Calculations per country, rate and exemption:** `receiptDueCents`, `receiptDueBreakdown`, `distributeDiscount`, `proratedDiscountCents`, `cancellationRefund`, `refundableAmountsCents`. The owner's tip follows the ride into its country. `vatTotalCentsOfItems` counts Austrian VAT only. `voucherRedeemMaxCents`: single-purpose and service vouchers never cover a foreign item. Checked against the cases calculated with the server code (`foreign-tax-generated.json`).
+- **Printed and shown without the layout of the server:** VAT table per country ("DE 19%", "AT 10%") and the notices (`foreignTaxNotices`). Tips for employees show "0%" without a country, they are no revenue anywhere. Receipts without foreign VAT are unchanged.
+- **`KasseneckReceipt.notices`** (`ReceiptNotice`, `receiptNoticeCodes`), **`ReceiptDaySummary.foreignRevenue`** and `ReceiptListEntry.foreignTax` in `listReceipts`.
+- **`receiptErrorCodes`:** `foreign_vat_customer_liable`, `foreign_vat_kind_not_supported`, `vat_country_not_registered`, `vat_country_not_supported`, `vat_exemption_not_available`, `vat_exemption_unknown`, `vat_rate_date_not_covered`, `vat_rate_not_in_country`.
+- **`createStripeLink`** rejects foreign items before sending: the server knows no country there and would use the Austrian rate of the same height.
+- **Parked carts:** `ParkedCartItem` keeps `isPassengerTransport`, `vatCountry` and `vatExemption`. `migrateStoredReceiptJson` reads the stored form of all of this.
+
 ## 13.2.0 (2027-01-01)
 
 Rides from a platform (backend spec 2027-01-01-fahrtplattformen, twin of npm 1.65.0). Reason: the payment methods `uberCash`, `boltCard` and so on mix two things, where the ride came from and how it was paid. Cash from a platform ride was therefore missing in the drawer, and every new platform would have needed three more payment methods. Now the platform stands beside the payment. Additive: a call without `platform` sends the same body as before.

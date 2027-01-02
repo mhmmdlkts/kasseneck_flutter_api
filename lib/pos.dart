@@ -18,6 +18,8 @@ export 'models/kasseneck_receipt.dart';
 export 'models/manual_receipt.dart';
 export 'models/receipt_customer.dart' show ReceiptCustomer;
 export 'models/ride_platform.dart' show ridePlatforms;
+export 'models/foreign_tax.dart' show ForeignTax, ReceiptNotice, foreignTaxMethods, receiptNoticeCodes;
+export 'src/receipt/foreign_tax_notices.dart' show foreignTaxNotices;
 export 'models/registration_info.dart';
 export 'src/receipt/codes.dart'
     show

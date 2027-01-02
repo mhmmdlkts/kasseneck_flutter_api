@@ -37,6 +37,7 @@ import 'src/receipt/codes.dart' show receiptEmailErrorCodes, receiptOutputErrorC
 import 'src/dep/nachschau.dart';
 import 'src/receipt/idempotenz.dart';
 import 'src/receipt/liste.dart';
+import 'src/receipt/steuergruppe.dart' show auslandszeilenFehler;
 import 'src/kasse/storno.dart' show assertCardRefunds, cancellationReasons, isPayoutCancellation;
 import 'src/kasse/storno_nutzlast.dart';
 import 'src/terminal/zugang.dart';
@@ -139,6 +140,7 @@ export 'src/kasse/belege.dart' show CancellationState, ReceiptOperator;
 export 'src/receipt/liste.dart'
     show
         ReceiptDaySummary,
+        ReceiptForeignRevenue,
         ReceiptGrossByRate,
         ReceiptListEntry,
         ReceiptListPage,
@@ -187,6 +189,8 @@ export 'models/registration_info.dart' show CancellationOf, RegistrationInfo;
 export 'models/invoice_payment_ref.dart' show ExternalInvoicePayment, InvoicePaymentRef;
 export 'models/receipt_customer.dart' show ReceiptCustomer;
 export 'models/ride_platform.dart' show ridePlatforms;
+export 'models/foreign_tax.dart' show ForeignTax, ReceiptNotice, foreignTaxMethods, receiptNoticeCodes;
+export 'src/receipt/foreign_tax_notices.dart' show foreignTaxNotices;
 export 'models/manual_receipt.dart' show ManualReceipt, manualReceiptReasons, manualReceiptErrorCodes, isManualReceiptErrorCode;
 export 'models/kasseneck_receipt.dart' show migrateStoredReceiptJson, storedLayoutJson;
 // Nachdruck als Belegduplikat kennzeichnen (Erlass BMF-AV Nr. 2/2026, Abschnitt 4.5.6).
@@ -1139,6 +1143,8 @@ class KasseneckApi {
     if (zeilenFehler != null) throw _belegEingabe(zeilenFehler);
     final pfandFehler = depositItemError(items ?? const []);
     if (pfandFehler != null) throw _belegEingabe(pfandFehler);
+    final auslandFehler = auslandszeilenFehler(items ?? const []);
+    if (auslandFehler != null) throw _belegEingabe(auslandFehler);
 
     if (invoicePayments != null) {
       // Zahlung auf Rechnungen aus fremder Software: nichts anderes auf dem Beleg; die Zeilen schreibt der Server.
@@ -1972,6 +1978,11 @@ class KasseneckApi {
     String? customerPhone,
     String? customerEmail,
   }) async {
+    // Der Server kennt am Zahlungslink kein Land: er setzte fuer 19 % aus Deutschland den oesterreichischen Satz gleicher Hoehe an.
+    if (items.any((p) => p.isForeignTax || p.foreignVatRate != null)) {
+      throw const KasseneckValidationError(
+          Aufrufe.createPaymentLinkStripe, 'Umsatzsteuer eines anderen Landes gibt es am Zahlungslink nicht.', 'request');
+    }
     final resJson = await _kasseneckJson(
         endpoint: Aufrufe.createPaymentLinkStripe,
         params: {

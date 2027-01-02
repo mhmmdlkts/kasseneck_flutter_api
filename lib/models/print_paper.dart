@@ -23,12 +23,14 @@ import '../src/printing/qr_groesse.dart';
 import '../src/receipt/aufdruck.dart'
     show belegartBlock, steuerhinweisText, istNurRechnungszahlung, nacherfassungBlock, rechnungszahlungBezuege, signaturausfallBlock, warnrahmen;
 import '../src/receipt/einzug.dart';
+import '../src/receipt/foreign_tax_notices.dart';
 import '../src/receipt/pfand_bon.dart';
 import '../src/receipt/sumup_cloud.dart' show sumupCloudLines;
 import '../src/kasse/gutschein_wunsch.dart' show artOderNull;
 import '../src/kasse/zusaetze.dart' show isValidAddOnAt;
 import '../src/receipt/gutschein_bon.dart';
 import '../src/receipt/rabattgutschein.dart';
+import '../src/receipt/steuergruppe.dart';
 import '../src/vat_math.dart';
 import 'kasseneck_item.dart';
 import 'receipt_grid.dart' show wrapWords;
@@ -469,7 +471,10 @@ class PrintPaper {
     addDoubleText('Beleg-ID:', receipt.receiptId);
     addFeed();
 
-    Map<VatRate, List<KasseneckItem>> itemsByVat = {};
+    Map<SteuerGruppe, List<KasseneckItem>> itemsByVat = {};
+    // Mit Auslandszeile steht an jedem Satz das Land („DE 19%“) statt des Kategoriebuchstabens; der Betrag braucht dann mehr Platz.
+    final satz = SatzBeschriftung(receipt.items);
+    final betragBreite = satz.mitLand ? 6 : 5;
     // Gutscheine der neuen Form stehen als Position (Spec 2026-10-14): die
     // Zeilen dazu wie im Server-Layout, siehe gutschein_bon.dart.
     final gutscheinZuordnung = voucherItemMatches(receipt.items, receipt.vouchers ?? const []);
@@ -490,17 +495,14 @@ class PrintPaper {
         continue;
       }
       final zusatz = isValidAddOnAt(receipt.items, i) || anzeige.boundDeposit.contains(i);
-      if (itemsByVat[item.vat] == null) {
-        itemsByVat[item.vat] = [];
-      }
-      itemsByVat[item.vat]!.add(item);
-      final String betrag = '${formatCents(item.totalCents)} ${item.vat.category}';
+      (itemsByVat[steuerGruppe(item)] ??= []).add(item);
+      final String betrag = '${formatCents(item.totalCents)} ${satz.anPosition(item)}';
       final gutschein = gutscheinZuordnung[i];
       if (gutschein != null) {
         for (final z in voucherItemLines(item, gutschein, amount: betrag, formatCents: formatCents, currency: 'EUR')) {
           switch (z) {
             case VoucherBonItemLine():
-              _positionsZeile(item, z.name, betrag);
+              _positionsZeile(item, z.name, betrag, betragBreite: betragBreite);
             case VoucherBonPairLine():
               addDoubleText(z.left, z.right, leftWidth: 8, rightWidth: 4);
             case VoucherBonTextLine():
@@ -509,7 +511,7 @@ class PrintPaper {
         }
         continue;
       }
-      _positionsZeile(item, item.name, betrag, zusatz: zusatz);
+      _positionsZeile(item, item.name, betrag, zusatz: zusatz, betragBreite: betragBreite);
     }
 
     final rabatt = rabattwirkung(receipt.items, receipt.vouchers, storno: receipt.valueVoucherSign == -1);
@@ -521,20 +523,21 @@ class PrintPaper {
       final int vz = artOderNull(voucher) == VoucherType.value ? receipt.valueVoucherSign : 1;
 
       if (voucherEntryValid(voucher) && voucher.action == VoucherAction.sell) {
-        itemsByVat[VatRate.vat0] ??= [];
-        itemsByVat[VatRate.vat0]!.add(KasseneckItem(
+        final position = KasseneckItem(
           name: voucher.receiptText,
           quantity: 1,
           priceCents: vz * (voucher.valueCents ?? 0),
           vat: VatRate.vat0
-        ));
+        );
+        satz.gutscheinVerkauf();
+        (itemsByVat[steuerGruppe(position)] ??= []).add(position);
       }
       if (voucher.action == VoucherAction.sell && artOderNull(voucher) == VoucherType.value) {
         String amount = '1  x ';
         // Mehrzweck mit Code (vor dem Stichtag nur als Eintrag): wie die Position im 0-%-Topf.
         final bool mehrzweck = isMultiPurposeWithCode(voucher);
         final String text = voucherSaleText(voucher);
-        addDoubleText('$amount$text', '${formatCents(vz * (voucher.valueCents??0))} ${VatRate.vat0.category}', leftWidth: 7, rightWidth: 5);
+        addDoubleText('$amount$text', '${formatCents(vz * (voucher.valueCents??0))} ${satz.gutscheinVerkauf()}', leftWidth: 12 - betragBreite, rightWidth: betragBreite);
         if (mehrzweck) _einzugText(multiPurposeVatNote);
       }
       if (voucher.action == VoucherAction.redeem && artOderNull(voucher) == VoucherType.promo) {
@@ -545,8 +548,8 @@ class PrintPaper {
       }
     }
 
-    final Map<VatRate, int> vatTableBruttoByVatCents = {
-      for (final VatRate key in itemsByVat.keys) key: 0,
+    final Map<SteuerGruppe, int> vatTableBruttoByVatCents = {
+      for (final key in itemsByVat.keys) key: 0,
     };
 
     itemsByVat.forEach((key, value) {
@@ -557,8 +560,8 @@ class PrintPaper {
       vatTableBruttoByVatCents[key] = bruttoCents;
     });
 
-    rabatt.jeSatz.forEach((satz, cents) {
-      vatTableBruttoByVatCents[satz] = (vatTableBruttoByVatCents[satz] ?? 0) - cents;
+    rabatt.jeSatz.forEach((gruppe, cents) {
+      vatTableBruttoByVatCents[gruppe] = (vatTableBruttoByVatCents[gruppe] ?? 0) - cents;
     });
 
     // Ein Zahlungsbeleg hat keine Steuertabelle (seine Umsatzsteuer steht auf der Rechnung).
@@ -575,10 +578,10 @@ class PrintPaper {
       // zu 20 % druckten 0,07 + 0,33 zu 0,39). Dieselbe Regel und dieselbe
       // Funktion wie im Beleg-Widget, sonst laufen Papier und Bildschirm
       // wieder auseinander.
-      final int nettoCents = netCentsFromGross(bruttoCents, key.rate);
+      final int nettoCents = netCentsFromGross(bruttoCents, key.satzBp / 100);
       final int mwstCents = bruttoCents - nettoCents;
 
-      _addTable('${key.category} ${key.rate.toString().replaceAll('.', ',')}%', formatCents(mwstCents), formatCents(nettoCents), formatCents(bruttoCents));
+      _addTable(satz.inTabelle(key), formatCents(mwstCents), formatCents(nettoCents), formatCents(bruttoCents));
     });
     // Einwegpfand liegt auf dem 0-%-Satz, ist aber kein Entgelt.
     final einwegCents = singleUseDepositCents(receipt.items);
@@ -620,8 +623,9 @@ class PrintPaper {
 
     addFeed();
 
-    if (receipt.legalMessage.isNotEmpty) {
-      for (String line in receipt.legalMessage) {
+    final rechtshinweise = [...foreignTaxNotices(receipt), ...receipt.legalMessage];
+    if (rechtshinweise.isNotEmpty) {
+      for (String line in rechtshinweise) {
         addText(line, styles: PosStyles(align: PosAlign.center));
       }
       addFeed();
@@ -725,7 +729,7 @@ class PrintPaper {
 
   /// Positionszeile des Rueckfalls (7:5): Menge, Name, Einzelpreis ab zwei
   /// Stueck; ein Zusatz eingerueckt mit "+ ".
-  void _positionsZeile(KasseneckItem item, String name, String betrag, {bool zusatz = false}) {
+  void _positionsZeile(KasseneckItem item, String name, String betrag, {bool zusatz = false, int betragBreite = 5}) {
     String amount = item.quantity.toString().padRight(2);
     if (item.quantity
         .toString()
@@ -734,7 +738,7 @@ class PrintPaper {
     } else {
       amount += ' x ';
     }
-    addDoubleText('${zusatz ? '  + ' : ''}$amount${name.check()}${item.quantity > 1 ? ' je ${formatAmount(item.singlePrice)}' : ''}', betrag, leftWidth: 7, rightWidth: 5);
+    addDoubleText('${zusatz ? '  + ' : ''}$amount${name.check()}${item.quantity > 1 ? ' je ${formatAmount(item.singlePrice)}' : ''}', betrag, leftWidth: 12 - betragBreite, rightWidth: betragBreite);
   }
 
   /// Linksbuendiger Text mit haengendem Einzug wie im Zeichenraster: der

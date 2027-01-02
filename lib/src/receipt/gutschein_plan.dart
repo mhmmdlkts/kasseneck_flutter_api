@@ -47,6 +47,7 @@ import '../../models/keck_voucher.dart';
 import '../kasse/gutschein.dart';
 import '../kasse/gutschein_wunsch.dart' show artOderNull, istWertVerkauf, wunschFormGueltig;
 import '../kasse/lager.dart' show jsTrim;
+import 'steuergruppe.dart' show SteuerGruppe;
 
 /// Stichtag des 0-%-Topfs fuer Mehrzweck-Verkaeufe (Backend
 /// `gutschein-core.NULLTOPF_AB`).
@@ -65,7 +66,7 @@ enum TrinkgeldArt { owner, staff }
 
 /// Position in der inneren Form des Backends (`beleg-toepfe.interneForm`).
 class Innen {
-  const Innen(this.amount, this.priceOne, this.vat, this.tip, {this.kind, this.articleId});
+  const Innen(this.amount, this.priceOne, this.vat, this.tip, {this.kind, this.articleId, this.ausland});
   final double amount;
   final double priceOne;
   final double vat;
@@ -74,6 +75,10 @@ class Innen {
   /// `kind` der Position (Trinkgeld, Rabatt, Gutscheinzeile); Ware hat keines.
   final String? kind;
   final String? articleId;
+
+  /// Umsatzsteuer eines anderen Landes: die Gruppe aus Land, Satz und Befreiung. Die Position liegt dann im 0-%-Topf,
+  /// [vat] gehoert keinem oesterreichischen Topf.
+  final SteuerGruppe? ausland;
 }
 
 /// Gutschein-Eintrag in Belegform, soweit Toepfe und Fluss ihn lesen.
@@ -169,6 +174,11 @@ bool istPfandZeile(Innen p) => p.kind == 'deposit' || p.kind == 'deposit_return'
 
 /// Position, die ein Gutschein decken darf: weder Trinkgeld noch Gutscheinzeile noch Pfand oder Leergut (E18).
 bool istDeckbar(Innen p) => p.tip == null && p.kind != 'tip' && !_istGutscheinZeile(p) && !istPfandZeile(p);
+
+/// Deckbare Positionen eines Topfs. Einzweck- und Leistungsgutscheine sind mit oesterreichischer Steuer verkauft und decken
+/// nie eine Position mit der Umsatzsteuer eines anderen Landes (`basisFuer` in gutschein-beleg.plane).
+Iterable<Innen> deckbareImTopf(Iterable<Innen> kunde, String topf) =>
+    kunde.where((it) => istDeckbar(it) && it.ausland == null && topfFuerSatz(it.vat) == topf);
 
 /// Summe der Leergutzeilen in Cent (<= 0), wie `pfand-core.leergutCents` im Backend: Menge mal Einzelpreis, auf Cent gerundet.
 int leergutCents(Iterable<Innen> positionen) {
@@ -673,6 +683,7 @@ Plan planeGutscheine(List<Innen> kunde, List<KeckVoucher> vouchers, {required bo
         if (it == null ||
             it.kind != null ||
             it.tip != null ||
+            it.ausland != null ||
             artikelId == null ||
             artikelId.isEmpty ||
             it.articleId != artikelId ||
@@ -707,7 +718,7 @@ Plan planeGutscheine(List<Innen> kunde, List<KeckVoucher> vouchers, {required bo
 
   // Einloese-Minuszeilen eines Topfs uebersteigen nie die deckbaren Positionen dieses Topfs.
   for (final MapEntry(key: topf, value: c) in minusJeTopf.entries) {
-    final basis = centSumme(kunde.where((it) => istDeckbar(it) && topfFuerSatz(it.vat) == topf));
+    final basis = centSumme(deckbareImTopf(kunde, topf));
     if (c > basis) throw const PlanFehler('voucher_rate_mismatch', 'Ein Gutschein deckt mehr als die Positionen seines Steuersatzes.');
   }
   return Plan(zusatz, gutscheine, auszahlungCents, true, minusJeTopf);

@@ -75,6 +75,11 @@ final List<String> receiptErrorCodes = _mitRand(const [
   'deposit_type_not_issued',
   'final_receipt_expired',
   'final_receipt_not_allowed',
+  // Seit 13.3 (Vertrag 1.66.0, Fahrt ueber die Grenze): `vatCountry` und `vatExemption` an einer Position; die Codes mit `vat_`
+  // stehen weiter unten. Der Kunde schuldet die Steuer im anderen Land selbst: dafuer braucht es eine Rechnung.
+  'foreign_vat_customer_liable',
+  // Nur `kind: 'passenger_transport'` und ein Nachlass zu einer Fahrt mit demselben Land und Satz.
+  'foreign_vat_kind_not_supported',
   // Seit 11.7 (Vertrag 1.16.0): derselbe idempotencyKey mit anderem Inhalt,
   // nichts geschrieben. Seit 11.14 sendet dieses Paket den Schluessel, wenn der
   // Aufrufer ihn angibt (`idempotencyKey` an sellReceipt und
@@ -106,6 +111,13 @@ final List<String> receiptErrorCodes = _mitRand(const [
   'tip_not_allowed',
   'tip_recipient_unknown',
   'validation',
+  'vat_country_not_registered',
+  // `details['supported']` nennt die Laender, die gehen; leer heisst: Umsatzsteuer anderer Laender ist am Beleg nicht freigeschaltet.
+  'vat_country_not_supported',
+  'vat_exemption_not_available',
+  'vat_exemption_unknown',
+  'vat_rate_date_not_covered',
+  'vat_rate_not_in_country',
   'voucher_balance_changed',
 ], _signierend);
 

@@ -15,12 +15,14 @@ library;
 
 import '../../enums/keck_payment_method.dart';
 import '../../enums/receipt_type.dart';
+import '../../models/foreign_tax.dart' show ForeignTax;
 import '../../models/keck_payment.dart';
 import '../../models/registration_info.dart' show CancellationOf;
 import '../aufrufe.dart';
 import '../kasse/belege.dart' show CancellationState, ReceiptOperator;
 import '../lager/lesen.dart' show antwortfehler, ganzzahlVon, naechsterCursor, objekt;
 import '../register/fehler.dart';
+import 'ausland_lesen.dart' show auslandLesen, wegLesen;
 
 /// Stabile Fehlercodes von `listReceipts` unter `/v3`. Sie kommen als
 /// `KasseneckApiError.code` an; die Eingabefehler darunter faengt das Paket
@@ -78,6 +80,7 @@ class ReceiptListEntry {
     required this.signatureOk,
     required this.customProjectId,
     required this.fullReceiptId,
+    this.foreignTax,
   });
 
   final String? receiptId;
@@ -132,6 +135,10 @@ class ReceiptListEntry {
 
   /// Schluessel fuer `downloadReceipt` und den Beleg-Link.
   final String? fullReceiptId;
+
+  /// Nur an Belegen mit Umsatzsteuer anderer Laender, sonst `null`: ihr Umsatz steckt in [ReceiptGrossByRate.zero],
+  /// gleich mit welchem Satz. Land und Satz je Position stehen am Beleg selbst (volle Ansicht oder `getReceipt`).
+  final List<ForeignTax>? foreignTax;
 }
 
 /// Brutto je RKSV-Satzgruppe in ganzen Cent.
@@ -163,6 +170,7 @@ class ReceiptDaySummary {
     required this.receiptCount,
     required this.revenueCents,
     required this.revenueByRate,
+    this.foreignRevenue = const [],
   });
 
   /// Der Wiener Tag `YYYY-MM-DD`.
@@ -170,9 +178,37 @@ class ReceiptDaySummary {
   final int receiptCount;
   final int revenueCents;
 
-  /// Je Satz in Basispunkten (2000 = 20 %), hoechster zuerst; Saetze ohne
-  /// Umsatz fehlen.
+  /// Je oesterreichischem Satz in Basispunkten (2000 = 20 %), hoechster zuerst;
+  /// Saetze ohne Umsatz fehlen.
   final List<({int rateBp, int grossCents})> revenueByRate;
+
+  /// Umsatz mit der Umsatzsteuer anderer Laender, je Land, Weg, Satz und Befreiung; leer ohne solchen Umsatz. In
+  /// [revenueCents] ist er enthalten, in [revenueByRate] nicht.
+  final List<ReceiptForeignRevenue> foreignRevenue;
+}
+
+/// Eine Zeile von [ReceiptDaySummary.foreignRevenue].
+class ReceiptForeignRevenue {
+  const ReceiptForeignRevenue({
+    required this.country,
+    required this.method,
+    required this.rateBp,
+    required this.grossCents,
+    this.vatExemption,
+  });
+
+  /// ISO-Kennzeichen des Landes (`DE`).
+  final String country;
+
+  /// Ein Wert aus `foreignTaxMethods`.
+  final String method;
+
+  /// Satz dieses Landes in Basispunkten (1900 = 19 %).
+  final int rateBp;
+  final int grossCents;
+
+  /// Befreiung (`international_transport`), sonst `null`.
+  final String? vatExemption;
 }
 
 /// Eine Seite von `listReceipts`: [T] ist [ReceiptListEntry] (`view:
@@ -439,7 +475,25 @@ ReceiptDaySummary? _tagesSumme(Object? w) {
     revenueByRate: List.unmodifiable([
       for (final (i, s) in saetze.indexed) _satz('daySummary.revenueByRate[$i]', s),
     ]),
+    foreignRevenue: _ausland(o['foreignRevenue']),
   );
+}
+
+List<ReceiptForeignRevenue> _ausland(Object? w) {
+  const pfad = 'daySummary.foreignRevenue';
+  if (w == null) return const [];
+  if (w is! List) throw antwortfehler(Aufrufe.listReceipts, 'Antwort ist unbrauchbar (data.$pfad)');
+  return List.unmodifiable([
+    for (final (i, e) in w.indexed)
+      if (_objekt('$pfad[$i]', e) case final o)
+        ReceiptForeignRevenue(
+          country: _text(o['country']) ?? (throw antwortfehler(Aufrufe.listReceipts, 'Antwort ist unbrauchbar (data.$pfad[$i].country)')),
+          method: wegLesen(o['method']),
+          rateBp: _cent('$pfad[$i].rateBp', o['rateBp']),
+          grossCents: _cent('$pfad[$i].grossCents', o['grossCents']),
+          vatExemption: _text(o['vatExemption']),
+        ),
+  ]);
 }
 
 ({int rateBp, int grossCents}) _satz(String pfad, Object? w) {
@@ -485,5 +539,6 @@ ReceiptListEntry receiptListEntry(int index, Object? w) {
     signatureOk: o['signatureOk'] != false,
     customProjectId: _text(o['customProjectId']),
     fullReceiptId: _text(o['fullReceiptId']),
+    foreignTax: auslandLesen(o['foreignTax']),
   );
 }
