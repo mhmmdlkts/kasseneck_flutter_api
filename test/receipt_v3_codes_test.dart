@@ -75,8 +75,14 @@ void main() {
     // Fahrtplattform (1.65.0): ebenso, ohne eigene Gruppe im Vertrag.
     const plattformCodes = ['invalid_platform', 'platform_not_allowed', 'platform_payment_method_conflict'];
     expect(handler, containsAll(plattformCodes));
+    // Umsatzsteuer anderer Laender (1.66.0): ebenso.
+    const auslandCodes = [
+      'foreign_vat_customer_liable', 'foreign_vat_kind_not_supported', 'vat_country_not_registered', 'vat_country_not_supported',
+      'vat_exemption_not_available', 'vat_exemption_unknown', 'vat_rate_date_not_covered', 'vat_rate_not_in_country',
+    ];
+    expect(handler, containsAll(auslandCodes));
     final beleg = {
-      ...(je['createReceipt'] as List).cast<String>(), ...(je['getReceipt'] as List).cast<String>(), ...pfandCodes, ...kundenCodes, ...plattformCodes,
+      ...(je['createReceipt'] as List).cast<String>(), ...(je['getReceipt'] as List).cast<String>(), ...pfandCodes, ...kundenCodes, ...plattformCodes, ...auslandCodes,
     }.toList()
       ..sort();
     expect(receiptErrorCodes, mitRand(beleg, signierend));

@@ -17,7 +17,6 @@ import '../../enums/credit_card_provider.dart';
 import '../../enums/keck_payment_method.dart';
 import '../../enums/voucher_action.dart';
 import '../../enums/voucher_type.dart';
-import '../../enums/vat_rate.dart';
 import '../../models/invoice_payment_ref.dart';
 import '../../models/kasseneck_item.dart';
 import '../../models/kasseneck_receipt.dart';
@@ -26,6 +25,7 @@ import '../../models/keck_voucher.dart';
 import '../aufrufe.dart';
 import '../register/fehler.dart' show KasseneckValidationError;
 import '../receipt/codes.dart' show cancellationErrorCodes;
+import '../receipt/steuergruppe.dart' show SteuerGruppe, steuerGruppe;
 import '../register/pairing.dart' show RegisterScope;
 import 'belege.dart';
 import 'gutschein_wunsch.dart' show artOderNull;
@@ -88,16 +88,17 @@ Iterable<_StornoPosition> _stornoPositionen(KasseneckReceipt receipt, int? nowMs
   }
 }
 
-/// Woraus die Erstattung einer Position kommt: aus dem ganzen Beleg (`null`) und aus ihrem Steuersatz; ein Rabatt
-/// mindert beide. Pfand wird nie rabattiert und zaehlt nur zum Beleg, Trinkgeld ist kein Teil des Preises.
-List<VatRate?> _toepfeVon(KasseneckItem z) => z.isTip ? const [] : (z.kind == 'deposit' ? const [null] : [null, z.vat]);
+/// Woraus die Erstattung einer Position kommt: aus dem ganzen Beleg (`null`) und aus ihrer Steuergruppe; ein Rabatt
+/// mindert beide. 10 % in Oesterreich und 10 % in Italien erstatten nie fuereinander (Zwilling: `steuertopf` in
+/// storno-teilbetrag.js). Pfand wird nie rabattiert und zaehlt nur zum Beleg, Trinkgeld ist kein Teil des Preises.
+List<SteuerGruppe?> _toepfeVon(KasseneckItem z) => z.isTip ? const [] : (z.kind == 'deposit' ? const [null] : [null, steuerGruppe(z)]);
 
 /// Was am Beleg noch offen ist: Menge und Wert je Position und Cent je Topf. Zwilling von `offenes` im npm-Paket.
-({List<int> rest, List<int> wert, Map<VatRate?, int> toepfe, Set<int> mitBetrag}) _offenes(KasseneckReceipt receipt, int? nowMs) {
+({List<int> rest, List<int> wert, Map<SteuerGruppe?, int> toepfe, Set<int> mitBetrag}) _offenes(KasseneckReceipt receipt, int? nowMs) {
   final zeilen = receipt.items;
   final rest = [for (final z in zeilen) z.quantity];
   final wert = [for (final z in zeilen) z.quantity * z.priceCents];
-  final toepfe = <VatRate?, int>{};
+  final toepfe = <SteuerGruppe?, int>{};
   void buche(int i, int cents) {
     for (final t in _toepfeVon(zeilen[i])) {
       toepfe[t] = (toepfe[t] ?? 0) + cents;
@@ -131,7 +132,7 @@ List<int> remainingQuantities(KasseneckReceipt receipt, {int? nowMs}) => _offene
 
 /// Wie viel je Position noch als Betrag erstattet werden kann (`itemAmountsCents`
 /// an `cancelReceipt`), in Cent: ihr offener Wert, hoechstens was von ihrem
-/// Steuersatz und vom ganzen Beleg offen ist (ein Rabatt mindert beides). 0, wo
+/// Steuersatz (im Ausland je Land und Satz) und vom ganzen Beleg offen ist (ein Rabatt mindert beides). 0, wo
 /// es keinen Betrag gibt: Trinkgeld, Rabatt, Pfand, Gutschein, Zahlung auf
 /// Rechnung und jeder Beleg mit Gutschein.
 ///
@@ -165,8 +166,8 @@ int _summe(Iterable<num> zahlen) => zahlen.fold<num>(0, (s, z) => s + z).round()
 
 /// Was `cancelReceipt` mit `prorateDiscount: true` an den Rabattzeilen
 /// zuruecknimmt: je Position Cent, positiv, an jeder anderen Zeile 0. Der offene
-/// Rabatt verteilt sich je Steuersatz nach Wert auf die offene Ware, die letzte
-/// Ware nimmt den Rest; ist in einem Satz mehr Rabatt offen als Ware, traegt ihn
+/// Rabatt verteilt sich je Steuersatz (im Ausland je Land und Satz) nach Wert auf
+/// die offene Ware, die letzte Ware nimmt den Rest; ist in einem Satz mehr Rabatt offen als Ware, traegt ihn
 /// die ganze Ware des Belegs. Trinkgeld und Pfand zaehlen nicht.
 ///
 /// Fuer die Kasse: sie zeigt den Betrag und bucht eine Karte zurueck, bevor der
@@ -217,9 +218,9 @@ List<int> proratedDiscountCents(KasseneckReceipt receipt, {List<CancellationItem
   final uebrig = <int>[];
   num gedeckterRabatt = 0;
   var vergeben = 0;
-  for (final satz in {for (final i in rabatte) zeilen[i].vat}) {
-    final rabatteImSatz = [for (final i in rabatte) if (zeilen[i].vat == satz) i];
-    final wareImSatz = [for (final i in ware) if (zeilen[i].vat == satz) i];
+  for (final satz in {for (final i in rabatte) steuerGruppe(zeilen[i])}) {
+    final rabatteImSatz = [for (final i in rabatte) if (steuerGruppe(zeilen[i]) == satz) i];
+    final wareImSatz = [for (final i in ware) if (steuerGruppe(zeilen[i]) == satz) i];
     final rabattCents = werte(rabatteImSatz, offenerRabatt);
     final wareCents = werte(wareImSatz, offeneWare);
     if (rabattCents > wareCents) {

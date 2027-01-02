@@ -1,8 +1,10 @@
 import '../enums/vat_rate.dart';
 import '../src/kasse/rueckgabe.dart';
+import '../src/receipt/ausland_lesen.dart' show istAusland;
+import 'foreign_tax.dart' show ForeignTax;
 
 /// Die Kennzeichnungen, die eine Position tragen kann ([KasseneckItem.kind]).
-const _bekannteArten = {'tip', 'discount', 'voucher', 'voucher_float', 'deposit', 'deposit_return', 'invoice_payment'};
+const _bekannteArten = {'tip', 'discount', 'voucher', 'voucher_float', 'deposit', 'deposit_return', 'invoice_payment', 'passenger_transport'};
 
 class KasseneckItem {
   /// Name des Artikels / der Dienstleistung
@@ -11,7 +13,10 @@ class KasseneckItem {
   /// Menge (z. B. 1 Stück, 2 Stück)
   final int quantity;
 
-  /// Steuersatz (z. B. 0, 4.9, 10, 13, 19, 20)
+  /// Oesterreichischer Steuersatz (z. B. 0, 4.9, 10, 13, 19, 20).
+  ///
+  /// An einer gelesenen Auslandszeile ([isForeignTax]) ist er immer [VatRate.vat0]: dort liegt sie im signierten
+  /// Beleg, gleich mit welchem Satz. Den Satz ihres Landes nennt [appliedVatRate].
   final VatRate vat;
 
   /// Einzelpreis in **Cent** (z. B. 1999 = 19,99 EUR).
@@ -29,7 +34,9 @@ class KasseneckItem {
   /// die ebenfalls nur der Server setzt: `'deposit'` (Pfand zur Ware) bzw.
   /// `'deposit_return'` (Leergut, negativer Betrag). Steuert nur die
   /// Beleg-Darstellung und die Berichts-Zuordnung, nie die Beträge. Zwilling
-  /// von `ReceiptItem.kind` im JS-Paket.
+  /// von `ReceiptItem.kind` im JS-Paket. `'passenger_transport'` ist die
+  /// Personenbefoerderung, die einzige Art mit Umsatzsteuer eines anderen
+  /// Landes ([vatCountry]).
   final String? kind;
 
   /// Empfänger einer Trinkgeld-Position: `{registerUserId, name, owner?}`.
@@ -106,6 +113,19 @@ class KasseneckItem {
   /// Gelernte Leergut-Codes der Zeile (Code -> Menge); nur an `deposit_return`.
   final Map<String, int>? codes;
 
+  /// Land der Umsatzsteuer bei einer Fahrt ueber die Grenze (ISO-Kennzeichen, `DE`), nur neben `kind`
+  /// `passenger_transport` oder einem Nachlass dazu. Fehlt es (oder steht dort `AT`), gilt oesterreichische Umsatzsteuer.
+  ///
+  /// An einem gelesenen Beleg steht es nur, wenn `KasseneckReceipt.foreignTax` das Land fuehrt.
+  final String? vatCountry;
+
+  /// Befreiung in diesem Land (`international_transport`, der Satz ist dann 0), nur neben [vatCountry].
+  final String? vatExemption;
+
+  /// Satz des anderen Landes in Prozent (8.1, 22, 27 …), nur neben [vatCountry]. Ein eigenes Feld, weil [VatRate] die
+  /// oesterreichischen Saetze mit ihren Kategorien fuehrt; ohne Angabe gilt die Zahl aus [vat].
+  final num? foreignVatRate;
+
   KasseneckItem({
     required this.name,
     required this.quantity,
@@ -130,6 +150,9 @@ class KasseneckItem {
     this.ean,
     this.ownFilling,
     this.codes,
+    this.vatCountry,
+    this.vatExemption,
+    this.foreignVatRate,
   });
 
   /// Trinkgeld-Position? Die eine Erkennungsstelle — niemand prüft [kind] selbst.
@@ -160,6 +183,14 @@ class KasseneckItem {
   /// Satzkennzeichen und nicht in der Steuertabelle. Zwilling von `isInvoicePaymentItem` im npm-Paket.
   bool get isInvoicePayment => kind == 'invoice_payment';
 
+  /// Traegt die Position Umsatzsteuer eines anderen Landes? Die eine Erkennungsstelle, niemand prueft [vatCountry]
+  /// selbst. Beim Lesen faellt das Land weg, wenn der Beleg es nicht fuehrt; beim Bauen gibt es noch keinen Beleg, dort
+  /// gilt das Feld, wie es dasteht. Zwilling von `isForeignTaxItem` im npm-Paket.
+  bool get isForeignTax => istAusland(vatCountry);
+
+  /// Der Satz, der fuer die Position gilt, in Prozent: im Inland [vat], sonst der Satz ihres Landes.
+  num get appliedVatRate => isForeignTax ? (foreignVatRate ?? vat.rate) : vat.rate;
+
   /// Trinkgeld an den Inhaber? Dann ist es Entgelt (§ 4 UStG) und traegt den
   /// Steuersatz der Leistung; Trinkgeld an Mitarbeiter ist durchlaufender
   /// Posten mit 0 % (Erlass 2.4.6 / 2.4.2.1). Der Vermerk ist eine
@@ -178,6 +209,37 @@ class KasseneckItem {
   String? get tipRecipientName {
     final name = recipient?['name'];
     return name is String && name.isNotEmpty ? name : null;
+  }
+
+  /// Personenbefoerderung (`kind: 'passenger_transport'`), ein Streckenanteil je Land. [vatRate] ist der Satz in Prozent
+  /// im Land [vatCountry]; ohne Land (oder mit `AT`) der oesterreichische. Bei einer Befreiung ([vatExemption]) ist er 0.
+  ///
+  /// Wirft [ArgumentError], wenn es den Satz in Oesterreich nicht gibt. Land, Satz und Befreiung im Ausland prueft der
+  /// Server (`vat_country_not_supported`, `vat_rate_not_in_country`, `vat_exemption_not_available` …).
+  factory KasseneckItem.passengerTransport({
+    required String name,
+    required int priceCents,
+    required num vatRate,
+    int quantity = 1,
+    String? vatCountry,
+    String? vatExemption,
+    String? articleId,
+  }) {
+    final ausland = istAusland(vatCountry);
+    return KasseneckItem(
+      name: name,
+      quantity: quantity,
+      priceCents: priceCents,
+      vat: ausland
+          ? VatRate.vat0
+          : VatRate.values.firstWhere((v) => v.rate == vatRate,
+              orElse: () => throw ArgumentError.value(vatRate, 'vatRate', 'kein Steuersatz in Oesterreich')),
+      kind: 'passenger_transport',
+      articleId: articleId,
+      vatCountry: vatCountry,
+      vatExemption: vatExemption,
+      foreignVatRate: ausland ? vatRate : null,
+    );
   }
 
   /// Komfort-Konstruktor mit Einzelpreis in **Euro**.
@@ -229,7 +291,7 @@ class KasseneckItem {
       'name': name,
       'quantity': quantity,
       'unitPriceCents': priceCents,
-      'vatRate': vat.rate,
+      'vatRate': appliedVatRate,
       // Kennzeichnungen reisen mit (Zwilling von toReceiptItemPayload im
       // JS-Paket): sonst käme ein Storno dieser Positionen am Bon wieder
       // als gewöhnliche Warenzeile an. Zeilen ohne bleiben schlank.
@@ -248,6 +310,10 @@ class KasseneckItem {
       // Zahlung auf Rechnung (vom Server): reist mit wie die Gutscheinzeilen; ein Wunsch an den Server
       // traegt sie nie (createReceipt weist sie ausser beim Selbstaufruf ab).
       if (kind == 'invoice_payment') 'kind': kind,
+      if (kind == 'passenger_transport') 'kind': kind,
+      // Land der Umsatzsteuer, wie es dasteht (auch `AT`): ob es geht, entscheidet der Server.
+      if (vatCountry != null && vatCountry!.isNotEmpty) 'vatCountry': vatCountry,
+      if (vatExemption != null && vatExemption!.isNotEmpty) 'vatExemption': vatExemption,
       // Pfand & Leergut: Kennzeichen und Felder reisen mit (der Zwischenspeicher
       // schreibt gelesene Belege wieder; ein Wunsch an den Server traegt `deposit`
       // nie mit `articleId`). Zwilling von toReceiptItemPayload im JS-Paket.
@@ -279,22 +345,28 @@ class KasseneckItem {
   /// als auch die alte v1-Form (`priceOneCents` bzw. `priceOne` / `amount` /
   /// `vat`) — so parsen alte gespeicherte Belege weiterhin. Cent-Felder werden
   /// bevorzugt (exakt), Euro nur als Fallback mit einmaliger Rundung.
-  factory KasseneckItem.fromJson(Map<String, dynamic> json) {
+  ///
+  /// [foreignTax] ist der Block des Belegs ([ForeignTax]): nur wenn er das Land fuehrt, ist die Position eine
+  /// Auslandszeile. Ohne ihn fallen `vatCountry` und `vatExemption` weg und die Position zaehlt oesterreichisch, wie sie
+  /// signiert wurde. `KasseneckReceipt.fromJson` reicht ihn durch.
+  factory KasseneckItem.fromJson(Map<String, dynamic> json, {List<ForeignTax>? foreignTax}) {
     final cents = json['unitPriceCents'] ?? json['priceOneCents'];
     final euro = json['priceOne'];
     final quantity = json['quantity'] ?? json['amount'];
     final rate = json['vatRate'] ?? json['vat'];
     final kind = json['kind'];
     final pfand = kind == 'deposit' || kind == 'deposit_return';
-    final satzBekannt = VatRate.values.any((e) => e.rate == rate);
+    final land = json['vatCountry'];
+    final ausland = land is String && (foreignTax?.any((f) => f.country == land) ?? false);
+    final satzBekannt = ausland ? rate is num : VatRate.values.any((e) => e.rate == rate);
     final String? ungenau = quantity is num && quantity != quantity.toInt()
         ? 'Menge $quantity ist keine ganze Zahl'
-        : (rate != null && !satzBekannt ? 'Steuersatz $rate ist unbekannt' : null);
+        : ((rate != null || ausland) && !satzBekannt ? 'Steuersatz $rate ist unbekannt' : null);
     return KasseneckItem(
       name: (json['name'] as String?) ?? '',
       // num statt int: manche Quellen liefern 1.0 statt 1.
       quantity: quantity is num ? quantity.toInt() : 0,
-      vat: VatRate.values.firstWhere((e) => e.rate == rate, orElse: () => VatRate.vat0),
+      vat: ausland ? VatRate.vat0 : VatRate.values.firstWhere((e) => e.rate == rate, orElse: () => VatRate.vat0),
       priceCents: cents is num ? cents.round() : (euro is num ? (euro * 100).round() : 0),
       kind: _bekannteArten.contains(kind) ? kind as String : null,
       recipient: json['recipient'] is Map ? Map<String, dynamic>.from(json['recipient'] as Map) : null,
@@ -319,6 +391,9 @@ class KasseneckItem {
       ean: pfand && json['ean'] is String && (json['ean'] as String).isNotEmpty ? json['ean'] as String : null,
       ownFilling: pfand && json['ownFilling'] is bool ? json['ownFilling'] as bool : null,
       codes: pfand ? _leergutCodes(json['codes']) : null,
+      vatCountry: ausland ? land : null,
+      vatExemption: ausland && json['vatExemption'] is String && (json['vatExemption'] as String).isNotEmpty ? json['vatExemption'] as String : null,
+      foreignVatRate: ausland && rate is num ? rate : null,
     );
   }
 
@@ -349,6 +424,9 @@ class KasseneckItem {
       ean: ean,
       ownFilling: ownFilling,
       codes: codes,
+      vatCountry: vatCountry,
+      vatExemption: vatExemption,
+      foreignVatRate: foreignVatRate,
     );
   }
 }

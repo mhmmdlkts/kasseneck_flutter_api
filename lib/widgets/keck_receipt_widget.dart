@@ -13,6 +13,7 @@ import 'package:kasseneck_api/models/receipt_layout.dart';
 import 'package:kasseneck_api/widgets/keck_receipt_sheet_widget.dart';
 import 'package:kasseneck_api/services/rksv_service.dart';
 import 'package:kasseneck_api/src/receipt/einzug.dart';
+import 'package:kasseneck_api/src/receipt/foreign_tax_notices.dart';
 import 'package:kasseneck_api/src/receipt/gutschein_bon.dart';
 import 'package:kasseneck_api/src/receipt/sumup_cloud.dart' show sumupCloudLines;
 import 'package:qr_flutter/qr_flutter.dart';
@@ -24,6 +25,7 @@ import '../src/kasse/gutschein_wunsch.dart' show artOderNull;
 import '../src/kasse/zusaetze.dart' show isValidAddOnAt;
 import '../src/receipt/pfand_bon.dart';
 import '../src/receipt/rabattgutschein.dart';
+import '../src/receipt/steuergruppe.dart';
 
 
 /// Ein Beleg am Bildschirm. Traegt er ein vollstaendiges Zeilenmodell des
@@ -137,40 +139,43 @@ class _KeckReceiptWidgetState extends State<KeckReceiptWidget> {
       [CrossAxisAlignment.end, 'Brutto'],
     ];
 
-    final Map<VatRate, int> bruttoByVatCents = {
-      for (final VatRate key in widget.receipt.vatCategories) key: 0,
-    };
-
+    final satz = SatzBeschriftung(widget.receipt.items);
+    final nullSatz = inland(VatRate.vat0);
+    // Reihenfolge des ersten Auftretens; die Gruppe 0 % auch fuer einen verkauften Gutschein (vatCategories).
+    final Map<SteuerGruppe, int> bruttoByVatCents = {};
     for (final KasseneckItem element in widget.receipt.items) {
-      if (bruttoByVatCents.containsKey(element.vat)) {
-        bruttoByVatCents[element.vat] =
-            (bruttoByVatCents[element.vat] ?? 0) + element.totalCents;
-      }
+      satz.anPosition(element);
+      final gruppe = steuerGruppe(element);
+      bruttoByVatCents[gruppe] = (bruttoByVatCents[gruppe] ?? 0) + element.totalCents;
+    }
+    if ((widget.receipt.vouchers ?? const <KeckVoucher>[]).any((v) => v.isValid && v.action == VoucherAction.sell)) {
+      bruttoByVatCents[nullSatz] ??= 0;
+      satz.gutscheinVerkauf();
     }
 
-    if (bruttoByVatCents.containsKey(VatRate.vat0)) {
+    if (bruttoByVatCents.containsKey(nullSatz)) {
       for (final KeckVoucher voucher in widget.receipt.vouchers ?? []) {
         // Ein Eintrag im 0-%-Topf steht schon als Position (oben gezaehlt).
         if (voucherStandsAsItem(voucher)) continue;
         if (voucher.action == VoucherAction.sell && artOderNull(voucher) == VoucherType.value) {
-          bruttoByVatCents[VatRate.vat0] =
-              (bruttoByVatCents[VatRate.vat0] ?? 0) + widget.receipt.valueVoucherSign * (voucher.valueCents ?? 0);
+          bruttoByVatCents[nullSatz] =
+              (bruttoByVatCents[nullSatz] ?? 0) + widget.receipt.valueVoucherSign * (voucher.valueCents ?? 0);
         }
       }
     }
 
     final rabatt = _rabatt();
 
-    for (VatRate key in widget.receipt.vatCategories) {
+    for (final key in bruttoByVatCents.keys) {
       final int bruttoCentsBeforePromo = bruttoByVatCents[key] ?? 0;
       final int promoCents = rabatt.jeSatz[key] ?? 0;
       final int bruttoCents = bruttoCentsBeforePromo - promoCents;
       // Ganzzahlig zerlegen und die MwSt als Differenz nehmen -- getrennt aus
       // Gleitkommazahlen gerundet ging die Zeile nicht auf (39 Cent zu 20 %
       // zeigten 0,33 + 0,07 zu 0,39). Dieselbe Regel wie im JS-Zwilling.
-      final int nettoCents = netCentsFromGross(bruttoCents, key.rate);
+      final int nettoCents = netCentsFromGross(bruttoCents, key.satzBp / 100);
       final int mwstCents = bruttoCents - nettoCents;
-      temp[0].add('${key.category} ${key.rate.toString().replaceAll('.', ',')}%');
+      temp[0].add(satz.inTabelle(key));
       temp[1].add(formatCents(mwstCents));
       temp[2].add(formatCents(nettoCents));
       temp[3].add(formatCents(bruttoCents));
@@ -197,6 +202,8 @@ class _KeckReceiptWidgetState extends State<KeckReceiptWidget> {
     final auszahlung = returnOnlyPayoutLines(widget.receipt, formatCents: formatCents);
     final ruecknahme = returnPointLine(widget.receipt);
     final rabatt = _rabatt();
+    final satz = SatzBeschriftung(widget.receipt.items);
+    final rechtshinweise = [...foreignTaxNotices(widget.receipt), ...widget.receipt.legalMessage];
     return SizedBox(
       child: Container(
         decoration: BoxDecoration(
@@ -277,7 +284,7 @@ class _KeckReceiptWidgetState extends State<KeckReceiptWidget> {
             // Zusatz-Kacheln: Zusaetze direkt unter ihrer Hauptposition, eingerueckt.
             // Pfand: die Pfandzeile steht als Unterzeile unter ihrer Position, nach deren Zusaetzen.
             for (final i in anzeige.order)
-              ..._positionsZeilen(widget.receipt.items[i], gutscheinZuordnung[i], zusatz: isValidAddOnAt(widget.receipt.items, i) || anzeige.boundDeposit.contains(i)),
+              ..._positionsZeilen(widget.receipt.items[i], gutscheinZuordnung[i], satz, zusatz: isValidAddOnAt(widget.receipt.items, i) || anzeige.boundDeposit.contains(i)),
             // Betrag steht als Position (Einzweck, Leistung, 0-%-Topf): keine Zeile aus dem Eintrag.
             for (KeckVoucher voucher in (widget.receipt.vouchers??[]).where((v) => !voucherStandsAsItem(v)))
               if (voucher.action == VoucherAction.sell && artOderNull(voucher) == VoucherType.value)
@@ -292,7 +299,7 @@ class _KeckReceiptWidgetState extends State<KeckReceiptWidget> {
                             '1 x ${voucherSaleText(voucher)}',
                             style: textStyle),
                       ),
-                      Text('${formatCents(widget.receipt.valueVoucherSign * (voucher.valueCents??0))} ${VatRate.vat0.category}', style: textStyle),
+                      Text('${formatCents(widget.receipt.valueVoucherSign * (voucher.valueCents??0))} ${satz.gutscheinVerkauf()}', style: textStyle),
                     ],
                   ),
                   if (isMultiPurposeWithCode(voucher)) _einzugText(multiPurposeVatNote),
@@ -370,9 +377,9 @@ class _KeckReceiptWidgetState extends State<KeckReceiptWidget> {
                 ],
               ),
             const SizedBox(height: 32),
-            if (widget.receipt.legalMessage.isNotEmpty)
+            if (rechtshinweise.isNotEmpty)
               ...[
-                for (String line in widget.receipt.legalMessage)
+                for (String line in rechtshinweise)
                   Text(line, style: textStyle, textAlign: TextAlign.center),
                 const SizedBox(height: 16),
               ],
@@ -421,8 +428,8 @@ class _KeckReceiptWidgetState extends State<KeckReceiptWidget> {
 
   /// Zeilen einer Position; eine Gutscheinposition der neuen Form wie im
   /// Server-Layout (Code, Vermerk, Rest, Grund; siehe gutschein_bon.dart).
-  List<Widget> _positionsZeilen(KasseneckItem item, VoucherItemMatch? gutschein, {bool zusatz = false}) {
-    final String betrag = '${formatCents(item.totalCents)} ${item.vat.category}';
+  List<Widget> _positionsZeilen(KasseneckItem item, VoucherItemMatch? gutschein, SatzBeschriftung satz, {bool zusatz = false}) {
+    final String betrag = '${formatCents(item.totalCents)} ${satz.anPosition(item)}';
     if (gutschein == null) return [_positionsZeile(item, item.name, betrag, zusatz: zusatz)];
     return [
       for (final z in voucherItemLines(item, gutschein, amount: betrag, formatCents: formatCents, currency: 'EUR'))

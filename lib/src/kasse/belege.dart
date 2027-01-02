@@ -99,6 +99,7 @@ import 'beleg_ausgaben.dart';
 import 'belegmail.dart';
 import '../receipt/codes.dart' show receiptOutputEntryErrorCodes, receiptOutputErrorCodes;
 import '../receipt/idempotenz.dart';
+import '../receipt/steuergruppe.dart' show auslandszeilenFehler;
 import 'kunden.dart';
 import 'parken.dart';
 import 'bestellungen.dart';
@@ -545,6 +546,8 @@ class RegisterReceiptClient {
     if (zeilenFehler != null) throw KasseneckValidationError(name, zeilenFehler, 'request');
     final pfandFehler = depositItemError(items);
     if (pfandFehler != null) throw KasseneckValidationError(name, pfandFehler, 'request');
+    final auslandFehler = auslandszeilenFehler(items);
+    if (auslandFehler != null) throw KasseneckValidationError(name, auslandFehler, 'request');
     if (items.isEmpty && !vouchersWithoutItems(gutscheine)) {
       // Ein leerer Verkauf ist kein Verkauf, und der Fehler soll fallen,
       // bevor irgendetwas in die Signaturkette geraet.

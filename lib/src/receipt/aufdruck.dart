@@ -134,7 +134,8 @@ List<LayoutLine> nacherfassungBlock(KasseneckReceipt beleg) {
   final tag = _handbelegDatum(m.date);
   // Kleinunternehmer (keine USt am Beleg) bekommen den Hinweis nicht, ebenso ein Zahlungsbeleg: seine
   // Umsatzsteuer steht auf der Rechnung.
-  final ustHinweis = !beleg.isSmallBusiness && !istNurRechnungszahlung(beleg);
+  // Eine Auslandszeile traegt auch beim Kleinunternehmer Umsatzsteuer.
+  final ustHinweis = (!beleg.isSmallBusiness || beleg.items.any((p) => p.isForeignTax)) && !istNurRechnungszahlung(beleg);
   return [
     const LayoutBannerLine(text: 'NACHERFASSUNG', tone: LayoutBannerTone.receiptType),
     mitte(m.reason == 'outside_premises' ? 'Leistung außer Haus' : 'nach Ausfall der Kasse'),

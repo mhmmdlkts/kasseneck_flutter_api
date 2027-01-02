@@ -10,6 +10,11 @@
 # special-characters.source.json (Version, shasum des Tarballs, sha256 der
 # Datei). test/code_table_receipt_test.dart prueft den Hash und die Version.
 #
+# Aus demselben Paket kommen die Hinweise zur Umsatzsteuer anderer Laender
+# (foreign-tax-notices.json: je Land, Weg, Nummer und Befreiung, was
+# `foreignTaxNotices` dort liefert). test/foreign_tax_test.dart vergleicht sie
+# wortgleich; die Golden-Belege decken nur zwei Laender.
+#
 #   tool/zeichensatz_layout.sh                  # Tarball aus der Registry (npm_version)
 #   ZWILLINGE_TARBALL=/pfad/x.tgz tool/zeichensatz_layout.sh
 set -euo pipefail
@@ -50,8 +55,27 @@ const f = bons.cases.find((c) => c.name === 'special-characters').input;
 const receipt = fromReceiptPayload({ ...f.receipt, customerDetails: f.receipt.customerDetails.join('\n'), legalMessage: f.receipt.legalMessage.join('\n') });
 process.stdout.write(JSON.stringify(buildReceiptLayout(receipt, f.company, f.options ?? {}), null, 2) + '\n');
 JS
+node --input-type=module - "$paket" > "$tmp/foreign-tax-notices.json" <<'JS'
+const { foreignTaxNotices } = await import(process.argv[2] + '/dist/esm/receipt/index.js');
+const taxed = (country) => ({ vatCountry: country });
+const exempt = (country) => ({ vatCountry: country, vatExemption: 'international_transport' });
+const cases = [];
+for (const country of ['DE', 'IT', 'CH', 'LI', 'SI', 'HU', 'CZ', 'SK', 'HR']) {
+  for (const method of ['registered', 'oss', 'small_business', 'exempt', 'unknown']) {
+    for (const number of ['N-1', undefined]) {
+      for (const items of [[taxed(country)], [exempt(country)], [exempt(country), taxed(country)]]) {
+        cases.push({ items, foreignTax: [{ country, method, ...(number ? { number } : {}) }] });
+      }
+    }
+  }
+}
+cases.push({ items: [taxed('SI'), {}, exempt('HU'), taxed('SI')], foreignTax: [{ country: 'HU', method: 'exempt' }, { country: 'SI', method: 'oss' }] });
+for (const c of cases) c.notices = foreignTaxNotices({ items: c.items.map((i) => ({ name: 'P', quantity: 1, priceCents: 100, vat: 0, ...i })), foreignTax: c.foreignTax });
+process.stdout.write('{"cases": [\n' + cases.map((c) => JSON.stringify(c)).join(',\n') + '\n]}\n');
+JS
 mv "$tmp/special-characters.lines.json" "$ziel/special-characters.lines.json"
+mv "$tmp/foreign-tax-notices.json" "$ziel/foreign-tax-notices.json"
 tarsha="$(shasum -a 1 "$tarball" | cut -d' ' -f1)"
 dateisha="$(shasum -a 256 "$ziel/special-characters.lines.json" | cut -d' ' -f1)"
 printf '{\n  "npmVersion": "%s",\n  "tarballShasum": "%s",\n  "sha256": "%s"\n}\n' "$version" "$tarsha" "$dateisha" > "$ziel/special-characters.source.json"
-echo "special-characters.lines.json aus @kreiseck/kasseneck-api ${version} (shasum ${tarsha}) erzeugt."
+echo "special-characters.lines.json und foreign-tax-notices.json aus @kreiseck/kasseneck-api ${version} (shasum ${tarsha}) erzeugt."

@@ -35,7 +35,7 @@ final Set<String> woerter = _liste('''
   confirmed poll registers
   abort abortable aborted above accept accepted account acquirer action actions activate active add
   added address addresses affiliate after agent align all allocation allocations allowed allows always amount
-  amounts and anonymous applies approval approved april area article articles as ask asks assert
+  amounts and anonymous applied applies approval approved april area article articles as ask asks assert
   assign at attempt attempts attention attribute attributes august auth authority authorization authorized auto availability available average background
   backoff bad bank banner barcode base batch before behavior below between binary bit
   bits blank block blocked blocks body bold bolt book bookable booking border both
@@ -60,7 +60,7 @@ final Set<String> woerter = _liste('''
   dispose disposed disposition dispositions distance distribute divider documented done dots double download
   draft drawer drawers driver drivers dry due duplicate duration duty effect email emoji employee empty enable enabled encode encoded end endpoints
   enrollment entered entry enums envelope environment error errors euro event events
-  everywhere exact exceeded exception expected expired expires expiry extend external
+  everywhere exact exceeded exception exemption expected expired expires expiry extend external
   extra failed failure failures fallback fast fault fax february feed field
   fields file filename files filled filter final finalized find finished firmware
   first fits flip flow font footer for force form format formats found
@@ -81,7 +81,7 @@ final Set<String> woerter = _liste('''
   notices november now number numbers observer october of off offered offset omit on
   onboarding online only open operation operator or order orders original other out
   outcome outdated output outputs overdue overview own owner package page pages paid pair
-  paired pairs panel paper parse partial password patch pay payload payment
+  paired pairs panel paper parse partial passenger password patch pay payload payment
   payments per percent period persistent person phone photos piece pixel
   placeholders plain plate plates
   platform platforms policy port position present pressed preview previous price prices
