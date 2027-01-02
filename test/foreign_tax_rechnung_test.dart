@@ -139,8 +139,13 @@ void main() {
     });
     expect({for (final z in zeilen) (z.kind, z.vatCountry, z.vatExemption)},
         {('discount', null, null), ('discount', 'IT', null), ('discount', 'IT', 'international_transport')});
-    // Der Nachlass geht mit dem Satz des Landes hinaus, nicht mit dem oesterreichischen Ersatzwert.
-    expect(zeilen.firstWhere((z) => z.vatCountry == 'IT' && z.vatExemption == null).toJson()['vatRate'], 10);
+    // So geht der Nachlass hinaus: als `discount` mit Land, Satz und Befreiung der Fahrt, sonst lehnt ihn der Server ab.
+    Json draht(int cents, num satz, Json mehr) => {'name': 'Rabatt', 'quantity': 1, 'unitPriceCents': cents, 'vatRate': satz, 'kind': 'discount', ...mehr};
+    expect([for (final z in zeilen) {...z.toJson(), 'name': 'Rabatt'}], [
+      draht(-201, 10, {}),
+      draht(-200, 10, {'vatCountry': 'IT'}),
+      draht(-100, 0, {'vatCountry': 'IT', 'vatExemption': 'international_transport'}),
+    ]);
   });
 
   test('Die Umsatzsteuer eines anderen Landes steckt nie in der oesterreichischen Summe', () {

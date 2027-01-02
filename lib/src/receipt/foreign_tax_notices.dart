@@ -2,7 +2,7 @@ import '../../models/kasseneck_receipt.dart';
 
 /// Hinweise zur Umsatzsteuer anderer Laender auf dem Bon (Fahrt ueber die Grenze): Leistungsort, Weg der Erklaerung mit der
 /// Nummer des Landes, Befreiung. Wortgleich mit `src/receipt/foreign-tax-notices.ts` im npm-Paket und damit mit dem
-/// Rechnungsblatt; der Test haelt beide zusammen. Fundstellen sind am Gesetzestext geprueft, darum hier nie einen Satz
+/// Rechnungsblatt; test/foreign_tax_test.dart vergleicht jede Zeile mit dem npm-Paket. Fundstellen sind am Gesetzestext geprueft, darum hier nie einen Satz
 /// aendern, ohne ihn dort zu aendern.
 class _LandTexte {
   const _LandTexte(this.name, this.registriert, {this.oss, this.kleinunternehmer, this.befreit});

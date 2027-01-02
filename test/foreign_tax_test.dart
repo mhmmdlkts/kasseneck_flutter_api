@@ -64,6 +64,12 @@ Future<List<String>> _gedruckt(KasseneckReceipt beleg, {KeckPaperSize papier = K
   ];
 }
 
+Future<List<int>> _bytes(KasseneckReceipt beleg, KeckPaperSize papier) async {
+  final paper = PrintPaper(paperSize: papier, profile: CapabilityProfile());
+  await paper.setKeckReceipt(beleg);
+  return [for (final b in paper.bytes) ...b];
+}
+
 List<List<String>> _tabelle(List<String> zeilen) {
   final kopf = zeilen.indexWhere((z) => z.startsWith('MwSt%'));
   return [
@@ -202,6 +208,17 @@ void main() {
           ['Streckenanteil HR: in Österreich nicht steuerbar (§ 3a Abs. 10 UStG 1994).', 'Steuernummer HR: HR1']);
     });
 
+    test('je Land, Weg, Nummer und Befreiung wortgleich mit dem npm-Paket', () {
+      final faelle = ((jsonDecode(File('test/fixtures/zeichensatz/foreign-tax-notices.json').readAsStringSync()) as Json)['cases'] as List).cast<Json>();
+      expect(faelle, hasLength(greaterThan(270)));
+      expect([
+        for (final f in faelle)
+          if (nur([for (final p in (f['items'] as List).cast<Json>()) {'name': 'P', 'quantity': 1, 'unitPriceCents': 100, 'vatRate': 0, ...p}], f['foreignTax'])
+              case final ist when !equals(f['notices']).matches(ist, {}))
+            '${f['foreignTax']}: $ist statt ${f['notices']}',
+      ], isEmpty);
+    });
+
     for (final name in _goldens) {
       test('$name: wortgleich und in derselben Reihenfolge wie am Golden-Bon', () {
         final texte = [for (final z in _goldenZeilen(name)) if (z['kind'] == 'text') z['text'] as String];
@@ -220,6 +237,12 @@ void main() {
         for (final papier in [KeckPaperSize.mm80, KeckPaperSize.mm58]) {
           final t = await _gedruckt(beleg, papier: papier);
           expect(_tabelle(t), _goldenTabelle(name), reason: '$papier');
+          // Auch im Bytestrom des Druckers: jeder Satz steht ganz da, nicht abgeschnitten.
+          final bytes = latin1.decode(await _bytes(beleg, papier));
+          for (final z in _goldenTabelle(name)) {
+            expect(bytes, contains(z[0]), reason: '$papier');
+            expect(bytes, contains(z[3]), reason: '$papier');
+          }
           expect(t, _hinweise(beleg));
         }
       });
